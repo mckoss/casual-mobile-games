@@ -391,9 +391,9 @@ export function building(x, y, h, wall, roof) {
   return m;
 }
 
-// The marina's boathouse: weathered blue boards, a white roof, a wide
-// door to the water -- and a life ring on the wall.
-export function boathouse(x, y, h) {
+// The ferry terminal: blue boards, a white roof, a wide door onto the
+// quay -- and life rings on the walls.
+export function ferryTerminal(x, y, h) {
   const m = new Model(x, y, h);
   const b = m.box(-0.32, -0.34, 0, 0.32, 0.34, 0.4, '#48cae4');
   m.decal(b.e, onX(0.322, -0.09, 0.09, 0, 0.26), '#6b4226');
@@ -411,6 +411,31 @@ export function pier(x0, x1, y) {
   const half = Math.abs(x1 - x0) / 2;
   for (let px = -half + 0.08; px <= half; px += 0.45) for (const py of [-0.13, 0.13]) m.box(px - 0.025, py - 0.025, -0.15, px + 0.025, py + 0.025, 0.1, '#6f4e37');
   m.box(-half, -0.15, 0.06, half, 0.15, 0.1, '#b08968');
+  return m;
+}
+
+// A ramp out over the water, from (x0, y0) to (x1, y1): boards on posts.
+export function quay(x0, y0, x1, y1) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  const m = new Model((x0 + x1) / 2, (y0 + y1) / 2, Math.atan2(y1 - y0, x1 - x0));
+  for (let px = -len / 2 + 0.06; px <= len / 2; px += 0.4) for (const py of [-0.15, 0.15]) m.box(px - 0.025, py - 0.025, -0.15, px + 0.025, py + 0.025, 0.08, '#6f4e37');
+  m.box(-len / 2, -0.17, 0.06, len / 2, 0.17, 0.09, '#b08968');
+  return m;
+}
+
+// The car ferry: a white double-ended hull with a blue band, a flat grey
+// car deck with low rails down its sides (open at both ends, to drive on
+// and off), and the little wheelhouse up on one side, its funnel red.
+export function ferry(x, y, h) {
+  const m = new Model(x, y, h);
+  const hull = m.box(-0.66, -0.27, -0.06, 0.66, 0.27, 0.1, '#f8f9fa');
+  for (const [f, at] of [[hull.s, 0.272], [hull.n, -0.272]]) m.decal(f, onY(at, -0.64, 0.64, 0.0, 0.05), '#0077b6');
+  m.box(-0.64, -0.25, 0.1, 0.64, 0.25, 0.115, '#868e96');
+  for (const ry of [-0.25, 0.22]) m.box(-0.5, ry, 0.115, 0.5, ry + 0.03, 0.19, '#f8f9fa');
+  const cab = m.box(-0.16, 0.255, 0.1, 0.16, 0.36, 0.42, '#f8f9fa');
+  m.decal(cab.e, onX(0.162, 0.27, 0.35, 0.3, 0.38), GLASS);
+  m.decal(cab.w, onX(-0.162, 0.27, 0.35, 0.3, 0.38), GLASS);
+  m.box(-0.04, 0.29, 0.42, 0.04, 0.33, 0.52, '#e63946');
   return m;
 }
 
@@ -669,9 +694,10 @@ export function taxiStand(x, y, h) {
 // (in color).
 export function vehicle(kind, x, y, h, t = 0, color = '#ef476f', z = 0, open = false, lights = false, cargo = null) {
   const m = new Model(x, y, h, z);
-  const L = kind === 'car' || kind === 'police' || kind === 'taxi' ? 0.29 : 0.38;
+  const L = kind === 'car' || kind === 'family' || kind === 'police' || kind === 'taxi' ? 0.29 : 0.38;
   for (const wx of [-L + 0.11, L - 0.11]) for (const wy of [-0.15, 0.13]) m.box(wx - 0.065, wy, 0, wx + 0.065, wy + 0.02, 0.13, '#222222');
-  if (kind === 'car') {
+  if (kind === 'car' || kind === 'family') {
+    // (A car: the ones out and about -- or the family's, off out to dinner.)
     const b = m.box(-0.29, -0.13, 0.05, 0.29, 0.13, 0.17, color);
     m.decal(b.e, onX(0.292, -0.1, -0.05, 0.1, 0.14), '#fff3b0');
     m.decal(b.e, onX(0.292, 0.05, 0.1, 0.1, 0.14), '#fff3b0');
@@ -689,28 +715,6 @@ export function vehicle(kind, x, y, h, t = 0, color = '#ef476f', z = 0, open = f
     const red = Math.floor(t * 6) % 2 === 0;
     m.box(-0.04, -0.1, 0.29, 0.04, -0.005, 0.325, lights ? (red ? '#ff1f1f' : '#5c0a0a') : '#8a1c1c');
     m.box(-0.04, 0.005, 0.29, 0.04, 0.1, 0.325, lights ? (red ? '#0b1f4d' : '#3d8bff') : '#1d3557');
-    return m;
-  }
-  if (kind === 'boat') {
-    // The boat: a white hull with a blue stripe and a pointed bow, a little
-    // cabin with a blue roof and a windshield, two fishing rods at the
-    // back -- and its fishing party (cargo: how many) sitting at the stern.
-    const hull = m.box(-0.34, -0.13, 0, 0.22, 0.13, 0.12, '#f8f9fa');
-    for (const [f, at] of [[hull.s, 0.132], [hull.n, -0.132]]) m.decal(f, onY(at, -0.33, 0.21, 0.055, 0.085), '#0077b6');
-    m.face([[0.22, -0.13, 0.12], [0.22, 0.13, 0.12], [0.42, 0, 0.12]], [0, 0, 1], '#e9ecef');
-    m.face([[0.22, 0.13, 0], [0.42, 0, 0], [0.42, 0, 0.12], [0.22, 0.13, 0.12]], [0.55, 0.83, 0], '#f1f3f5');
-    m.face([[0.42, 0, 0], [0.22, -0.13, 0], [0.22, -0.13, 0.12], [0.42, 0, 0.12]], [0.55, -0.83, 0], '#f1f3f5');
-    const cab = m.box(-0.12, -0.09, 0.12, 0.08, 0.09, 0.26, '#f8f9fa');
-    m.decal(cab.e, onX(0.082, -0.07, 0.07, 0.17, 0.24), GLASS);
-    for (const [f, at] of [[cab.s, 0.092], [cab.n, -0.092]]) m.decal(f, onY(at, -0.08, 0.04, 0.18, 0.23), GLASS);
-    m.box(-0.14, -0.11, 0.26, 0.1, 0.11, 0.29, '#0077b6');
-    for (const ry of [-0.1, 0.1]) m.box(-0.34, ry - 0.008, 0.12, -0.32, ry + 0.008, 0.46, '#7f5539');
-    const people = ['#ef476f', '#ffd166', '#06d6a0'];
-    for (let k = 0; k < Math.min(3, cargo || 0); k++) {
-      const py = -0.07 + k * 0.07;
-      m.box(-0.29, py - 0.025, 0.12, -0.24, py + 0.025, 0.2, people[k]);
-      m.ball(-0.265, py, 0.235, 0.032, '#f1c27d');
-    }
     return m;
   }
   if (kind === 'plane') {

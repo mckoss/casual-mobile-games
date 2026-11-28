@@ -220,24 +220,32 @@ pictures and a sound for every touch.
   on a day with no trip) it can go again, as often as you like, just for
   fun -- its button over it at the airport, ✈️, any time in the day;
   nothing more to tick off, but "Home again!" and well done all the same.
-- **The marina and the boat:** at the west end of a street, on the
-  shore, the **marina** -- a little blue boathouse, its pier out into the
-  sea, and the **boat** moored alongside (white, a blue stripe, a little
-  cabin, two fishing rods at the back). Some evenings people want to go
-  fishing (🎣): "All aboard!" (three of them, sitting at the back), out
-  across the sea to Island City's own pier ("Welcome to Island City!"),
-  a while there fishing -- "We caught a fish!" 🐟 -- round, and home
-  again ("Home again!"). Like the airplane: one tap from above does it
-  all; driving, you ride at the boat's wheel (a white deck, a ship's
-  wheel turning just as you turn it), steering whenever it's under way,
-  out or back: ◀ and ▶, or a finger on the view dragged left or right --
-  the wheel. The sea goes all the way round Benji's Town (and the
-  airport, out past it), so you can sail right round it, round the back
-  of Island City, anywhere -- let go and it finds its way on by itself,
-  by the shortest way by water (round the town's corners, the
-  airport's, the island: `seaWay`, over points round the coasts); it
-  never goes onto land (at the shore, it slides along it). And it can
-  go again, as often as you like.
+- **The ferry, and dinner on Island City:** at the west end of a street,
+  on the shore, the **ferry terminal** (a little blue building, ⛴️), a
+  wooden ramp out from the end of the street -- and the **car ferry**
+  (white, a blue band, a flat grey car deck open at both ends, its little
+  wheelhouse up on one side) that goes back and forth to Island City (it's
+  double-ended: it sails back the way it came). Some evenings a family
+  wants to go out to dinner on the island, in their own car (in their
+  house's colour): drive to the terminal ("Let's drive onto the ferry!")
+  and straight up the ramp onto the ferry's deck ("All aboard the
+  ferry!"); it carries you across -- driving, you sit in the car on the
+  deck, the island coming nearer -- and you drive off up the island's
+  landing ("Welcome to Island City!"). **Island City** has a road now:
+  up from the ferry's landing and round the south of the island (south of
+  the airstrip), a white line down the middle, to a turning circle at
+  the west end; on it the **restaurant** (🍝) and, next door, the **pizza
+  place** (🍕). ▲ and you drive along it to the restaurant: out they get,
+  in they go, and out again -- "Yum! Dinner was delicious!" -- then back
+  along the road to the ferry ("Let's take the ferry home!"), across, off
+  onto the street at the terminal, and home ("Let's drive home!").
+  Four jobs in the tray (⛴️ 🍝 ⛴️ 🏠), one after another. If the ferry's
+  over the other side when you get there, it comes across for you. (The
+  island's places aren't on the town's streets: `Play.isle()` lays them
+  out along its road, and a car there just goes along it to the next
+  stop -- `isleDrive`; the ferry, `ferryUpdate`, carries the car on its
+  deck and puts it back on the street, or on the island's road.) The sea
+  goes all the way round Benji's Town (and the airport, out past it).
 - **Any day again:** tap the day, top left ("Day 7 ▾"): a button for each
   day so far -- play an easier one again (the town as it was that day),
   or come back to where you'd got to. The furthest day is kept.

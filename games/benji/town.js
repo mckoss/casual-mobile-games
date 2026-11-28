@@ -44,9 +44,9 @@ const PLACES = [
   { id: 'hospital', kind: 'hospital', x: 8, y: 15, w: 2, h: 2, stub: true },
   { id: 'tower', kind: 'tower', x: 11, y: 11, w: 2, h: 2 },
   { id: 'airport', kind: 'airport', x: 16, y: 5 },
-  // (The marina: a boathouse at the west end of a street, its pier out into
-  // the sea -- the boat moored alongside.)
-  { id: 'marina', kind: 'marina', x: 0, y: 7, stub: true },
+  // (The ferry terminal: at the west end of a street, on the shore -- the
+  // car ferry to Island City comes in to the end of the street.)
+  { id: 'ferry', kind: 'ferry', x: 0, y: 7, stub: true },
   { id: 'h1', kind: 'home', x: 1, y: 1, color: '#ff6b6b' },
   { id: 'h2', kind: 'home', x: 7, y: 1, color: '#ffd166' },
   { id: 'h3', kind: 'home', x: 11, y: 3, color: '#4cc9f0' },
@@ -76,6 +76,10 @@ const PLACES = [
   { id: 'lot6', kind: 'lot', x: 5, y: 15, color: '#f94144' },
 ];
 export const LOTS = PLACES.filter((p) => p.kind === 'lot').map((p) => p.id);
+// The places out on Island City, across the sea (play.js lays them out,
+// along the island's road): the restaurant, and the ferry's landing.
+// No street of the town's beside them -- the ferry takes you there.
+export const ISLE = ['restaurant', 'isleFerry'];
 
 // The street tiles beside a place (along any side of it): pull up at any
 // of them and you're there. The first is its door (where its path and the
@@ -193,9 +197,10 @@ export function nearestRoad(px, py) {
 //   plane:   a trip to Island City: the airplane takes off from the airport
 //            (its runway out past the east edge of town), flies over the
 //            town and the sea to the island, lands, and flies home again
-//   boat:    people to take fishing: the boat, from the marina on the
-//            west shore, across the sea to Island City's marina, a while
-//            fishing there, and home again
+//   dinner:  a family to take out to dinner on Island City, in their car:
+//            down to the ferry terminal at the west end of a street, onto
+//            the car ferry, across the sea, off along the island's road to
+//            the restaurant, and back the same way home
 // The night has jobs too (the food truck, with its headlights on).
 // And once a day, a little while into one part of it, a fire breaks out at
 // a house: the fire engine to the rescue (play.js lights it, and adds the
@@ -218,7 +223,7 @@ export function dayPlan(day) {
   return {
     morning: { garbage: 2 + (k % 2), bus: 2 + ((k >> 1) % 2), ...(k % 3 === 2 ? { heli: 1 } : {}) },
     midday: { ...(k % 3 === 0 ? { build: 1, money: 2 } : { mail: 2 + ((k >> 1) % 2), money: 2 + (k % 2) }), ...(k % 2 ? { plane: 1 } : { ambulance: 1 }) },
-    evening: { ...(k % 2 ? { dog: 1, taxi: 1 } : { dog: 1, boat: 1, ...(k % 3 === 1 ? { heli: 1 } : {}) }), tower: 1 },
+    evening: { ...(k % 2 ? { dog: 1, taxi: 1 } : { dog: 1, dinner: 1, ...(k % 3 === 1 ? { heli: 1 } : {}) }), tower: 1 },
     night: { food: 1 },
   };
 }
@@ -278,6 +283,7 @@ export function makeTown(n) {
   const helper = (h) => helpers.some((o) => o.id === h.id) || helpers.push(h);
   const walker = pick(homes, 1)[0];
   const phases = [];
+  let dinner = null;
   for (const part of PARTS) {
     if (!plan[part]) continue;
     // (Every house built: letters to take instead.)
@@ -326,10 +332,17 @@ export function makeTown(n) {
       helper({ id: 'plane', kind: 'plane', at: by('airport').door, home: 'airport' });
       jobs.push({ helper: 'plane', kind: 'trip', place: 'airport' });
     }
-    if (p.boat) {
-      // (It waits at the marina's pier.)
-      helper({ id: 'boat', kind: 'boat', at: by('marina').door, home: 'marina' });
-      jobs.push({ helper: 'boat', kind: 'fish', place: 'marina' });
+    if (p.dinner) {
+      // (The family's car: to the ferry, across, the restaurant on the
+      // island, the ferry back, and home -- to their house, chosen once
+      // everyone else is parked.)
+      dinner = { helper: 'family', kind: 'home', place: null, seq: 4 };
+      jobs.push(
+        { helper: 'family', kind: 'ferry', place: 'ferry', seq: 1 },
+        { helper: 'family', kind: 'eat', place: 'restaurant', seq: 2 },
+        { helper: 'family', kind: 'ferry', place: 'isleFerry', seq: 3 },
+        dinner,
+      );
     }
     if (p.tower && tower < TOWER) {
       if (tower === 0) {
@@ -371,6 +384,13 @@ export function makeTown(n) {
   const others = phases.filter((q) => q !== fire);
   const rob = others.length ? others[Math.floor(r() * others.length)] : fire;
   rob.rob = { place: ['shop', 'cafe', 'bank'][Math.floor(r() * 3)], after: 8 + r() * 8 };
+  // (The family going out to dinner: at a house where no one else parks.)
+  if (dinner) {
+    const free = homes.filter((q) => !helpers.some((o) => o.at.x === q.door.x && o.at.y === q.door.y));
+    const home = pick(free.length ? free : homes, 1)[0];
+    helper({ id: 'family', kind: 'family', at: home.door, home: home.id, color: home.color });
+    dinner.place = home.id;
+  }
   return { n, day: n, plan, places, helpers, phases, jobs: phases[0].jobs, tower: towerAt };
 }
 
@@ -403,7 +423,10 @@ export const nextJob = (town, helper, done) => town.jobs.find((j) => canDo(town,
 export function jobAt(town, helper, tile, done) {
   for (const j of town.jobs) {
     if (!canDo(town, helper, j, done)) continue;
-    const { doors } = town.places.find((p) => p.id === j.place);
+    // (Not one out on Island City: no street of the town's beside it.)
+    const p = town.places.find((q) => q.id === j.place);
+    if (!p) continue;
+    const { doors } = p;
     if (doors.some((d) => d.x === tile.x && d.y === tile.y)) return j;
   }
   return null;

@@ -1512,122 +1512,70 @@ test('benji’s town: up in the airplane, hold ◀ or ▶ to steer it about -- l
   }
 });
 
-test('benji’s town: the boat takes people fishing -- from the marina across the sea to Island City, a fish, and home; steer it, and let go, and it finds its way (never onto land)', { skip: !chromium, timeout: 150000 }, async () => {
+test('benji’s town: the family goes out to dinner on Island City -- drive onto the ferry, across, off along the island’s road to the restaurant, and back the same way home', { skip: !chromium, timeout: 180000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    const go = async (drive) => {
+    const trip = async (drive) => {
       await page.goto(`http://localhost:${server.address().port}/`);
-      await page.evaluate((d) => {
+      await page.evaluate(() => {
         localStorage.setItem('pocket-arcade:benji:day', '8');
-        localStorage.setItem('pocket-arcade:benji:drive', String(d));
-      }, drive);
+        localStorage.setItem('pocket-arcade:benji:drive', 'false');
+      });
       await page.goto(`http://localhost:${server.address().port}/#/benji`);
       await page.reload();
       await page.waitForFunction(() => window.__benji);
-      return page.evaluate(() => {
+      return page.evaluate((drive) => {
         const p = window.__benji;
         cancelAnimationFrame(p.raf);
-        window.__said = [];
-        p.hooks.say = (w) => w && window.__said.push(w);
+        const said = [];
+        p.hooks.say = (w) => w && said.push(w);
         p.hooks.sfx = () => {};
-        const drive = p.drive;
-        p.drive = false;
         for (let i = 0; i < 30 * 900 && p.part?.part !== 'evening'; i++) {
           p.update(1 / 30);
           p.fireAt = null;
           p.robAt = null;
-          for (const h of p.helpers) if (p.ready(h) && h.kind !== 'boat') p.start(h);
+          for (const h of p.helpers) if (p.ready(h) && h.kind !== 'family') p.start(h);
         }
+        const c = p.helpers.find((h) => h.kind === 'family');
+        if (!c) return null;
+        const home = [c.x, c.y];
         p.drive = drive;
-        const b = p.helpers.find((h) => h.kind === 'boat');
-        return { part: p.part?.part, boat: !!b, job: p.town.jobs.some((j) => j.helper === 'boat'), at: b && [b.x, b.y] };
-      });
-    };
-    // (Watching from above: there, fishing, and home.)
-    const first = await go(false);
-    assert.deepEqual({ ...first, at: undefined }, { part: 'evening', boat: true, job: true, at: undefined });
-    const watch = await page.evaluate(() => {
-      const p = window.__benji;
-      const b = p.helpers.find((h) => h.kind === 'boat');
-      const job = p.town.jobs.find((j) => j.helper === 'boat');
-      const home = [b.x, b.y];
-      p.start(b);
-      let island = false;
-      let dry = 0;
-      for (let i = 0; i < 30 * 60 && b.trip; i++) {
-        p.update(1 / 30);
-        if (Math.hypot(b.x + 6.2, b.y - 11.3) < 0.2) island = true;
-        if (!p.constructor.wet(b.x, b.y)) dry++;
-      }
-      return { island, dry, back: !b.trip && Math.hypot(b.x - home[0], b.y - home[1]) < 0.05, done: p.done.has(job.i), again: p.canFly(b) };
-    });
-    assert.deepEqual(watch, { island: true, dry: 0, back: true, done: true, again: true });
-    for (const w of ['Let’s take them fishing!', 'All aboard!', 'Welcome to Island City!', 'We caught a fish!', 'Home again!']) assert.ok((await page.evaluate(() => window.__said)).includes(w), w);
-    // (At the wheel: steered about with ◀ -- let go, and it goes on to the
-    // island and home by itself, round the island if it must.)
-    await go(true);
-    const ride = await page.evaluate(() => {
-      const p = window.__benji;
-      const b = p.helpers.find((h) => h.kind === 'boat');
-      p.start(b);
-      const seat = !!p.fp?.ride && p.fp.h === b;
-      for (let i = 0; i < 30 * 20 && !p.steerable(b); i++) p.update(1 / 30);
-      const pads = p.padList().map((q) => q.act).join();
-      // (Steered on, round to the north of the town and along it -- then
-      // let go.)
-      let dry = 0;
-      let north = false;
-      for (const [wx, wy] of [[-1.5, -2], [9, -2.5]]) {
-        for (let i = 0; i < 30 * 30 && Math.hypot(wx - b.x, wy - b.y) > 1; i++) {
-          const off = Math.atan2(Math.sin(Math.atan2(wy - b.y, wx - b.x) - b.head), Math.cos(Math.atan2(wy - b.y, wx - b.x) - b.head));
-          b.trip.turn = Math.max(-1, Math.min(1, off * 2));
+        const seen = { deck: false, island: false, restaurant: false, outOfTraffic: true, inSeat: !drive };
+        const mine = () => p.town.jobs.filter((j) => j.helper === 'family');
+        for (let i = 0; i < 30 * 240; i++) {
           p.update(1 / 30);
-          if (!p.constructor.wet(b.x, b.y)) dry++;
+          if (!p.fp && p.ready(c)) p.start(c);
+          const f = p.fp;
+          if (f && f.h === c) {
+            seen.inSeat = true;
+            // (Pressing on, the way to go -- as a child would.)
+            if (p.choosing() && f.hint && p.can(f.hint === 'straight' ? 'go' : f.hint)) p.choose(f.hint === 'straight' ? 'go' : f.hint);
+            else if (p.can('go')) {
+              if (c.isle) c.isle.go = true;
+              else p.choose('go');
+            }
+          }
+          if (c.ferry?.phase === 'aboard' && Math.abs(c.z - 0.115) < 0.01 && Math.hypot(c.x - p.ferry.x, c.y - p.ferry.y) < 0.01) seen.deck = true;
+          if (c.isle) seen.island = true;
+          if (c.deliver?.kind === 'eat') seen.restaurant = true;
+          if ((c.ferry || c.isle) && p.traffic.cars.includes(c)) seen.outOfTraffic = false;
+          if (i % 30 === 0) p.draw();
+          if (mine().every((j) => p.done.has(j.i)) && !c.deliver && c.pause <= 0) break;
         }
-      }
-      north = b.y < -1 && b.x > 7;
-      b.trip.turn = null;
-      let island = false;
-      for (let i = 0; i < 30 * 90 && b.trip; i++) {
-        p.update(1 / 30);
-        if (Math.hypot(b.x + 6.2, b.y - 11.3) < 0.2) island = true;
-        if (!p.constructor.wet(b.x, b.y)) dry++;
-      }
-      return { seat, pads, north, island, dry, home: !b.trip };
-    });
-    assert.deepEqual(ride, { seat: true, pads: 'left,right', north: true, island: true, dry: 0, home: true });
-    // (The wheel: a finger on the view, dragged right -- the boat turns
-    // right, and the wheel with it; let go, and the autopilot has it.)
-    await go(true);
-    const grip = await page.evaluate(() => {
-      const p = window.__benji;
-      const b = p.helpers.find((h) => h.kind === 'boat');
-      p.start(b);
-      for (let i = 0; i < 30 * 20 && !p.steerable(b); i++) p.update(1 / 30);
-      p.draw();
-      const r = p.canvas.getBoundingClientRect();
-      window.__head = b.head;
-      return [r.left + p.W / 2, r.top + p.seatH * 0.6];
-    });
-    await page.mouse.move(...grip);
-    await page.mouse.down();
-    await page.mouse.move(grip[0] + 90, grip[1], { steps: 4 });
-    const turning = await page.evaluate(() => {
-      const p = window.__benji;
-      const b = p.fp.h;
-      const turn = b.trip.turn;
-      for (let i = 0; i < 30; i++) p.update(1 / 30);
-      return { turn, turned: Math.atan2(Math.sin(b.head - window.__head), Math.cos(b.head - window.__head)), wheel: p.fp.wheel, look: p.fp.look };
-    });
-    await page.mouse.up();
-    assert.equal(turning.turn, 1, 'the wheel, turned right');
-    assert.ok(turning.turned > 0.6 && turning.wheel > 0.3, `turned right: ${JSON.stringify(turning)}`);
-    assert.equal(turning.look, 0, 'steering, not looking round');
-    assert.equal(await page.evaluate(() => window.__benji.fp.h.trip.turn), null, 'let go');
+        return { ...seen, done: mine().every((j) => p.done.has(j.i)), back: Math.hypot(c.x - home[0], c.y - home[1]) < 0.3, traffic: p.traffic.cars.includes(c), said };
+      }, drive);
+    };
+    for (const drive of [false, true]) {
+      const r = await trip(drive);
+      assert.ok(r, 'a family going out to dinner, on day 8');
+      assert.deepEqual({ ...r, said: undefined }, { deck: true, island: true, restaurant: true, outOfTraffic: true, inSeat: true, done: true, back: true, traffic: true, said: undefined }, drive ? 'driving it yourself' : 'from above');
+      for (const w of ['All aboard the ferry!', 'Welcome to Island City!', 'Yum! Dinner was delicious!']) assert.ok(r.said.includes(w), `${w} (${drive ? 'driving' : 'from above'})`);
+      assert.equal(r.said.filter((w) => w === 'All aboard the ferry!').length, 2, 'there, and back');
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

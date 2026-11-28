@@ -18,34 +18,45 @@ import * as D from './draw.js';
 import { emoji, preload } from './emoji.js';
 import * as I from './iso.js';
 
-const SPEED = { garbage: 2.2, mail: 2.6, mixer: 2, bus: 2.1, money: 2.4, food: 2.2, taxi: 2.6, ambulance: 2.8, heli: 3.2, plane: 5, boat: 1.6, digger: 1.6, steel: 2.2, fire: 2.8, police: 2.8, walker: 1.3, car: 1.6, person: 0.9 };
-export const COLORS = { garbage: '#2a9d8f', mail: '#e63946', mixer: '#ff9f1c', bus: '#ffb703', money: '#2d6a4f', food: '#52b788', taxi: '#ffd60a', ambulance: '#e63946', heli: '#c1121f', plane: '#1d4e89', boat: '#0077b6', digger: '#f4a261', steel: '#e85d04', fire: '#d62828', police: '#1d4e89', walker: '#7b2cbf' };
+const SPEED = { garbage: 2.2, mail: 2.6, mixer: 2, bus: 2.1, money: 2.4, food: 2.2, taxi: 2.6, ambulance: 2.8, heli: 3.2, plane: 5, family: 2.4, digger: 1.6, steel: 2.2, fire: 2.8, police: 2.8, walker: 1.3, car: 1.6, person: 0.9 };
+export const COLORS = { garbage: '#2a9d8f', mail: '#e63946', mixer: '#ff9f1c', bus: '#ffb703', money: '#2d6a4f', food: '#52b788', taxi: '#ffd60a', ambulance: '#e63946', heli: '#c1121f', plane: '#1d4e89', family: '#f77f00', digger: '#f4a261', steel: '#e85d04', fire: '#d62828', police: '#1d4e89', walker: '#7b2cbf' };
 // The jobs, as pictures in the tray.
-const ICONS = { bin: '🗑️', recycle: '♻️', dump: '🚮', letter: '✉️', parcel: '📦', walk: '🐕', home: '🏠', build: '🧱', kid: '🧒', school: '🏫', cash: '💰', bank: '🏦', crate: '🥕', store: '🏪', fare: '🙋', shop: '🛒', back: '🏡', patient: '🤒', lift: '🤕', ward: '🏥', trip: '✈️', fish: '🎣', dig: '🚜', girders: '🏗️', storey: '🏢', topping: '🏢', fire: '🔥', catch: '🦹', jail: '🔒' };
+const ICONS = { bin: '🗑️', recycle: '♻️', dump: '🚮', letter: '✉️', parcel: '📦', walk: '🐕', home: '🏠', build: '🧱', kid: '🧒', school: '🏫', cash: '💰', bank: '🏦', crate: '🥕', store: '🏪', fare: '🙋', shop: '🛒', back: '🏡', patient: '🤒', lift: '🤕', ward: '🏥', trip: '✈️', ferry: '⛴️', eat: '🍝', dig: '🚜', girders: '🏗️', storey: '🏢', topping: '🏢', fire: '🔥', catch: '🦹', jail: '🔒' };
 const PEOPLE = ['#ef476f', '#118ab2', '#ffd166', '#06d6a0'];
-const SIGNS = { post: '📮', shop: '🍎', cafe: '🍦', dump: '🚮', yard: '🚧', firehouse: '🚒', police: '🚓', school: '🏫', bank: '🏦', grocery: '🛒', farm: '🌽', taxi: '🚕', hospital: '🏥', tower: '🏗️', airport: '✈️', marina: '⛵' };
+const SIGNS = { post: '📮', shop: '🍎', cafe: '🍦', dump: '🚮', yard: '🚧', firehouse: '🚒', police: '🚓', school: '🏫', bank: '🏦', grocery: '🛒', farm: '🌽', taxi: '🚕', hospital: '🏥', tower: '🏗️', airport: '✈️', ferry: '⛴️', restaurant: '🍝', pizza: '🍕' };
 const BUILDINGS = { post: ['#e63946', '#8d1b26'], shop: ['#ffd166', '#e09f3e'], cafe: ['#f4a261', '#9c6644'] };
 const BTN = 28; // the turn buttons' radius
 // Out past the edge of town: the airport's runway (east), and Island City,
 // out in the sea (west).
 const RUNWAY = { y: 5.5, x0: 17.7, x1: 23.4 };
-const ISLAND = { x: -9.5, y: 8.5, r: 3.4 };
-// The boat, moored: at the marina's pier, on the west shore of town, and at
-// Island City's. And the piers: out from x0 to x1, along y.
-const DOCK = { x: -1.1, y: 7.86 };
-const ISLE_DOCK = { x: -6.2, y: 11.3 };
-const PIERS = [{ x0: -0.05, x1: -1.75, y: 7.5 }, { x0: -7.3, x1: -5.75, y: 10.95 }];
-// The sea, all round the town: as far as the boat can go; the land in it
-// (the town, and the airport out past its east side, with a little
-// margin) besides the island; and points round the coasts for the boat to
-// find its way by.
+const ISLAND = { x: -9.5, y: 8.5, r: 4.2 };
+// Island City's road: up from the ferry's landing on the east shore, and
+// round the south side of the island (south of the airstrip) to a turning
+// circle at the west end -- points along it, and how far along each is.
+const ISLE_A0 = 0.5; // (the angle round from the island's middle, east = 0, of the landing)
+const ISLE_ROAD = (() => {
+  const C = ISLAND;
+  const at = (r, a) => ({ x: C.x + Math.cos(a) * r, y: C.y + Math.sin(a) * r });
+  const pts = [at(C.r - 0.15, ISLE_A0)];
+  for (let a = ISLE_A0; a < 2.95; a += 0.08) pts.push(at(3, a));
+  pts.push(at(3, 2.95));
+  let s = 0;
+  return pts.map((p, k) => ({ ...p, s: (s += k ? Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0) }));
+})();
+const ISLE_LEN = ISLE_ROAD[ISLE_ROAD.length - 1].s;
+// The car ferry: where it ties up, at the end of the street at the west edge
+// of town (y = 6), and offshore of the island's landing -- facing along the
+// way across (it's double-ended: it sails back the way it came).
+const FERRY_TOWN = { x: -1.35, y: 6.5 };
+const FERRY_ISLE = (() => {
+  const P = ISLE_ROAD[0];
+  const d = Math.hypot(P.x - FERRY_TOWN.x, P.y - FERRY_TOWN.y);
+  return { x: P.x - ((P.x - FERRY_TOWN.x) / d) * 1.05, y: P.y - ((P.y - FERRY_TOWN.y) / d) * 1.05 };
+})();
+const FERRY_HEAD = Math.atan2(FERRY_ISLE.y - FERRY_TOWN.y, FERRY_ISLE.x - FERRY_TOWN.x);
+const FERRY_DECK = 0.115; // (how high its car deck is)
+// As far as anything goes, out over the sea.
 const WORLD = { x0: -20, x1: SIZE + 14, y0: -12, y1: SIZE + 12 };
-const LAND = [{ x0: -0.5, y0: -0.5, x1: SIZE + 0.5, y1: SIZE + 0.5 }, { x0: SIZE - 0.5, y0: 2.9, x1: RUNWAY.x1 + 1.3, y1: 8.1 }];
-const SEA_NODES = [
-  { x: -1.4, y: -1.4 }, { x: SIZE + 1.4, y: -1.4 }, { x: SIZE + 1.4, y: SIZE + 1.4 }, { x: -1.4, y: SIZE + 1.4 },
-  { x: SIZE + 1.4, y: 2.1 }, { x: SIZE + 1.4, y: 8.9 }, { x: RUNWAY.x1 + 2.1, y: 2.1 }, { x: RUNWAY.x1 + 2.1, y: 8.9 },
-  ...Array.from({ length: 8 }, (_, k) => ({ x: ISLAND.x + Math.cos((k / 8) * Math.PI * 2) * (ISLAND.r + 1.2), y: ISLAND.y + Math.sin((k / 8) * Math.PI * 2) * (ISLAND.r + 1.2) })),
-];
 // How far the camera can go: the town, the airport and the island.
 const VIEW = { x0: -13, x1: SIZE + 7, y0: -2, y1: SIZE + 2 };
 const BOX = 40; // the tray's pictures (and the gap between them: 5)
@@ -90,6 +101,8 @@ export class Play {
     this.crossings = crossings();
     const onFoot = (node) => ({ node, ...this.walk.nodes[node] });
     const parked = (tile, dir = startDir(tile)) => ({ tile, dir, ...lanePoint(tile, dir) });
+    // The car ferry, tied up at the town's end of the way across.
+    this.ferry = { x: FERRY_TOWN.x, y: FERRY_TOWN.y, head: FERRY_HEAD, side: 'town', phase: 'idle', t: 0, car: null };
     this.newHelper = (h) => {
       const m = {
         ...h, ...(h.kind === 'walker' ? onFoot(this.spot.get(h.home)) : parked(h.at)), tile: h.at,
@@ -100,8 +113,6 @@ export class Play {
       if (m.kind === 'heli') Object.assign(m, this.pad(), { z: I.ROOF + 0.04 });
       // (The airplane: at the far end of the runway, facing along it.)
       if (m.kind === 'plane') Object.assign(m, { x: RUNWAY.x1 - 0.8, y: RUNWAY.y, z: 0, head: Math.PI });
-      // (The boat: moored at the marina's pier, its bow out to sea.)
-      if (m.kind === 'boat') Object.assign(m, { x: DOCK.x, y: DOCK.y, z: 0, head: Math.PI });
       return m;
     };
     this.helpers = town.helpers.map(this.newHelper);
@@ -137,7 +148,7 @@ export class Play {
     this.stars = Array.from({ length: 70 }, () => [r(), r() * 0.6, 0.5 + r()]);
     this.traffic = new Traffic(this.walk, (o) => this.budge(o));
     const movers = [...this.helpers, ...this.ambient];
-    this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane' && m.kind !== 'boat');
+    this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane');
     this.traffic.people = movers.filter((m) => m.kind === 'walker' || m.kind === 'person');
     // Which way each is facing (turning smoothly as it goes).
     for (const m of movers) {
@@ -254,7 +265,7 @@ export class Play {
   }
 
   place(id) {
-    return this.town.places.find((p) => p.id === id);
+    return this.town.places.find((p) => p.id === id) || Play.isle()[id];
   }
 
   // ------------------------------------------------------------ the jobs
@@ -303,7 +314,7 @@ export class Play {
   way(h, to) {
     // (The helicopter flies straight there.)
     if (h.kind === 'heli') return h.tile.x === to.x && h.tile.y === to.y ? [h.tile] : [h.tile, to];
-    if (h.kind === 'plane' || h.kind === 'boat') return [h.tile];
+    if (h.kind === 'plane') return [h.tile];
     return drivePath(h.tile, h.dir, to);
   }
 
@@ -338,24 +349,216 @@ export class Play {
     });
   }
 
-  // The boat's trip, the same way: cast off from the marina's pier, out
-  // across the sea (yours to steer, till the last leg in to the fix lined
-  // up with the pier it's going to), into Island City's marina; a while
-  // there fishing -- a fish! -- round, and back the same way home.
-  boatRoute() {
-    const [D, E] = [DOCK, ISLE_DOCK];
-    const P = (x, y, v) => ({ to: { x, y, z: 0 }, v });
-    const A = (st, fix = false) => ({ ...st, steer: true, fix });
-    return Play.legs([
-      { wait: 1.4 },
-      A(P(D.x - 2.2, D.y + 1, 1.6)), A(P(E.x + 2.6, E.y, 1.6), true), P(E.x, E.y, 0.9),
-      { event: 'island' }, { wait: 1.4 }, { event: 'fish' }, { wait: 2.6 }, { turn: 0 },
-      A(P(E.x + 2.4, E.y - 1.2, 1.6)), A(P(D.x - 2.6, D.y, 1.6), true), P(D.x, D.y, 0.9),
-      { turn: Math.PI }, { event: 'home' },
-    ]);
+  // Island City's places, along its road: the restaurant (and, next door,
+  // the pizza place), and the ferry's landing. { kind, x, y (its corner, as
+  // for the town's places), at (its middle), s (how far along the road its
+  // stop is), stop (that point), step (its front step), doors (none: no
+  // street of the town's) }.
+  static isle() {
+    if (Play.islePlaces) return Play.islePlaces;
+    const C = ISLAND;
+    const near = (a) => ISLE_ROAD.reduce((p, q) => (Math.hypot(q.x - C.x - Math.cos(a) * 3, q.y - C.y - Math.sin(a) * 3) < Math.hypot(p.x - C.x - Math.cos(a) * 3, p.y - C.y - Math.sin(a) * 3) ? q : p));
+    const shop = (id, kind, a) => {
+      const at = { x: C.x + Math.cos(a) * 1.8, y: C.y + Math.sin(a) * 1.8 };
+      const stop = near(a);
+      return { id, kind, isle: true, x: at.x - 0.5, y: at.y - 0.5, at, head: a, stop, s: stop.s, step: { x: C.x + Math.cos(a) * 2.3, y: C.y + Math.sin(a) * 2.3 }, doors: [], door: null };
+    };
+    const P = ISLE_ROAD[0];
+    Play.islePlaces = {
+      restaurant: shop('restaurant', 'restaurant', 1.42),
+      pizza: shop('pizza', 'pizza', 2.15),
+      isleFerry: { id: 'isleFerry', kind: 'isleFerry', isle: true, x: P.x - 0.5, y: P.y - 0.5, at: P, stop: P, s: 0, doors: [], door: null },
+    };
+    return Play.islePlaces;
   }
 
-  // The airplane's trip, or the boat's: a step at a time.
+  // A point s along Island City's road: { x, y, a (the way the road runs
+  // there) }.
+  static islePoint(s) {
+    const R = ISLE_ROAD;
+    const v = clamp(s, 0, ISLE_LEN);
+    let k = 1;
+    while (k < R.length - 1 && R[k].s < v) k++;
+    const [p, q] = [R[k - 1], R[k]];
+    const u = (v - p.s) / (q.s - p.s || 1);
+    return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, a: Math.atan2(q.y - p.y, q.x - p.x) };
+  }
+
+  // On Island City: driving along its road to the next stop (the
+  // restaurant, or back to the ferry) -- on the right-hand side, the way
+  // it's going -- and stopping there.
+  isleDrive(m, dt) {
+    const I2 = m.isle;
+    const p = this.targetPlace(m);
+    if (!I2.go || !p?.isle) {
+      this.isleSet(m);
+      return;
+    }
+    const dir = Math.sign(p.s - I2.s);
+    const step = SPEED[m.kind] * 0.8 * dt;
+    if (Math.abs(p.s - I2.s) <= step) {
+      I2.s = p.s;
+      I2.dir = dir || I2.dir;
+      this.isleSet(m);
+      this.isleArrive(m, p);
+      return;
+    }
+    I2.s += dir * step;
+    I2.dir = dir;
+    this.isleSet(m);
+  }
+
+  // Where a car on the island's road is (and which way it faces): its lane,
+  // the right-hand side the way it's going.
+  isleSet(m) {
+    const I2 = m.isle;
+    const q = Play.islePoint(I2.s);
+    const a = I2.dir < 0 ? q.a + Math.PI : q.a;
+    const lane = 0.12;
+    m.x = q.x + Math.cos(a + Math.PI / 2) * lane;
+    m.y = q.y + Math.sin(a + Math.PI / 2) * lane;
+    m.head = a;
+    m.z = 0;
+  }
+
+  // At a stop on the island: the restaurant -- out, in, dinner, and back
+  // out to the car -- or the ferry's landing: onto the ferry home.
+  isleArrive(m, p) {
+    m.isle.go = false;
+    this.stopHere(m);
+    const job = this.town.jobs.find((j) => j.place === p.id && canDo(this.town, m, j, this.done));
+    if (!job) return;
+    if (job.kind === 'ferry') {
+      this.callFerry(m, job, 'isle');
+      return;
+    }
+    this.done.add(job.i);
+    m.last = job.kind;
+    m.next = true;
+    if (job.kind === 'eat') {
+      m.deliver = this.delivery(m, 'eat', { x: p.at.x - 0.5, y: p.at.y - 0.5 }, p.step, true);
+      m.deliver.color = m.color;
+      m.pause = m.deliver.total;
+      this.hooks.sfx?.('pop');
+    }
+    this.hooks.haptic?.(20);
+    this.finished(m);
+  }
+
+  // A car at the ferry, to go across (side: where it is, 'town' or
+  // 'isle'): it waits there, out of the traffic, for the ferry -- which
+  // comes for it if it's over on the other side.
+  callFerry(m, job, side) {
+    m.ferry = { job: job.i, side, phase: 'wait' };
+    m.path = [];
+    m.pause = 1;
+    m.isle = side === 'isle' ? m.isle : null;
+    this.traffic.cars = this.traffic.cars.filter((c) => c !== m);
+    this.done.delete(job.i);
+  }
+
+  // The ferry, going about its day: tied up, it takes on a car that's
+  // waiting there (or, one waiting over the other side, goes across for
+  // it); then across, the car on its deck, and the car off -- onto the
+  // island's road, or back onto the street in town.
+  ferryUpdate(dt) {
+    const F = this.ferry;
+    const dock = (side) => (side === 'town' ? FERRY_TOWN : FERRY_ISLE);
+    const waiting = (side) => this.helpers.find((m) => m.ferry?.phase === 'wait' && m.ferry.side === side);
+    const ease = (u) => {
+      const v = clamp(u, 0, 1);
+      return v * v * (3 - 2 * v);
+    };
+    const turn = (a, b, u) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u;
+    F.t += dt;
+    if (F.phase === 'idle') {
+      const here = waiting(F.side);
+      if (here) {
+        // (Aboard: up the ramp and onto the deck.)
+        F.car = here;
+        F.phase = 'load';
+        F.t = 0;
+        here.ferry.phase = 'board';
+        here.ferry.from = { x: here.x, y: here.y, head: here.head };
+        this.hooks.say?.('All aboard the ferry!');
+        this.hooks.sfx?.('ding');
+      } else if (waiting(F.side === 'town' ? 'isle' : 'town')) {
+        // (Over the other side for them.)
+        Object.assign(F, { phase: 'sail', t: 0, from: F.side, to: F.side === 'town' ? 'isle' : 'town' });
+      }
+      return;
+    }
+    const m = F.car;
+    if (F.phase === 'load') {
+      const u = ease(F.t / 1.4);
+      const fr = m.ferry.from;
+      const head = F.side === 'town' ? FERRY_HEAD : FERRY_HEAD + Math.PI;
+      m.x = fr.x + (F.x - fr.x) * u;
+      m.y = fr.y + (F.y - fr.y) * u;
+      m.head = turn(fr.head, head, u);
+      m.z = FERRY_DECK * u;
+      if (F.t >= 1.4) {
+        Object.assign(F, { phase: 'sail', t: 0, from: F.side, to: F.side === 'town' ? 'isle' : 'town' });
+        m.ferry.phase = 'aboard';
+        this.hooks.sfx?.('whoosh');
+      }
+      return;
+    }
+    if (F.phase === 'sail') {
+      const T = 4.6;
+      const [a, b] = [dock(F.from), dock(F.to)];
+      const u = ease(F.t / T);
+      F.x = a.x + (b.x - a.x) * u;
+      F.y = a.y + (b.y - a.y) * u;
+      if (m) Object.assign(m, { x: F.x, y: F.y, z: FERRY_DECK });
+      if (F.t >= T) {
+        F.side = F.to;
+        F.t = 0;
+        if (!m) {
+          F.phase = 'idle';
+          return;
+        }
+        F.phase = 'unload';
+        m.ferry.phase = 'off';
+        m.ferry.from = { x: m.x, y: m.y, head: m.head };
+        if (F.side === 'isle') this.hooks.say?.('Welcome to Island City!');
+      }
+      return;
+    }
+    if (F.phase === 'unload') {
+      const u = ease(F.t / 1.4);
+      const fr = m.ferry.from;
+      const out = F.side === 'town' ? { x: 0.5, y: 6.5, head: 0 } : { ...ISLE_ROAD[0], head: Play.islePoint(0.01).a };
+      m.x = fr.x + (out.x - fr.x) * u;
+      m.y = fr.y + (out.y - fr.y) * u;
+      m.head = turn(fr.head, out.head, u);
+      m.z = FERRY_DECK * (1 - u);
+      if (F.t < 1.4) return;
+      // (Off: on the island's road, or back on the street in town.)
+      const job = m.ferry.job;
+      m.ferry = null;
+      m.pause = 0;
+      m.z = 0;
+      F.car = null;
+      F.phase = 'idle';
+      if (F.side === 'isle') {
+        m.isle = { s: 0, dir: 1, go: false };
+        this.isleSet(m);
+      } else {
+        m.isle = null;
+        const tile = { x: 0, y: 6 };
+        Object.assign(m, { tile, dir: { x: 1, y: 0 }, ...lanePoint(tile, { x: 1, y: 0 }), head: 0, path: [] });
+        if (!this.traffic.cars.includes(m)) this.traffic.cars.push(m);
+      }
+      this.done.add(job);
+      m.last = 'ferry';
+      m.next = true;
+      this.stopHere(m);
+      this.finished(m);
+    }
+  }
+
+  // The airplane's trip: a step at a time.
   planeFly(m, dt) {
     const tr = m.trip;
     if (!tr) return;
@@ -392,11 +595,6 @@ export class Play {
         this.pop('🏝️', { x: ISLAND.x - 0.5, y: ISLAND.y - 1 });
         this.hooks.sfx?.('ding');
         this.hooks.say?.('Welcome to Island City!');
-      } else if (st.event === 'fish') {
-        // (Fishing, at Island City's pier: a fish!)
-        this.pop('🐟', { x: m.x - 0.5, y: m.y - 0.9 });
-        this.hooks.sfx?.('ding');
-        this.hooks.say?.('We caught a fish!');
       } else if (st.event === 'home') this.hooks.say?.('Home again!');
       next();
       return;
@@ -423,15 +621,14 @@ export class Play {
     m.z += (st.to.z - m.z) * (step / d);
   }
 
-  // Up in the air on the way, where you can steer it? (The boat: whenever
-  // it's under way, out or back.)
+  // Up in the air on the way, where you can steer it?
   steerable(m) {
     const tr = m.trip;
     if (!tr) return false;
     if (tr.free) return true;
     const st = tr.steps[tr.k];
-    // (The airplane: whenever it's up in the air -- coming in to land too.)
-    return m.kind === 'boat' ? !!st?.to : !!st?.to && (m.z || 0) > 0.4;
+    // (Whenever it's up in the air -- coming in to land too.)
+    return !!st?.to && (m.z || 0) > 0.4;
   }
 
   // Flying free: steered (tr.turn, -1 left or 1 right, held), along at a
@@ -450,12 +647,9 @@ export class Play {
     const T = tr.steps[k + 1].to;
     const n = Math.hypot(T.x - F.x, T.y - F.y) || 1;
     const L = { x: (T.x - F.x) / n, y: (T.y - F.y) / n };
-    // (The boat: slower, turning tighter, on the water -- and round the
-    // island, never onto land.)
-    const boat = m.kind === 'boat';
-    const V = boat ? 2 : 4.2;
-    const CRUISE = boat ? 0 : 2.2;
-    const OUT = boat ? 1.6 : 3.5;
+    const V = 4.2;
+    const CRUISE = 2.2;
+    const OUT = 3.5;
     let turn = 0;
     let z = CRUISE;
     if (tr.turn != null) {
@@ -464,19 +658,19 @@ export class Play {
     } else {
       // (Behind the fix already, coming in along the line: straight to it.
       // Anywhere else: first round to a point well out along the line.)
-      if (!f.auto) f.auto = (m.x - F.x) * L.x + (m.y - F.y) * L.y < -OUT * 0.7 && Math.abs((m.x - F.x) * L.y - (m.y - F.y) * L.x) < (boat ? 0.4 : 1) ? 'fix' : 'entry';
+      if (!f.auto) f.auto = (m.x - F.x) * L.x + (m.y - F.y) * L.y < -OUT * 0.7 && Math.abs((m.x - F.x) * L.y - (m.y - F.y) * L.x) < 1 ? 'fix' : 'entry';
       const aim = f.auto === 'entry' ? { x: F.x - L.x * OUT, y: F.y - L.y * OUT } : F;
-      const to = boat ? this.seaWay(m, aim) : aim;
+      const to = aim;
       const d = Math.hypot(to.x - m.x, to.y - m.y);
       const off = Math.atan2(Math.sin(Math.atan2(to.y - m.y, to.x - m.x) - m.head), Math.cos(Math.atan2(to.y - m.y, to.x - m.x) - m.head));
       // (Close, and it's behind: straight on a little first, to come round
       // wide rather than circle it.)
-      turn = Math.abs(off) > Math.PI / 2 && d < (boat ? 1.3 : 2.2) ? 0 : clamp(off * 2, -1, 1);
+      turn = Math.abs(off) > Math.PI / 2 && d < 2.2 ? 0 : clamp(off * 2, -1, 1);
       const there = Math.hypot(aim.x - m.x, aim.y - m.y);
-      if (f.auto === 'entry' && there < (boat ? 0.5 : 1)) f.auto = 'fix';
+      if (f.auto === 'entry' && there < 1) f.auto = 'fix';
       if (f.auto === 'fix') {
         z = F.z + (CRUISE - F.z) * clamp((d - 0.5) / 3.5, 0, 1);
-        if (there < (boat ? 0.35 : 0.6)) {
+        if (there < 0.6) {
           // (On the line, at the fix: in to land.)
           tr.k = k + 1;
           tr.t = 0;
@@ -490,86 +684,11 @@ export class Play {
       const home = Math.atan2(SIZE / 2 - m.y, SIZE / 2 - m.x);
       turn = Math.sign(Math.atan2(Math.sin(home - m.head), Math.cos(home - m.head))) || 1;
     }
-    m.head += turn * (boat ? 1.3 : 1.5) * dt;
+    m.head += turn * 1.5 * dt;
     m.head = Math.atan2(Math.sin(m.head), Math.cos(m.head));
     m.z += clamp(z - m.z, -0.9 * dt, 0.9 * dt);
-    const step = (a) => [m.x + Math.cos(a) * V * dt, m.y + Math.sin(a) * V * dt];
-    if (!boat) {
-      [m.x, m.y] = step(m.head);
-      return;
-    }
-    // (The boat, at the shore: not onto it -- along it instead, the nearest
-    // way round there's water, turning that way.)
-    const turns = turn < 0 ? [0, -0.3, 0.3, -0.7, 0.7, -1.2, 1.2, -1.8, 1.8, -2.5, 2.5, 3.1] : [0, 0.3, -0.3, 0.7, -0.7, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, 3.1];
-    for (const da of turns) {
-      const [nx, ny] = step(m.head + da);
-      if (!Play.wet(nx, ny)) continue;
-      [m.x, m.y] = [nx, ny];
-      m.head += clamp(da, -3 * dt, 3 * dt);
-      break;
-    }
-  }
-
-  // Is (x, y) out on the sea -- not the town (nor the airport, out past
-  // its east side), not the island, not off the edge of the world?
-  static wet(x, y, pad = 0) {
-    if (x < WORLD.x0 || x > WORLD.x1 || y < WORLD.y0 || y > WORLD.y1) return false;
-    if (LAND.some((q) => x > q.x0 - pad && x < q.x1 + pad && y > q.y0 - pad && y < q.y1 + pad)) return false;
-    return Math.hypot(x - ISLAND.x, y - ISLAND.y) > ISLAND.r + 0.35 + pad;
-  }
-
-  // Is the straight way from a to b all water (pad: and that far from the
-  // shore)?
-  static clear(a, b, pad = 0.3) {
-    for (const q of LAND) {
-      // (Liang-Barsky: does the segment cross the box?)
-      let [t0, t1] = [0, 1];
-      const [dx, dy] = [b.x - a.x, b.y - a.y];
-      const ok = [[-dx, a.x - (q.x0 - pad)], [dx, q.x1 + pad - a.x], [-dy, a.y - (q.y0 - pad)], [dy, q.y1 + pad - a.y]].every(([p, r]) => {
-        if (p === 0) return r >= 0;
-        const t = r / p;
-        if (p < 0) t0 = Math.max(t0, t);
-        else t1 = Math.min(t1, t);
-        return t0 <= t1;
-      });
-      if (ok) return false;
-    }
-    const C = ISLAND;
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const u = clamp(((C.x - a.x) * dx + (C.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    return Math.hypot(a.x + dx * u - C.x, a.y + dy * u - C.y) > C.r + 0.35 + pad;
-  }
-
-  // Where the boat should head for, to get to (to.x, to.y) by water: there,
-  // if it's a straight run; else the first of the points round the coasts
-  // (the town's corners, the airport's, round the island) on the shortest
-  // way there.
-  seaWay(m, to) {
-    if (Play.clear(m, to, 0)) return to;
-    const nodes = SEA_NODES;
-    if (!Play.seaLinks) Play.seaLinks = nodes.map((a) => nodes.map((b) => a !== b && Play.clear(a, b)));
-    const n = nodes.length;
-    // (Dijkstra: from the boat, n the target.)
-    const dist = new Array(n + 1).fill(Infinity);
-    const prev = new Array(n + 1).fill(-1);
-    const done = new Array(n + 1).fill(false);
-    const at = (i) => (i === n ? to : nodes[i]);
-    for (let i = 0; i < n; i++) if (Play.clear(m, nodes[i], 0)) dist[i] = Math.hypot(nodes[i].x - m.x, nodes[i].y - m.y);
-    for (;;) {
-      let i = -1;
-      for (let j = 0; j <= n; j++) if (!done[j] && dist[j] < Infinity && (i < 0 || dist[j] < dist[i])) i = j;
-      if (i < 0 || i === n) break;
-      done[i] = true;
-      for (let j = 0; j <= n; j++) {
-        if (done[j] || !(j === n ? Play.clear(nodes[i], to) : Play.seaLinks[i][j])) continue;
-        const d = dist[i] + Math.hypot(at(j).x - nodes[i].x, at(j).y - nodes[i].y);
-        if (d < dist[j]) [dist[j], prev[j]] = [d, i];
-      }
-    }
-    if (dist[n] === Infinity) return to;
-    let i = prev[n];
-    while (prev[i] >= 0) i = prev[i];
-    return nodes[i];
+    m.x += Math.cos(m.head) * V * dt;
+    m.y += Math.sin(m.head) * V * dt;
   }
 
   // The helipad on the hospital roof: { x, y }.
@@ -623,8 +742,8 @@ export class Play {
   // (to the end of its street, out of everyone's way). (Not yours, nor one
   // busy with a job: they'll be going on in a moment.)
   budge(o, bedtime = false) {
-    // (Not the airplane, nor the boat: they're never on the streets.)
-    if (!this.helpers.includes(o) || o.kind === 'plane' || o.kind === 'boat' || this.fp?.h === o || o.path.length || (o.pause > 0 && !bedtime) || o.deliver) return;
+    // (Not the airplane: it's never on the streets.)
+    if (!this.helpers.includes(o) || o.kind === 'plane' || this.fp?.h === o || o.path.length || (o.pause > 0 && !bedtime) || o.deliver) return;
     // (Home: where it parks -- the fire engine and the police car down the
     // end of the street beside the station, the rest at the door.)
     const home = o.at || this.place(o.home).door;
@@ -646,6 +765,11 @@ export class Play {
   // Tap mode: off it goes to its next job.
   send(h) {
     h.atPark = false;
+    // (On Island City: off along its road to the next stop.)
+    if (h.isle) {
+      if (this.targetPlace(h)) h.isle.go = true;
+      return;
+    }
     const p = this.targetPlace(h);
     if (!p) {
       h.hop = 1;
@@ -674,6 +798,9 @@ export class Play {
 
   // At a street tile: a job to do here?
   arrive(h, tile) {
+    // (At the ferry, or across on Island City: nothing on the town's
+    // streets to do.)
+    if (h.ferry || h.isle) return;
     if (h.kind === 'walker') h.tile = tile;
     // (Off for a treat: nothing else till then.)
     if (h.treat) {
@@ -759,15 +886,11 @@ export class Play {
         h.pause = h.deliver.total;
         this.hooks.sfx?.('pop');
         return;
-      case 'fish':
-        // All aboard for fishing! (Ticked off once it's home again.)
-        this.done.delete(job.i);
-        if (h.trip) return;
-        h.trip = { job: job.i, steps: this.boatRoute(), k: 0, t: 0 };
-        h.pause = 1;
-        this.pop('🎣', at);
-        this.hooks.sfx?.('ding');
-        this.hooks.say?.('All aboard!');
+      case 'ferry':
+        // At the ferry terminal: wait for the ferry, and aboard. (Ticked
+        // off once it's across and off the other side.)
+        this.callFerry(h, job, 'town');
+        h.next = false;
         return;
       case 'trip':
         // All aboard! (The trip done -- ticked off -- only once it's home.)
@@ -939,7 +1062,7 @@ export class Play {
     // (Said a moment after -- in turn: two helpers done at once each get
     // theirs said, not one in place of the other.)
     this.later = this.later || [];
-    this.later.push({ t: this.t + (h.kind === 'mail' || h.kind === 'money' || h.kind === 'food' ? 1.6 : 0.9) + out, line: { garbage: 'You picked up all the garbage! Great job!', mail: 'You delivered all the mail! Great job!', walker: 'You took the dog for a walk! Great job!', mixer: 'You built a house! Great job!', bus: 'You took the kids to school! Great job!', money: 'You took the money to the bank! Great job!', food: 'You brought food to the store! Great job!', taxi: 'You took them shopping! Great job!', ambulance: 'You took them to the hospital! Great job!', heli: 'You flew them to the hospital! Great job!', digger: 'You dug the hole! Great job!', plane: 'You flew to Island City! Great job!', boat: 'You took them fishing! Great job!', steel: this.towerNow >= TOWER ? 'You finished the tower! Great job!' : 'You built a floor of the tower! Great job!', fire: 'You put out the fire, great job!', police: 'You took the robber to jail! Great job!' }[h.kind] });
+    this.later.push({ t: this.t + (h.kind === 'mail' || h.kind === 'money' || h.kind === 'food' ? 1.6 : 0.9) + out, line: { garbage: 'You picked up all the garbage! Great job!', mail: 'You delivered all the mail! Great job!', walker: 'You took the dog for a walk! Great job!', mixer: 'You built a house! Great job!', bus: 'You took the kids to school! Great job!', money: 'You took the money to the bank! Great job!', food: 'You brought food to the store! Great job!', taxi: 'You took them shopping! Great job!', ambulance: 'You took them to the hospital! Great job!', heli: 'You flew them to the hospital! Great job!', digger: 'You dug the hole! Great job!', plane: 'You flew to Island City! Great job!', family: 'You took them to dinner on Island City! Great job!', steel: this.towerNow >= TOWER ? 'You finished the tower! Great job!' : 'You built a floor of the tower! Great job!', fire: 'You put out the fire, great job!', police: 'You took the robber to jail! Great job!' }[h.kind] });
     this.later.sort((p, q) => p.t - q.t);
     // (Hooray once everything's done -- the fire out first, and nobody
     // still out on a delivery or a flight: see update.)
@@ -1244,6 +1367,14 @@ export class Play {
       this.hooks.haptic?.(20);
       return;
     }
+    if (d.kind === 'eat') {
+      // (Dinner, at the restaurant on Island City.)
+      this.pop('🍝', d.at);
+      this.hooks.sfx?.('ding');
+      this.hooks.say?.('Yum! Dinner was delicious!');
+      this.hooks.haptic?.(20);
+      return;
+    }
     if (d.kind === 'cash') {
       // (The shop's money, for the bank.)
       this.pop('💰', d.at);
@@ -1335,7 +1466,7 @@ export class Play {
   // not on and on), each helper in turn.
   suggest(dt) {
     const waiting = this.goButtons().filter((b) => this.ready(b.h));
-    const busy = this.helpers.some((h) => (h.path.length && !h.budging) || h.pause > 0 || h.deliver);
+    const busy = this.helpers.some((h) => (h.path.length && !h.budging) || h.pause > 0 || h.deliver || h.ferry || h.isle?.go);
     if (this.fp || this.won || !waiting.length || busy) {
       this.idle = 0;
       return;
@@ -1378,10 +1509,12 @@ export class Play {
   // airplane with nothing to do: off to Island City again.)
   startLine(h) {
     const j = this.nextOf(h);
-    if (!j) return { plane: 'Let’s fly to Island City!', boat: 'Let’s take them fishing!' }[h.kind] || null;
+    if (!j) return h.kind === 'plane' ? 'Let’s fly to Island City!' : null;
+    // (The family's car, off out to dinner: there, and back.)
+    if (h.kind === 'family') return { 1: 'Let’s drive onto the ferry!', 2: 'Let’s go to the restaurant!', 3: 'Let’s take the ferry home!', 4: 'Let’s drive home!' }[j.seq] || null;
     const kind = j.kind === 'build' ? `${h.loaded ? 'build' : 'load'}${j.stage}` : j.kind;
     if (kind === 'dig' && j.stage === 2) return 'Let’s dig some more!';
-    return ({ bin: 'Let’s pick up the garbage!', recycle: 'Let’s pick up the recycling!', dump: 'Let’s take the garbage to the dump!', letter: 'Let’s deliver the mail!', parcel: 'Let’s deliver the mail!', walk: 'Let’s take the dog for a walk!', home: 'Let’s take the dog home!', load1: 'Let’s get concrete for the foundation!', build1: 'Let’s build the foundation!', load2: 'Let’s get concrete for the walls!', build2: 'Let’s build the walls!', load3: 'Let’s get wood and tiles for the roof!', build3: 'Let’s put the roof on!', kid: 'Let’s pick up the kids for school!', school: 'Let’s take the kids to school!', cash: 'Let’s pick up the money for the bank!', bank: 'Let’s take the money to the bank!', crate: 'Let’s get fresh food from the farm!', store: 'Let’s take the food to the store!', fare: 'Let’s pick someone up in the taxi!', shop: 'Let’s go to the store!', back: 'Let’s take them home!', patient: 'Let’s help someone who is sick!', lift: 'Let’s fly to someone who is hurt!', ward: 'Let’s go to the hospital!', dig: 'Let’s dig a hole for the tower!', trip: 'Let’s fly to Island City!', fish: 'Let’s take them fishing!', girders: 'Let’s get steel for the tower!', storey: 'Let’s build the next floor!', topping: 'Let’s put the roof on the tower!', fire: 'Let’s put out the fire!', catch: 'Let’s catch the robber!', jail: 'Let’s take the robber to jail!' })[kind] || null;
+    return ({ bin: 'Let’s pick up the garbage!', recycle: 'Let’s pick up the recycling!', dump: 'Let’s take the garbage to the dump!', letter: 'Let’s deliver the mail!', parcel: 'Let’s deliver the mail!', walk: 'Let’s take the dog for a walk!', home: 'Let’s take the dog home!', load1: 'Let’s get concrete for the foundation!', build1: 'Let’s build the foundation!', load2: 'Let’s get concrete for the walls!', build2: 'Let’s build the walls!', load3: 'Let’s get wood and tiles for the roof!', build3: 'Let’s put the roof on!', kid: 'Let’s pick up the kids for school!', school: 'Let’s take the kids to school!', cash: 'Let’s pick up the money for the bank!', bank: 'Let’s take the money to the bank!', crate: 'Let’s get fresh food from the farm!', store: 'Let’s take the food to the store!', fare: 'Let’s pick someone up in the taxi!', shop: 'Let’s go to the store!', back: 'Let’s take them home!', patient: 'Let’s help someone who is sick!', lift: 'Let’s fly to someone who is hurt!', ward: 'Let’s go to the hospital!', dig: 'Let’s dig a hole for the tower!', trip: 'Let’s fly to Island City!', girders: 'Let’s get steel for the tower!', storey: 'Let’s build the next floor!', topping: 'Let’s put the roof on the tower!', fire: 'Let’s put out the fire!', catch: 'Let’s catch the robber!', jail: 'Let’s take the robber to jail!' })[kind] || null;
   }
 
   // What a helper's next job is, in words.
@@ -1389,9 +1522,10 @@ export class Play {
     const j = this.nextOf(h);
     if (!j) return null;
     const kind = j.kind === 'build' ? `${h.loaded ? 'build' : 'load'}${j.stage}` : j.kind;
+    if (h.kind === 'family') return { 1: 'Time to take the ferry to Island City!', 2: 'Time to go to the restaurant!', 3: 'Time to take the ferry home!', 4: 'Time to drive home!' }[j.seq] || null;
     if (kind === 'catch') return 'Time to catch the robber!';
     if (kind === 'jail') return 'Time to take the robber to jail!';
-    return ({ bin: 'The garbage needs to be picked up!', recycle: 'The recycling needs to be picked up!', dump: 'Time to take the garbage to the dump!', letter: 'Time to deliver the mail!', parcel: 'Time to deliver the mail!', walk: 'Time to take the dog for a walk!', home: 'Time to take the dog home!', load1: 'Time to build a house! Get some concrete for the foundation.', build1: 'Now build the foundation!', load2: 'Get more concrete for the walls!', build2: 'Now build the walls!', load3: 'Get wood and tiles for the roof!', build3: 'Now put the roof on!', kid: 'The kids need a ride to school!', school: 'Time to take the kids to school!', cash: 'The money needs to go to the bank!', bank: 'Time to take the money to the bank!', crate: 'The store needs food from the farm!', store: 'Time to take the food to the store!', fare: 'Someone needs a ride to the store!', shop: 'Time to go to the store!', back: 'Time to take them home!', patient: 'Someone is sick! Call the ambulance!', lift: 'Someone is hurt! Call the helicopter!', ward: 'Time to go to the hospital!', dig: j.stage === 2 ? 'Dig some more!' : 'Time to dig a hole for the tower!', trip: 'Time to fly to Island City!', fish: 'Some people want to go fishing!', girders: 'Get steel for the tower!', storey: 'Time to build the next floor!', topping: 'Time to put the roof on the tower!', fire: 'Time to put out the fire!' }[kind]);
+    return ({ bin: 'The garbage needs to be picked up!', recycle: 'The recycling needs to be picked up!', dump: 'Time to take the garbage to the dump!', letter: 'Time to deliver the mail!', parcel: 'Time to deliver the mail!', walk: 'Time to take the dog for a walk!', home: 'Time to take the dog home!', load1: 'Time to build a house! Get some concrete for the foundation.', build1: 'Now build the foundation!', load2: 'Get more concrete for the walls!', build2: 'Now build the walls!', load3: 'Get wood and tiles for the roof!', build3: 'Now put the roof on!', kid: 'The kids need a ride to school!', school: 'Time to take the kids to school!', cash: 'The money needs to go to the bank!', bank: 'Time to take the money to the bank!', crate: 'The store needs food from the farm!', store: 'Time to take the food to the store!', fare: 'Someone needs a ride to the store!', shop: 'Time to go to the store!', back: 'Time to take them home!', patient: 'Someone is sick! Call the ambulance!', lift: 'Someone is hurt! Call the helicopter!', ward: 'Time to go to the hospital!', dig: j.stage === 2 ? 'Dig some more!' : 'Time to dig a hole for the tower!', trip: 'Time to fly to Island City!', girders: 'Get steel for the tower!', storey: 'Time to build the next floor!', topping: 'Time to put the roof on the tower!', fire: 'Time to put out the fire!' }[kind]);
   }
 
   // Night falls: everyone home to bed.
@@ -1408,7 +1542,7 @@ export class Play {
     this.hooks.say?.('Goodnight!');
     for (const h of this.helpers) {
       if (h.kind === 'walker') h.path = this.walk.route(h.node, this.spot.get(h.home)).slice(1);
-      else if (h.kind !== 'plane' && h.kind !== 'boat') this.budge(h, true);
+      else if (h.kind !== 'plane') this.budge(h, true);
     }
   }
 
@@ -1430,7 +1564,7 @@ export class Play {
       return o && o.home === h.home ? Object.assign(o, { color: h.color, loaded: o.kind !== 'mixer', cargo: null, load: 0, chosen: null }) : this.newHelper(h);
     });
     const movers = [...this.helpers, ...this.ambient];
-    this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane' && m.kind !== 'boat');
+    this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane');
     this.traffic.people = movers.filter((m) => m.kind === 'walker' || m.kind === 'person');
     this.focus = null;
     this.clock = 0;
@@ -1658,8 +1792,8 @@ export class Play {
     const f = this.fp;
     const drag = f.drag;
     if (type === 'move') {
-      // (Riding the airplane or the boat: a finger dragged left or right is
-      // the wheel turned that way -- the further, the harder.)
+      // (Riding the airplane: a finger dragged left or right is the yoke
+      // turned that way -- the further, the harder.)
       if (f.helm && e.pointerId === f.helm.id) {
         if (f.h.trip) f.h.trip.turn = clamp((sx - f.helm.sx) / 60, -1, 1);
         return;
@@ -1756,6 +1890,13 @@ export class Play {
       this.capture(e.pointerId);
       f.flash = { act: 'gas', t: this.t };
       this.hooks.haptic?.(8);
+    } else if (b && (f.h.ferry || f.h.isle)) {
+      // (Island City: ▲, and on along the road to the next stop.)
+      if (b.act !== 'go' || !this.can('go')) return;
+      f.h.isle.go = true;
+      f.flash = { act: 'go', t: this.t };
+      this.hooks.sfx?.('tap');
+      this.tell('Let’s go!');
     } else if (b && f.ride) {
       // (Flying: ◀ or ▶ held, turning that way for as long as it's held.)
       if (!this.can(b.act)) return;
@@ -1801,7 +1942,8 @@ export class Play {
   can(act) {
     const f = this.fp;
     const h = f.h;
-    if (f.ride) return (act === 'left' || act === 'right') && (h.kind === 'plane' || h.kind === 'boat') && this.steerable(h);
+    if (f.ride) return (act === 'left' || act === 'right') && h.kind === 'plane' && this.steerable(h);
+    if (h.ferry || h.isle) return (act === 'lamp' || act === 'horn') || (act === 'go' && !!h.isle && !h.isle.go && h.pause <= 0 && !h.deliver && !!this.targetPlace(h));
     // Driving: the lights and the horn, always; the gas, unless you're busy
     // with a job (out of the cab, say); ◀ or ▶, the way to turn at the
     // corner coming up -- if it's a different way from straight on (or to
@@ -1881,9 +2023,11 @@ export class Play {
 
   // The buttons along the bottom, for what you're in.
   padList() {
-    // (Riding: nothing to press in the helicopter -- in the airplane and the
-    // boat, ◀ and ▶ to steer: always there, faded till it can be steered.)
-    if (this.fp?.ride) return this.fp.h.kind === 'plane' || this.fp.h.kind === 'boat' ? this.pads.filter((q) => q.act !== 'go') : [];
+    // (On the ferry, or Island City: just ▲, on to the next stop.)
+    if (this.fp?.h.ferry || this.fp?.h.isle) return this.pads.filter((q) => q.act === 'go');
+    // (Riding: nothing to press in the helicopter -- in the airplane, ◀ and
+    // ▶ to steer: always there, faded till it can be steered.)
+    if (this.fp?.ride) return this.fp.h.kind === 'plane' ? this.pads.filter((q) => q.act !== 'go') : [];
     return this.usePedals() ? this.carPads : this.pads;
   }
 
@@ -2232,7 +2376,7 @@ export class Play {
 
   // Is a helper waiting to be started on its next job (its button showing)?
   ready(h) {
-    return !this.won && !this.fp && !h.path.length && h.pause <= 0 && !h.deliver && !h.fetch && !!this.targetPlace(h);
+    return !this.won && !this.fp && !h.path.length && h.pause <= 0 && !h.deliver && !h.fetch && !h.ferry && !h.isle?.go && !!this.targetPlace(h);
   }
 
   // Has a helper started on its job (so where it's going shows)?
@@ -2264,14 +2408,14 @@ export class Play {
   // The airplane can go off to Island City again (as often as you like):
   // home, nothing it has to do, in the day.
   canFly(h) {
-    return (h.kind === 'plane' || h.kind === 'boat') && !h.trip && h.pause <= 0 && !this.targetPlace(h) && !this.night && !this.won;
+    return h.kind === 'plane' && !h.trip && h.pause <= 0 && !this.targetPlace(h) && !this.night && !this.won;
   }
 
   // All aboard -- again! The same trip, with nothing to tick off.
   flyAgain(h) {
-    h.trip = { job: null, steps: h.kind === 'boat' ? this.boatRoute() : this.planeRoute(), k: 0, t: 0 };
+    h.trip = { job: null, steps: this.planeRoute(), k: 0, t: 0 };
     h.pause = 1;
-    this.pop(h.kind === 'boat' ? '🎣' : '🧳', h.tile || { x: h.x - 0.5, y: h.y - 0.5 });
+    this.pop('🧳', h.tile || { x: h.x - 0.5, y: h.y - 0.5 });
     this.hooks.sfx?.('ding');
     this.hooks.say?.('All aboard!');
   }
@@ -2306,7 +2450,7 @@ export class Play {
     return this.helpers.filter((h) => this.ready(h) || this.canFly(h)).map((h) => {
       const at = view.at(h.x, h.y, (h.z || 0) + (h.kind === 'walker' ? 0.55 : 0.7));
       if (!at) return null;
-      const b = { h, x: at[0], y: at[1] - r - 10, r, icon: this.targetPlace(h) ? this.nextIcon(h) : h.kind === 'boat' ? '🎣' : '✈️', edge: null };
+      const b = { h, x: at[0], y: at[1] - r - 10, r, icon: this.targetPlace(h) ? this.nextIcon(h) : '✈️', edge: null };
       const m = r + 8;
       const x = clamp(b.x, m, this.W - m);
       const y = clamp(b.y, m, this.viewH - m - 10);
@@ -2431,7 +2575,7 @@ export class Play {
     this.picker = false;
     // (The helicopter and the airplane fly themselves: you ride along, in
     // the cockpit, looking out.)
-    const ride = h.kind === 'heli' || h.kind === 'plane' || h.kind === 'boat';
+    const ride = h.kind === 'heli' || h.kind === 'plane';
     if (!ride) {
       h.path = [];
       h.budging = false;
@@ -2441,6 +2585,8 @@ export class Play {
     if (h.kind === 'fire' || h.kind === 'police' || h.kind === 'ambulance') this.hooks.sfx?.('siren', h.kind);
     else this.hooks.sfx?.(h.kind === 'walker' ? 'pop' : ride ? 'whoosh' : 'honk', h.kind);
     this.hooks.say?.(this.startLine(h) || 'Let’s go!');
+    // (On the ferry, or Island City: it's where it is.)
+    if (h.ferry || h.isle) return;
     if (ride) {
       // (Off it goes, if it's not on its way already.)
       if (!h.trip && !h.path.length && h.pause <= 0 && this.targetPlace(h)) this.send(h);
@@ -2472,7 +2618,7 @@ export class Play {
     // (Watching one at it -- on its way, on a job, up in the airplane, the
     // dog at the park: into that one, first of all. The one you're
     // watching, or any that's busy.)
-    const busy = (h) => !!h && this.helpers.includes(h) && ((h.path.length > 0 && !h.budging) || h.pause > 0 || !!h.deliver || !!h.trip || !!h.fetch || (h.kind === 'walker' && !!h.atPark));
+    const busy = (h) => !!h && this.helpers.includes(h) && ((h.path.length > 0 && !h.budging) || h.pause > 0 || !!h.deliver || !!h.trip || !!h.fetch || !!h.ferry || !!h.isle?.go || (h.kind === 'walker' && !!h.atPark));
     const now = [this.focus, ...this.helpers].find((x) => busy(x) && (works(x) || !!x.trip));
     const h = now || [this.lastFp, this.hint?.h, this.focus, ...this.helpers.filter((x) => this.ready(x)), ...this.helpers].find(works);
     if (!h) return;
@@ -2510,6 +2656,25 @@ export class Play {
 
   // ------------------------------------------------------ driving yourself
 
+  // Driving the family's car on the ferry, or on Island City: the ferry
+  // takes it across by itself; on the island, ▲ and it drives along the
+  // road to the next stop (and stops there). The camera follows the car,
+  // out of it to watch them go in for dinner.
+  isleSteer(dt) {
+    const f = this.fp;
+    const h = f.h;
+    if (h.deliver) f.out = h.deliver.cam;
+    f.away = clamp(f.away + (h.deliver ? dt : -dt) / 0.8, 0, 1);
+    f.head = h.head;
+    f.route = [];
+    f.go = !!h.isle?.go;
+    f.engine = h.isle?.go || h.ferry?.phase === 'board' || h.ferry?.phase === 'off' ? 0.45 : 0.12;
+    if (!f.drag && f.look) {
+      f.lookT += dt;
+      if (f.lookT > 1) f.look = Math.abs(f.look) < 0.01 ? 0 : f.look * (1 - Math.min(1, dt * 3));
+    }
+  }
+
   // Riding in the helicopter or the airplane: it flies itself (the
   // helicopter on to its next job by itself too); the camera out of the
   // cockpit for someone getting in or out, as on a delivery; the engine
@@ -2521,10 +2686,9 @@ export class Play {
     f.away = clamp(f.away + (h.deliver ? dt : -dt) / 0.8, 0, 1);
     const busy = h.pause > 0 || !!h.deliver || !!h.trip;
     if (h.kind === 'heli' && !busy && !h.path.length && this.targetPlace(h)) this.send(h);
-    const flying = h.kind === 'plane' ? !!h.trip && (h.z > 0.01 || h.trip.k > 1) : h.kind === 'boat' ? !!h.trip && h.trip.k > 0 : !!h.flying;
-    // (Up in the airplane, or out on the boat, and yours to steer: say so --
-    // once a trip.)
-    if ((h.kind === 'plane' || h.kind === 'boat') && h.trip && !h.trip.told && this.steerable(h)) {
+    const flying = h.kind === 'plane' ? !!h.trip && (h.z > 0.01 || h.trip.k > 1) : !!h.flying;
+    // (Up in the airplane, and yours to steer: say so -- once a trip.)
+    if (h.kind === 'plane' && h.trip && !h.trip.told && this.steerable(h)) {
       h.trip.told = true;
       this.tell('Steer left or right!');
     }
@@ -2647,8 +2811,9 @@ export class Play {
 
   // The way on ahead, as it is right now.
   plan(f) {
-    // (Riding along, flying: it knows the way.)
-    if (f.ride) return;
+    // (Riding along, flying: it knows the way. On the ferry, or Island
+    // City's one road: likewise.)
+    if (f.ride || f.h.ferry || f.h.isle) return;
     if (f.h.kind === 'walker') this.planWalk(f, f.h);
     else this.planDrive(f, f.h);
   }
@@ -2847,7 +3012,7 @@ export class Play {
   // helpers and where they're going next. Still for a while after the town's
   // been dragged.
   goal(dt) {
-    const busy = (h) => h.path.length > 0 || h.pause > 0 || !!h.deliver;
+    const busy = (h) => h.path.length > 0 || h.pause > 0 || !!h.deliver || !!h.ferry || !!h.isle?.go;
     // (A job just chosen in the tray: a look at the helper who'll do it.)
     if (this.peek) {
       this.peek.t -= dt;
@@ -2859,15 +3024,15 @@ export class Play {
     if (f) {
       this.focus = f;
       this.calm = 0;
-      return this.manual > 0 ? null : { x: f.x, y: f.y, k: f.kind === 'plane' || f.kind === 'boat' ? this.kFit * 1.5 : this.kIn };
+      return this.manual > 0 ? null : { x: f.x, y: f.y, k: f.kind === 'plane' ? this.kFit * 1.5 : this.kIn };
     }
     this.calm += dt;
     if (this.manual > 0 || this.calm < 0.9) return null;
     if (this.intro > 0) return { x: SIZE / 2, y: SIZE / 2, k: this.kFit };
     const pts = [];
     for (const h of this.helpers) {
-      // (Not the airplane, waiting out at the airport, nor the boat.)
-      if (h.kind === 'plane' || h.kind === 'boat') continue;
+      // (Not the airplane, waiting out at the airport.)
+      if (h.kind === 'plane') continue;
       pts.push([h.x, h.y]);
       const p = this.targetPlace(h);
       if (p) pts.push([p.x + (p.w || 1) / 2, p.y + (p.h || 1) / 2]);
@@ -2934,6 +3099,7 @@ export class Play {
     while (this.later?.length && this.t >= this.later[0].t) this.hooks.say?.(this.later.shift().line);
     if (this.fp) {
       if (this.fp.ride) this.rideAlong(dt);
+      else if (this.fp.h.ferry || this.fp.h.isle) this.isleSteer(dt);
       else this.fpSteer(dt);
     }
     // The engine, driving: ticking over, and rising as you put your foot
@@ -2956,8 +3122,19 @@ export class Play {
         }
       } else if (!this.helpers.some((o) => o.urgent && !o.spray)) this.sirenAt = this.t + 2.6; // (after the siren it starts with)
     }
+    this.ferryUpdate(dt);
     const move = (m) => {
-      if (m.kind === 'plane' || m.kind === 'boat') {
+      // (On the ferry: it carries them. On Island City: its road.)
+      if (m.ferry) {
+        m.pause = 1;
+        return;
+      }
+      if (m.isle) {
+        if (m.pause > 0) m.pause -= dt;
+        else this.isleDrive(m, dt);
+        return;
+      }
+      if (m.kind === 'plane') {
         this.planeFly(m, dt);
         return;
       }
@@ -3191,7 +3368,7 @@ export class Play {
       case 'taxi': return I.taxiStand(cx, cy, h);
       case 'hospital': return I.hospital(cx, cy, h);
       case 'airport': return I.terminal(cx, cy, h);
-      case 'marina': return I.boathouse(cx, cy, h);
+      case 'ferry': return I.ferryTerminal(cx, cy, h);
       case 'tower': return I.tower(cx, cy, h, this.towerNow, this.t);
       default: return BUILDINGS[p.kind] ? I.building(cx, cy, h, ...BUILDINGS[p.kind]) : null;
     }
@@ -3466,10 +3643,7 @@ export class Play {
     // for.)
     const zoom = f.zoom || 1;
     eye.F = this.baseF * zoom;
-    if (f.ride && h.kind === 'boat') {
-      // (At the boat's wheel: low over the water, looking out over the bow.)
-      eye.set(h.x - Math.cos(h.head) * 0.04, h.y - Math.sin(h.head) * 0.04, 0.34, h.head + f.look, -0.13);
-    } else if (f.ride) {
+    if (f.ride) {
       // (In the cockpit: up front, looking out -- and down a little more
       // the higher it is, at the town below.)
       const z = h.z || 0;
@@ -3478,7 +3652,7 @@ export class Play {
       const pitch = plane ? -0.1 - 0.32 * clamp(z / 2.6, 0, 1) : -0.18 - 0.34 * clamp(z / 1.9, 0, 1);
       eye.set(h.x + Math.cos(h.head) * fwd, h.y + Math.sin(h.head) * fwd, z + (plane ? 0.26 : 0.24), h.head + f.look, pitch);
     } else if (h.kind === 'walker') eye.set(h.x - Math.cos(f.head) * 0.14, h.y - Math.sin(f.head) * 0.14, 0.5, f.head + f.look, -0.34 + (zoom - 1) * 0.5);
-    else eye.set(h.x + Math.cos(f.head) * 0.2, h.y + Math.sin(f.head) * 0.2, 0.36, f.head + f.look, -0.16);
+    else eye.set(h.x + Math.cos(f.head) * 0.2, h.y + Math.sin(f.head) * 0.2, 0.36 + (h.z || 0), f.head + f.look, -0.16);
     // On a delivery, the camera floats out of the cab to watch from across
     // the street (and back in after).
     const c = f.out;
@@ -3512,10 +3686,7 @@ export class Play {
     this.overlays(eye, d ? [] : [h]);
     // In the cab: the dashboard and the wheel, turning as you turn (going
     // as the camera floats out).
-    if (f.ride && f.away < 0.3) {
-      if (h.kind === 'boat') this.helm(h, f.wheel);
-      else this.cockpit(h, f.wheel);
-    }
+    if (f.ride && f.away < 0.3) this.cockpit(h, f.wheel);
     else if (h.kind !== 'walker' && f.away < 0.3 && back < 1) {
       g.save();
       g.translate(-back * this.W * 1.2, 0);
@@ -3556,7 +3727,7 @@ export class Play {
   drawHelperIn(h, x, y, r) {
     const { g } = this;
     const v = (this.mini ||= new I.View());
-    const span = { plane: 1.3, boat: 0.85, heli: 0.9, bus: 0.85, steel: 0.8, mixer: 0.75, fire: 0.78, digger: 0.75, walker: 0.55 }[h.kind] || 0.68;
+    const span = { plane: 1.3, heli: 0.9, bus: 0.85, steel: 0.8, mixer: 0.75, fire: 0.78, digger: 0.75, walker: 0.55 }[h.kind] || 0.68;
     Object.assign(v, { x: 0, y: 0, k: (r * 1.3) / span, ox: x, oy: y + r * 0.2 });
     g.save();
     g.beginPath();
@@ -3567,7 +3738,7 @@ export class Play {
       I.paint(g, v, I.person(-0.05, -0.12, a, this.t, COLORS.walker, {}).parts);
       I.paint(g, v, I.dog(0.12, 0.1, a, this.t, false).parts);
     } else {
-      const cargo = h.kind === 'bus' ? h.load : h.kind === 'digger' ? 0 : h.kind === 'boat' ? (h.trip ? 3 : 0) : h.cargo;
+      const cargo = h.kind === 'bus' ? h.load : h.kind === 'digger' ? 0 : h.cargo;
       I.paint(g, v, I.vehicle(h.kind, 0, 0, a, this.t, h.color, 0, false, false, cargo).parts);
     }
     g.restore();
@@ -3591,7 +3762,7 @@ export class Play {
     g.fill();
     g.stroke();
     this.drawHelperIn(h, x, y, r);
-    const icon = this.targetPlace(h) ? this.nextIcon(h) : { plane: '✈️', boat: '🎣' }[h.kind] || null;
+    const icon = this.targetPlace(h) ? this.nextIcon(h) : h.kind === 'plane' ? '✈️' : null;
     if (!icon) return;
     const br = Math.max(11, r * 0.42);
     const [bx, by] = [x + r * 0.72, y + r * 0.72];
@@ -3635,51 +3806,6 @@ export class Play {
     g.fillStyle = 'rgba(13,27,42,0.55)';
     g.fillRect(0, 0, this.W, this.H);
     for (const q of this.pickerButtons()) this.drawHelperButton(q.h, q.x, q.y, q.r, q.h === this.fp.h);
-  }
-
-  // At the boat's wheel: the white deck along the bottom, its blue rail,
-  // and the ship's wheel -- turning as the boat turns.
-  helm(h, lean) {
-    const { g, W } = this;
-    const H = this.seatH;
-    const top = H - Math.min(70, H * 0.12);
-    g.fillStyle = '#f8f9fa';
-    g.beginPath();
-    g.moveTo(0, H);
-    g.lineTo(0, top + 26);
-    g.quadraticCurveTo(W / 2, top - 22, W, top + 26);
-    g.lineTo(W, H);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = '#0077b6';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(0, top + 26);
-    g.quadraticCurveTo(W / 2, top - 22, W, top + 26);
-    g.stroke();
-    const r = Math.min(W * 0.17, 64);
-    g.save();
-    g.translate(W / 2, H - 6);
-    g.rotate(lean * 2);
-    g.strokeStyle = '#7f5539';
-    g.lineCap = 'round';
-    g.lineWidth = 9;
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(Math.cos(a) * r * 1.22, Math.sin(a) * r * 1.22);
-      g.stroke();
-    }
-    g.lineWidth = 11;
-    g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.stroke();
-    g.fillStyle = '#b08968';
-    g.beginPath();
-    g.arc(0, 0, r * 0.22, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
   }
 
   // In the cockpit (riding in the helicopter or the airplane): the
@@ -4305,6 +4431,24 @@ export class Play {
     I.flat(g, view, ring(S.r - 0.45), '#8fd16a', -0.02);
     I.rect(g, view, S.x - 1.9, S.y - 0.32, S.x + 2.9, S.y + 0.32, '#5d6470');
     for (let x = S.x - 1.6; x < S.x + 2.6; x += 0.6) I.rect(g, view, x, S.y - 0.03, x + 0.3, S.y + 0.03, '#f8f9fa');
+    // (Island City's road: round the south of the island, a white line
+    // down the middle, a turning circle at the end.)
+    const road = ISLE_ROAD;
+    for (let k = 1; k < road.length; k++) {
+      const [p, q] = [road[k - 1], road[k]];
+      const d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const [nx, ny] = [(-(q.y - p.y) / d) * 0.28, ((q.x - p.x) / d) * 0.28];
+      // (a little past each end, so the bends join up)
+      const [ex, ey] = [((q.x - p.x) / d) * 0.03, ((q.y - p.y) / d) * 0.03];
+      I.flat(g, view, [[p.x - ex + nx, p.y - ey + ny], [q.x + ex + nx, q.y + ey + ny], [q.x + ex - nx, q.y + ey - ny], [p.x - ex - nx, p.y - ey - ny]], '#5d6470', -0.01);
+    }
+    const end = road[road.length - 1];
+    I.disc(g, view, end.x, end.y, 0.46, 0.46, '#5d6470', -0.01);
+    for (let v = 0.25; v < ISLE_LEN - 0.4; v += 0.5) {
+      const [a, b] = [Play.islePoint(v), Play.islePoint(v + 0.22)];
+      const [nx, ny] = [-Math.sin(a.a) * 0.025, Math.cos(a.a) * 0.025];
+      I.flat(g, view, [[a.x + nx, a.y + ny], [b.x + nx, b.y + ny], [b.x - nx, b.y - ny], [a.x - nx, a.y - ny]], '#f8f9fa', -0.005);
+    }
     const R = RUNWAY;
     I.rect(g, view, SIZE - 0.02, 3.4, R.x1 + 0.8, 7.6, '#8fd16a');
     I.rect(g, view, SIZE - 0.02, R.y - 0.4, R.x1 + 0.4, R.y + 0.4, '#5d6470');
@@ -4403,15 +4547,41 @@ export class Play {
       emoji(g, icon, at[0], at[1]);
     };
     // Island City: tall bright buildings and palm trees.
-    for (const [bx, by, tall, c] of [[-10.6, 7.0, 1.4, '#ff8fab'], [-9.3, 6.5, 1.9, '#a0c4ff'], [-8.1, 7.1, 1.1, '#ffd166'], [-10.3, 10.1, 1.2, '#9bf6ff'], [-8.7, 10.3, 1.6, '#caffbf'], [-7.4, 10.0, 0.9, '#ffadad']]) {
+    for (const [bx, by, tall, c] of [[-10.6, 7.0, 1.4, '#ff8fab'], [-9.3, 6.5, 1.9, '#a0c4ff'], [-8.1, 7.1, 1.1, '#ffd166'], [-11.4, 6.0, 0.9, '#9bf6ff'], [-7.9, 9.85, 1.3, '#caffbf']]) {
       const m = new I.Model(bx, by);
       m.box(-0.3, -0.3, 0, 0.3, 0.3, tall, c);
       m.box(-0.33, -0.33, tall, 0.33, 0.33, tall + 0.05, '#495057');
       model(m, tall);
     }
-    for (const [px, py] of [[-12.1, 8.0], [-11.8, 9.7], [-6.9, 9.6], [-7.1, 7.0], [-12.2, 6.9], [-6.6, 8.3]]) model(I.palm(px, py, 1.1), 0.6);
-    // The piers: the marina's, and Island City's.
-    for (const q of PIERS) model(I.pier(q.x0, q.x1, q.y), 0.1, 0);
+    for (const [px, py] of [[-12.6, 7.6], [-12.9, 9.9], [-11.2, 12.1], [-8.4, 12.4], [-6.3, 11.6], [-6.4, 6.9], [-7.8, 5.0], [-11.0, 4.9], [-6.1, 8.0]]) model(I.palm(px, py, 1.1), 0.6);
+    // The restaurant (🍝) and the pizza place (🍕), on Island City's road.
+    for (const p of [Play.isle().restaurant, Play.isle().pizza]) {
+      const m = I.building(p.at.x, p.at.y, p.head, ...(p.kind === 'restaurant' ? ['#ffcad4', '#9d0208'] : ['#ffe8a3', '#2a9d8f']));
+      add(p.at.x, p.at.y, (a) => {
+        I.paint(g, view, m.parts, a);
+        g.globalAlpha = a;
+        sign(p.at.x + Math.cos(p.head) * 0.42, p.at.y + Math.sin(p.head) * 0.42, 0.55, SIGNS[p.kind]);
+        g.globalAlpha = 1;
+      }, 0.95);
+    }
+    // The ferry's landings: a ramp out from the end of the street, and one
+    // up from the island's shore -- and the ferry (with the car aboard it,
+    // on its deck).
+    const isleShore = ISLE_ROAD[0];
+    const bow = { x: FERRY_ISLE.x + Math.cos(FERRY_HEAD) * 0.6, y: FERRY_ISLE.y + Math.sin(FERRY_HEAD) * 0.6 };
+    model(I.quay(0.08, 6.5, -0.72, 6.5), 0.1, 0);
+    model(I.quay(bow.x, bow.y, isleShore.x + Math.cos(FERRY_HEAD) * 0.1, isleShore.y + Math.sin(FERRY_HEAD) * 0.1), 0.1, 0);
+    {
+      const F = this.ferry;
+      const boat = I.ferry(F.x, F.y, F.head);
+      const c = F.car;
+      const shown = c && !(this.fp?.h === c && this.fp.away <= 0.25);
+      const car = shown && I.vehicle(c.kind, c.x, c.y, c.head, t, c.color, c.z || 0);
+      add(F.x, F.y, (a) => {
+        I.paint(g, view, boat.parts, a);
+        if (car) I.paint(g, view, car.parts, a);
+      }, 0.5, 0);
+    }
     const taken = new Set();
     for (const p of this.town.places) {
       for (let x = p.x; x < p.x + (p.w || 1); x++) for (let y = p.y; y < p.y + (p.h || 1); y++) taken.add(y * SIZE + x);
@@ -4435,6 +4605,14 @@ export class Play {
           sign(cx + Math.cos(h) * 0.42, cy + Math.sin(h) * 0.42, 0.54, SIGNS.police);
           g.globalAlpha = 1;
         }, 0.95);
+      } else if (p.kind === 'ferry') {
+        const m = I.ferryTerminal(cx, cy, h);
+        add(cx, cy, (a) => {
+          I.paint(g, view, m.parts, a);
+          g.globalAlpha = a;
+          sign(cx, cy, 0.85, SIGNS.ferry);
+          g.globalAlpha = 1;
+        }, 0.7);
       } else if (p.kind === 'airport') {
         const m = I.terminal(cx, cy, h);
         add(cx, cy, (a) => {
@@ -4629,8 +4807,10 @@ export class Play {
         const dog = m.kind === 'walker';
         if (me || (dog && m.deliver)) model(I.dog(m.x, m.y, m.head, t, going), 0, 0);
         else model(I.person(m.x, m.y, m.head, t, dog ? COLORS.walker : m.color, { walking: going || m.playing > 0, dog, z: lift }), 0, 0.45);
+      } else if (this.ferry.car === m) {
+        // (Aboard the ferry: drawn on its deck.)
       } else if (!me || this.fp.away > 0.25) {
-        const v = I.vehicle(m.kind, m.x, m.y, m.head, t, m.color, lift + (m.z || 0), !!m.deliver && this.postie(m.deliver).open, !!m.urgent || !!m.flying, m.kind === 'bus' ? m.load : m.kind === 'digger' ? (m.pause > 0 && m.digging ? (Math.sin(t * 5) + 1) / 2 : 0) : m.kind === 'boat' ? (m.trip ? 3 : 0) : m.cargo);
+        const v = I.vehicle(m.kind, m.x, m.y, m.head, t, m.color, lift + (m.z || 0), !!m.deliver && this.postie(m.deliver).open, !!m.urgent || !!m.flying, m.kind === 'bus' ? m.load : m.kind === 'digger' ? (m.pause > 0 && m.digging ? (Math.sin(t * 5) + 1) / 2 : 0) : m.cargo);
         add(m.x, m.y, (a) => {
           I.paint(g, view, v.parts, a);
           if (m.urgent) this.beacon(view, m, (m.kind === 'police' ? 0.33 : 0.45) + lift + (m.z || 0));

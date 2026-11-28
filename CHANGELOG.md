@@ -6,6 +6,14 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.121.0
+- Benji's Town: a ferry! The fishing boat's gone: at the west end of a
+  street there's a ferry terminal now. Some evenings a family wants
+  dinner on Island City -- drive their car onto the ferry, ride across
+  on its deck, and drive off along the island's new road to the
+  restaurant (there's a pizza place too). Then back onto the ferry, and
+  home.
+
 ## 1.120.0
 - Benji's Town: the boat's wheel steers -- drag your finger left or right
   on the view (or hold ◀ ▶), the whole way out and back. The sea goes all

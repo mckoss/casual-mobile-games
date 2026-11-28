@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIZE, isRoad, route, drivePath, nearestRoad, makeTown, dayPlan, jobAt, nextJob, canDo, builtBefore, LOTS, PARTS, towerBefore, TOWER } from '../games/benji/town.js';
+import { SIZE, isRoad, route, drivePath, nearestRoad, makeTown, dayPlan, jobAt, nextJob, canDo, builtBefore, LOTS, PARTS, towerBefore, TOWER, ISLE } from '../games/benji/town.js';
 import { tick, partAt, light, sky, WINDOW, NIGHT, DAY } from '../games/benji/clock.js';
 import { walkways, walkDoor, junctions, crossings, isJunction, isLit, lights, mayWalk, walkSignal, zebra, WALK_TIME } from '../games/benji/streets.js';
 import { Traffic, lanePoint, startDir, streetTiles, footprint, body, bump, alongStreet, HONK } from '../games/benji/traffic.js';
@@ -49,6 +49,13 @@ function playThrough(town) {
       }
       const j = nextJob(town, h, done);
       if (!j) continue;
+      // (Out on Island City: done there -- and back by the ferry, at the
+      // terminal.)
+      if (ISLE.includes(j.place)) {
+        done.add(j.i);
+        at[h.id] = town.places.find((p) => p.id === 'ferry').door;
+        continue;
+      }
       const door = town.places.find((p) => p.id === j.place).door;
       assert.ok(route(at[h.id], door).length > 0);
       at[h.id] = door;
@@ -536,19 +543,21 @@ test('the airport: a trip to Island City some middays, the airplane waiting at t
   assert.ok(trips >= 10, `${trips} trips`);
 });
 
-test('the marina: a boathouse at the west end of a street, and some evenings people to take fishing in the boat', () => {
+test('the ferry: a terminal at the west end of a street; some evenings a family to take to dinner on Island City, in their car -- the ferry over, the restaurant, the ferry back, home', () => {
   let trips = 0;
   for (let n = 1; n <= 30; n++) {
     const town = makeTown(n);
-    const marina = town.places.find((p) => p.id === 'marina');
-    assert.ok(marina && marina.x === 0 && marina.doors.length, 'the marina, by a street');
+    const terminal = town.places.find((p) => p.id === 'ferry');
+    assert.ok(terminal && terminal.x === 0 && terminal.doors.length && terminal.doors.every((d) => isRoad(d.x, d.y)), 'the terminal, at the end of a street');
     for (const { part, jobs } of town.phases) {
-      const t = jobs.filter((j) => j.helper === 'boat');
+      const t = jobs.filter((j) => j.helper === 'family');
       if (!t.length) continue;
       trips++;
       assert.equal(part, 'evening');
-      assert.deepEqual(t.map((j) => `${j.kind}@${j.place}`), ['fish@marina']);
-      assert.ok(town.helpers.some((h) => h.kind === 'boat' && h.home === 'marina'));
+      const car = town.helpers.find((h) => h.kind === 'family');
+      assert.deepEqual(t.map((j) => `${j.kind}@${j.place}`), ['ferry@ferry', 'eat@restaurant', 'ferry@isleFerry', `home@${car.home}`]);
+      assert.ok(ISLE.includes('restaurant') && ISLE.includes('isleFerry'));
+      assert.ok(town.places.find((p) => p.id === car.home)?.kind === 'home', 'the car at a house');
     }
   }
   assert.ok(trips >= 10, `${trips} trips`);
