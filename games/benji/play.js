@@ -9,7 +9,7 @@
 // a time with the buttons at the bottom. The camera follows the action:
 // close in on a helper while it's off on a job, back out to see everyone
 // when it's done. Drag the ground to look about.
-import { SIZE, isRoad, drivePath, jobAt, nextJob, canDo, makeTown, COLLECT, DROP, TOWER } from './town.js';
+import { SIZE, isRoad, drivePath, jobAt, nextJob, canDo, COLLECT, DROP, TOWER, LOTS, ACTIVITIES, helperFor, activityOf, newJobs, shuffle } from './town.js';
 import { tick, partAt, light, sky, sunAt, WINDOW, NIGHT } from './clock.js';
 import { walkways, walkDoor, junctions, crossings, isJunction, isLit, lights, walkSignal, armOf, atEdge, circleAt, CIRCLE } from './streets.js';
 import { Traffic, lanePoint, startDir, streetTiles, alongStreet, HONK } from './traffic.js';
@@ -73,6 +73,8 @@ const PARK_TREES = [[0.45, 0.5, 1.1], [1.5, 0.45, 0.95], [0.5, 1.5, 0.9]];
 const PARK_POND = { x: 1.25, y: 1.2, r: 0.42 };
 const FETCH_AIM = 0.45; // walking the dog yourself: time to turn to the throw // how far round you can look (radians, either way)
 const HOSE = 3.2; // seconds of the fire engine's hose to put a fire out
+const FREE_DAY = 360; // seconds the clock takes to go round: morning to night and morning again
+const SURPRISE = [100, 180]; // seconds between surprises (a fire, a robber): somewhere between
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Play {
@@ -85,11 +87,11 @@ export class Play {
     this.hooks = hooks;
     this.done = new Set();
     this.t = 0;
-    // The time of day: from dawn, and on to the day's first jobs.
-    this.clock = 0;
-    this.part = null; // the part of the day with its jobs under way: { part, jobs }
-    this.next = 0; // ... and the next one to come (in town.phases)
-    this.night = false;
+    // The time of day: from dawn -- and round, by itself, morning to night
+    // and morning again.
+    this.clock = 0.03;
+    this.night = false; // (as it was before free play: always day for the jobs)
+    this.runs = 0; // activities started so far
     town.jobs = [];
     this.fx = [];
     this.confetti = [];
@@ -122,10 +124,12 @@ export class Play {
     this.helpers = town.helpers.map(this.newHelper);
     // Life in the town: cars and people out and about.
     const r = (() => {
-      let s = town.n * 31 + 7;
+      let s = (town.seed || 1) * 31 + 7;
       return () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
     })();
     this.rand = r;
+    // (The first surprise -- a fire, or a robber -- in a while.)
+    this.surpriseAt = SURPRISE[0] * 0.75;
     this.streets = streetTiles(SIZE);
     const anyStreet = () => this.streets[Math.floor(r() * this.streets.length)];
     const anyWhere = () => Math.floor(r() * this.walk.nodes.length);
@@ -222,7 +226,7 @@ export class Play {
     this.dpr = dpr;
     this.W = rect.width;
     this.H = rect.height;
-    const n = this.town.jobs.length;
+    const n = ACTIVITIES.length;
     this.per = Math.max(1, Math.floor((this.W - 4 * BTN - 30) / (BOX + 5)));
     this.trayH = Math.max(2 * BTN + 16, Math.ceil(n / this.per) * (BOX + 5) + 14);
     this.viewH = Math.max(50, this.H - this.trayH);
@@ -960,6 +964,7 @@ export class Play {
         h.pause = 3;
         h.digging = true;
         this.towerNow = job.stage === 1 ? 0.5 : 1;
+        this.save();
         this.pop('🕳️', at);
         this.hooks.sfx?.('rumble');
         this.hooks.say?.(job.stage === 1 ? 'Dig, dig, dig!' : 'The hole is dug!');
@@ -978,6 +983,7 @@ export class Play {
         h.cargo = null;
         h.pause = 2.5;
         this.towerNow = job.kind === 'topping' ? TOWER : Math.floor(this.towerNow) + 1;
+        this.save();
         this.pop(job.kind === 'topping' ? '🎉' : '🏢', at);
         this.hooks.sfx?.('hammer', 5);
         this.hooks.say?.(job.kind === 'topping' ? 'The tower is finished!' : 'Another floor on the tower!');
@@ -1090,6 +1096,11 @@ export class Play {
         break;
       case 'build':
         this.stage[job.place] = job.stage;
+        // (Finished: a home, from now on -- kept.)
+        if (job.stage === 3) {
+          this.place(job.place).kind = 'home';
+          this.save();
+        }
         h.loaded = false;
         h.cargo = null;
         // (A spell of hammering, and with the roof on, hooray.)
@@ -1105,10 +1116,10 @@ export class Play {
     this.finished(h);
   }
 
-  // A helper's jobs all done (for now): say what you did -- and with the
-  // last of them for this part of the day, hooray!
+  // A helper's jobs all done (for now): hooray! -- and say what you did.
   finished(h) {
     if (this.town.jobs.some((j) => j.helper === h.id && !this.done.has(j.i))) return;
+    this.hooray();
     // (The fire engine: once the fire's out.)
     const out = h.kind === 'fire' ? HOSE : 0;
     // (Said a moment after -- in turn: two helpers done at once each get
@@ -1116,9 +1127,19 @@ export class Play {
     this.later = this.later || [];
     this.later.push({ t: this.t + (h.kind === 'mail' || h.kind === 'money' || h.kind === 'food' ? 1.6 : 0.9) + out, line: { garbage: 'You picked up all the garbage! Great job!', mail: 'You delivered all the mail! Great job!', walker: 'You took the dog for a walk! Great job!', mixer: 'You built a house! Great job!', bus: 'You took the kids to school! Great job!', money: 'You took the money to the bank! Great job!', food: 'You brought food to the store! Great job!', taxi: 'You took them shopping! Great job!', ambulance: 'You took them to the hospital! Great job!', heli: 'You flew them to the hospital! Great job!', digger: 'You dug the hole! Great job!', plane: 'You flew to Island City! Great job!', family: 'You took them to dinner on Island City! Great job!', steel: this.towerNow >= TOWER ? 'You finished the tower! Great job!' : 'You built a floor of the tower! Great job!', fire: 'You put out the fire, great job!', police: 'You took the robber to jail! Great job!' }[h.kind] });
     this.later.sort((p, q) => p.t - q.t);
-    // (Hooray once everything's done -- the fire out first, and nobody
-    // still out on a delivery or a flight: see update.)
-    if (this.done.size === this.town.jobs.length) this.winAt = Math.max(this.winAt ?? 0, this.t + out);
+  }
+
+  // Yay! -- a cheer, as in the letter tracer (the synthesised fanfare
+  // without one), and a shower of confetti.
+  hooray() {
+    if (this.hooks.cheer) this.hooks.cheer();
+    else this.hooks.sfx?.('win');
+    for (let k = 0; k < 120; k++) {
+      this.confetti.push({
+        x: this.rand() * this.W, y: -this.rand() * this.H * 0.5, vx: (this.rand() - 0.5) * 60, vy: 80 + this.rand() * 120,
+        c: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ff9f1c'][k % 5], a: this.rand() * 6,
+      });
+    }
   }
 
   // ------------------------------------------------------------- fire!
@@ -1460,57 +1481,22 @@ export class Play {
     this.finished(h);
   }
 
-  // All the jobs for this part of the day done: hooray! (And on with the
-  // day.)
-  win() {
-    if (this.won) return;
-    this.won = true;
-    // (Yay! -- a cheer, as in the letter tracer; the synthesised fanfare
-    // without one.)
-    if (this.hooks.cheer) this.hooks.cheer();
-    else this.hooks.sfx?.('win');
-    for (let k = 0; k < 120; k++) {
-      this.confetti.push({
-        x: this.rand() * this.W, y: -this.rand() * this.H * 0.5, vx: (this.rand() - 0.5) * 60, vy: 80 + this.rand() * 120,
-        c: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ff9f1c'][k % 5], a: this.rand() * 6,
-      });
-    }
-  }
 
   // ------------------------------------------------------- the day goes by
 
-  // The clock on, and what comes with it: the next part of the day and its
-  // jobs, nightfall (everyone home), and the next morning.
+  // The clock on: round and round, the day and the night (free play -- no
+  // new day, no days at all).
   passTime(dt) {
-    this.clock = tick(this.clock, dt, this.part?.part, !this.part || this.won);
-    const next = this.town.phases[this.next];
-    if (next && !this.night && (!this.part || this.won) && this.clock >= WINDOW[next.part][0]) this.begin(next);
-    if (!next && !this.night && (!this.part || this.won) && !this.later?.length && this.clock >= NIGHT) this.nightfall();
-    if (this.clock >= 1) this.morning();
-    // (The picture of the time of day, in the title.)
-    const part = this.night ? 'night' : partAt(this.clock);
-    if (part !== this.shown) this.hooks.onPart?.((this.shown = part));
+    this.clock = (this.clock + dt / FREE_DAY) % 1;
+    // (The picture of the time of day, in the title -- and, as each part of
+    // the day comes round, said.)
+    const part = partAt(this.clock);
+    if (part === this.shown) return;
+    const first = this.shown === undefined;
+    this.hooks.onPart?.((this.shown = part));
+    if (!first) this.hooks.say?.({ morning: 'Good morning!', midday: 'Lunch time!', evening: 'Good evening!', night: 'It’s night time! Turn on your headlights!' }[part]);
   }
 
-  // A part of the day begins: its jobs, in the tray and over the helpers.
-  begin(phase) {
-    this.part = phase;
-    this.next++;
-    this.town.jobs = phase.jobs;
-    // (The day's fire, if it's in this part: in a little while.)
-    this.fireAt = phase.fire ? this.t + phase.fire.after : null;
-    // (And the robbery, if it's this one.)
-    this.robAt = phase.rob ? this.t + phase.rob.after : null;
-    this.done = new Set();
-    this.won = false;
-    this.confetti = [];
-    this.calm = 9;
-    this.resize();
-    this.hooks.say?.({ morning: 'Good morning!', midday: 'Lunch time!', evening: 'Good evening!', night: 'It’s night time! Turn on your headlights!' }[phase.part]);
-    // (And then, in a moment, what to do first.)
-    this.idle = 0;
-    this.prompt = 2;
-  }
 
   // What to do next, said out loud -- and that helper's button bouncing,
   // with a ring round it: a moment after a part of the day begins, and
@@ -1581,64 +1567,7 @@ export class Play {
     return ({ bin: 'The garbage needs to be picked up!', recycle: 'The recycling needs to be picked up!', dump: 'Time to take the garbage to the dump!', letter: 'Time to deliver the mail!', parcel: 'Time to deliver the mail!', walk: 'Time to take the dog for a walk!', home: 'Time to take the dog home!', load1: 'Time to build a house! Get some concrete for the foundation.', build1: 'Now build the foundation!', load2: 'Get more concrete for the walls!', build2: 'Now build the walls!', load3: 'Get wood and tiles for the roof!', build3: 'Now put the roof on!', kid: 'The kids need a ride to school!', school: 'Time to take the kids to school!', cash: 'The money needs to go to the bank!', bank: 'Time to take the money to the bank!', crate: 'The store needs food from the farm!', store: 'Time to take the food to the store!', fare: 'Someone needs a ride to the store!', shop: 'Time to go to the store!', back: 'Time to take them home!', patient: 'Someone is sick! Call the ambulance!', lift: 'Someone is hurt! Call the helicopter!', ward: 'Time to go to the hospital!', dig: j.stage === 2 ? 'Dig some more!' : 'Time to dig a hole for the tower!', trip: 'Time to fly to Island City!', girders: 'Get steel for the tower!', storey: 'Time to build the next floor!', topping: 'Time to put the roof on the tower!', fire: 'Time to put out the fire!' }[kind]);
   }
 
-  // Night falls: everyone home to bed.
-  nightfall() {
-    this.night = true;
-    this.part = null;
-    this.fire = null;
-    this.fireAt = null;
-    this.robber = null;
-    this.robAt = null;
-    this.town.jobs = [];
-    this.done = new Set();
-    if (this.fp) this.leave();
-    // (The family's car out on the ferry, or on Island City: home for the
-    // night.)
-    for (const h of this.helpers) {
-      if (!h.ferry && !h.isle) continue;
-      if (this.ferry.car === h) Object.assign(this.ferry, { car: null, phase: 'idle' });
-      const tile = this.place(h.home).door;
-      Object.assign(h, { ferry: null, isle: null, fun: null, pause: 0, z: 0, deliver: null, tile, dir: startDir(tile), ...lanePoint(tile, startDir(tile)), path: [] });
-      h.head = Math.atan2(h.dir.y, h.dir.x);
-      if (!this.traffic.cars.includes(h)) this.traffic.cars.push(h);
-    }
-    this.hooks.say?.('Goodnight!');
-    for (const h of this.helpers) {
-      if (h.kind === 'walker') h.path = this.walk.route(h.node, this.spot.get(h.home)).slice(1);
-      else if (h.kind !== 'plane') this.budge(h, true);
-    }
-  }
 
-  // The next morning: the next day, its helpers (the ones out that day) and
-  // its jobs.
-  morning() {
-    const town = makeTown(this.town.day + 1);
-    this.towerNow = town.tower || 0;
-    const was = new Map(this.helpers.map((h) => [h.id, h]));
-    this.town = town;
-    town.jobs = [];
-    this.spot = new Map(town.places.map((p) => [p.id, walkDoor(this.walk, p)]));
-    this.atSpot = new Map();
-    for (const p of town.places) this.atSpot.set(this.spot.get(p.id), [...(this.atSpot.get(this.spot.get(p.id)) || []), p]);
-    // (The same truck as yesterday, wherever it got to; the dog walker from
-    // today's house.)
-    this.helpers = town.helpers.map((h) => {
-      const o = was.get(h.id);
-      return o && o.home === h.home ? Object.assign(o, { color: h.color, loaded: o.kind !== 'mixer', cargo: null, load: 0, chosen: null, fun: null }) : this.newHelper(h);
-    });
-    const movers = [...this.helpers, ...this.ambient];
-    this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane');
-    this.traffic.people = movers.filter((m) => m.kind === 'walker' || m.kind === 'person');
-    this.focus = null;
-    this.clock = 0;
-    this.next = 0;
-    this.part = null;
-    this.night = false;
-    this.won = false;
-    this.done = new Set();
-    this.resize();
-    this.hooks.onDay?.(town.day);
-  }
 
   pop(icon, tile, k = 1) {
     this.fx.push({ icon, x: tile.x + 0.5, y: tile.y + 0.5, t: 0, k });
@@ -1770,10 +1699,9 @@ export class Play {
         return;
       }
       if (sy > this.viewH) {
-        // A job in the tray: that one next, for its helper -- the camera
-        // goes to the helper, and its button bounces (press it to go).
+        // Something to do, in the bar: started, and off it goes.
         const box = (this.trayBoxes || []).find((q) => sx >= q.x - 3 && sx <= q.x + q.box + 3 && sy >= q.y - 3 && sy <= q.y + q.box + 3);
-        if (box) this.pick(box.j);
+        if (box) this.tapActivity(box.a.id);
         return;
       }
       // The ball, at the park: fetch!
@@ -1812,6 +1740,8 @@ export class Play {
       const h = near(this.helpers);
       if (h) {
         if (this.ready(h)) this.start(h);
+        // (Nothing to do: what it does, started.)
+        else if (!this.busyWith(h) && activityOf(h.id) && !h.ferry && !h.isle && !h.trip && !(h.pause > 0) && !h.deliver) this.tapActivity(activityOf(h.id));
         else {
           h.hop = 1;
           this.hooks.sfx?.('tap');
@@ -2457,38 +2387,97 @@ export class Play {
     this.prompt = 6;
     // (The airplane, its trip done -- or none today: off again, for fun.)
     // (What it's off to do, said -- in the seat, as you get in.)
-    const again = this.canFly(h) && !this.targetPlace(h);
-    // (The family's car with nothing to do: out for fun, to the ferry.)
-    if (this.canOuting(h)) h.fun = 0;
     if (this.drive) this.enter(h);
     else {
       this.hooks.say?.(this.startLine(h));
-      if (!again) this.send(h);
+      this.send(h);
       this.focus = h;
       this.manual = 0;
     }
-    if (again) this.flyAgain(h);
   }
 
-  // The family's car can go out for fun -- the ferry over to Island City,
-  // dinner, and back -- any time in the day it has nothing else to do.
-  canOuting(h) {
-    return h.kind === 'family' && h.fun == null && !h.ferry && !h.isle && !this.targetPlace(h) && h.pause <= 0 && !h.path.length && !h.deliver && !this.night && !this.won && !this.fp;
+  // ------------------------------------------------------ things to do
+
+  // Something to do, chosen (from the bar along the bottom, or a helper
+  // tapped): its jobs, for its helper -- unless it's at it already. Every
+  // lot built on: they're cleared, to build again; the tower finished: a
+  // new one, from the hole up. Fire and robbers happen there and then.
+  // Returns the helper (or null).
+  startActivity(id) {
+    const h = this.helpers.find((m) => m.id === helperFor(id, this.towerNow));
+    if (!h) return null;
+    if (this.busyWith(h)) return h;
+    if (id === 'fire') {
+      if (!this.fire) this.ignite(shuffle(this.town.places.filter((p) => p.kind === 'home'), this.rand)[0].id);
+      return h;
+    }
+    if (id === 'robber') {
+      if (!this.robber) this.robbery(['shop', 'cafe', 'bank'][Math.floor(this.rand() * 3)]);
+      return h;
+    }
+    if (id === 'build' && !LOTS.some((l) => this.place(l).kind === 'lot')) {
+      for (const l of LOTS) {
+        this.place(l).kind = 'lot';
+        delete this.stage[l];
+      }
+      this.save();
+    }
+    if (id === 'tower' && this.towerNow >= TOWER) {
+      this.towerNow = 0;
+      this.save();
+      return this.startActivity('tower');
+    }
+    const jobs = newJobs(this.town, id, this.towerNow, this.rand);
+    if (!jobs) return null;
+    const run = ++this.runs;
+    for (const j of jobs) this.town.jobs.push({ ...j, act: id, run, i: this.town.jobs.length });
+    return h;
+  }
+
+  // The jobs of everything under way (each activity's, done or not, till
+  // it's all done; a fire's, a robber's, till they're dealt with).
+  activeJobs() {
+    const on = new Set(this.town.jobs.filter((j) => !this.done.has(j.i)).map((j) => j.run ?? `x${j.i}`));
+    return this.town.jobs.filter((j) => on.has(j.run ?? `x${j.i}`));
+  }
+
+  // Has a helper jobs still to do?
+  busyWith(h) {
+    return this.town.jobs.some((j) => j.helper === h.id && !this.done.has(j.i));
+  }
+
+  // An activity chosen: started, and off its helper goes (driving: into its
+  // seat) -- or, at it already, a look at it.
+  tapActivity(id) {
+    const h = this.startActivity(id);
+    if (!h) {
+      this.hooks.sfx?.('tap');
+      return;
+    }
+    if (this.fp) {
+      this.takeOver(h);
+      return;
+    }
+    if (this.ready(h)) this.start(h);
+    else {
+      h.hop = 1;
+      this.focus = h;
+      this.manual = 0;
+      this.peek = { h, t: 2 };
+      this.hooks.sfx?.('tap');
+    }
+  }
+
+  // What's been built, kept: the lots built on, and how far along the tower
+  // is -- for the next visit.
+  save() {
+    this.hooks.onSave?.({ built: LOTS.filter((l) => this.place(l).kind === 'home').length, tower: this.towerNow });
   }
 
   // The airplane can go off to Island City again (as often as you like):
   // home, nothing it has to do, in the day.
   canFly(h) {
     return h.kind === 'plane' && !h.trip && h.pause <= 0 && !this.targetPlace(h) && !this.night && !this.won;
-  }
-
-  // All aboard -- again! The same trip, with nothing to tick off.
-  flyAgain(h) {
-    h.trip = { job: null, steps: this.planeRoute(), k: 0, t: 0 };
-    h.pause = 1;
-    this.pop('🧳', h.tile || { x: h.x - 0.5, y: h.y - 0.5 });
-    this.hooks.sfx?.('ding');
-    this.hooks.say?.('All aboard!');
   }
 
   // Into the seat of h, whatever you're in now -- from the picker, or a job
@@ -2499,16 +2488,21 @@ export class Play {
       this.hooks.sfx?.('tap');
       return;
     }
-    const again = this.canFly(h) && !this.targetPlace(h);
+    // (Nothing to do: its activity, started -- the family's car excepted,
+    // yours to drive about as you like.)
+    if (!this.busyWith(h) && h.kind !== 'family') {
+      const id = activityOf(h.id);
+      if (id) this.startActivity(id);
+    }
     if (this.fp) this.leave();
     this.enter(h);
-    if (again) this.flyAgain(h);
   }
 
-  // Who you could be, in the picker: everyone with something to do now
-  // (and the airplane, which can always fly again).
+  // Who you could be, in the picker: everyone (the building site's
+  // excavator or steel truck, whichever's needed now).
   choosable() {
-    return this.helpers.filter((h) => this.fp?.h === h || !!this.targetPlace(h) || this.canFly(h) || h.kind === 'family');
+    const site = helperFor('tower', this.towerNow);
+    return this.helpers.filter((h) => (h.id !== 'digger' && h.id !== 'steel') || h.id === site || this.busyWith(h) || this.fp?.h === h);
   }
 
   // The buttons over the helpers waiting to start, where they are on the
@@ -2518,7 +2512,7 @@ export class Play {
     if (this.fp) return [];
     const { view } = this;
     const r = clamp(view.k * 0.3, 20, 30);
-    return this.helpers.filter((h) => this.ready(h) || this.canFly(h) || this.canOuting(h)).map((h) => {
+    return this.helpers.filter((h) => this.ready(h)).map((h) => {
       const at = view.at(h.x, h.y, (h.z || 0) + (h.kind === 'walker' ? 0.55 : 0.7));
       if (!at) return null;
       const b = { h, x: at[0], y: at[1] - r - 10, r, icon: this.targetPlace(h) ? this.nextIcon(h) : h.kind === 'family' ? '⛴️' : '✈️', edge: null };
@@ -2692,7 +2686,8 @@ export class Play {
     // watching, or any that's busy.)
     const busy = (h) => !!h && this.helpers.includes(h) && ((h.path.length > 0 && !h.budging) || h.pause > 0 || !!h.deliver || !!h.trip || !!h.fetch || !!h.ferry || !!h.isle?.go || (h.kind === 'walker' && !!h.atPark));
     const now = [this.focus, ...this.helpers].find((x) => busy(x) && (works(x) || !!x.trip));
-    const h = now || [this.lastFp, this.hint?.h, this.focus, ...this.helpers.filter((x) => this.ready(x)), ...this.helpers].find(works);
+    // (Nothing to do anywhere: the family's car, to drive about.)
+    const h = now || [this.lastFp, this.hint?.h, this.focus, ...this.helpers.filter((x) => this.ready(x)), ...this.helpers].find(works) || this.helpers.find((x) => x.kind === 'family');
     if (!h) return;
     if (this.hint?.h === h) this.hint = null;
     this.idle = 0;
@@ -3152,21 +3147,11 @@ export class Play {
     this.traffic.t = this.t;
     this.passTime(dt);
     this.suggest(dt);
-    // Fire!
-    if (this.fireAt != null && this.t >= this.fireAt) {
-      this.fireAt = null;
-      if (this.part && !this.won && !this.night) this.ignite(this.part.fire.place);
-    }
-    // A robber!
-    if (this.robAt != null && this.t >= this.robAt) {
-      this.robAt = null;
-      if (this.part && !this.won && !this.night) this.robbery(this.part.rob.place);
-    }
-    // (Hooray -- once the fire's out.)
-    if (this.winAt != null && this.t >= this.winAt && !this.helpers.some((h) => h.deliver || h.trip)) {
-      this.winAt = null;
-      // (A job added since -- a fire, a robber -- and it's not over yet.)
-      if (this.done.size === this.town.jobs.length) this.win();
+    // Now and then, a surprise: fire at a house! -- or a robber at the shop,
+    // the café or the bank. (Not while you're flying.)
+    if (this.t >= this.surpriseAt) {
+      this.surpriseAt = this.t + SURPRISE[0] + this.rand() * (SURPRISE[1] - SURPRISE[0]);
+      if (!this.fire && !this.robber && !this.fp?.ride) this.startActivity(this.rand() < 0.5 ? 'fire' : 'robber');
     }
     // (What was done, said a moment after.)
     while (this.later?.length && this.t >= this.later[0].t) this.hooks.say?.(this.later.shift().line);
@@ -3835,7 +3820,7 @@ export class Play {
     g.fill();
     g.stroke();
     this.drawHelperIn(h, x, y, r);
-    const icon = this.targetPlace(h) ? this.nextIcon(h) : { plane: '✈️', family: '⛴️' }[h.kind] || null;
+    const icon = this.targetPlace(h) ? this.nextIcon(h) : ACTIVITIES.find((a) => a.id === activityOf(h.id))?.icon || null;
     if (!icon) return;
     const br = Math.max(11, r * 0.42);
     const [bx, by] = [x + r * 0.72, y + r * 0.72];
@@ -4929,12 +4914,14 @@ export class Play {
   // seat, small along the top.
   drawTray(seat) {
     const { g } = this;
-    const jobs = this.town.jobs;
+    // (Along the bottom, from above: everything there is to do. In the
+    // driver's seat, small along the top: the jobs of what's under way.)
+    const items = seat ? this.activeJobs() : ACTIVITIES;
     const box = seat ? 30 : BOX;
     const gap = seat ? 4 : 5;
     const per = seat ? Math.max(1, Math.floor((this.W - 90) / (box + gap))) : this.per;
-    const cols = Math.min(jobs.length, per);
-    const rows = Math.ceil(jobs.length / per);
+    const cols = Math.min(items.length, per);
+    const rows = Math.ceil(items.length / per);
     let y0;
     if (seat) {
       y0 = 10;
@@ -4946,20 +4933,40 @@ export class Play {
       g.fillRect(0, top, this.W, 2);
       y0 = top + (this.trayH - rows * (box + gap) + gap) / 2;
     }
-    // (No jobs just now: the time of day, big.)
-    if (!jobs.length && !seat) {
-      g.font = `${Math.round(BOX * 0.9)}px system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      emoji(g, { dawn: '🌅', morning: '🌤️', midday: '☀️', evening: '🌇', night: '🌙' }[partAt(this.clock)], this.W / 2, this.viewH + this.trayH / 2);
-    }
     const x0 = seat ? 70 + (this.W - 70 - cols * (box + gap)) / 2 : (this.W - cols * (box + gap) + gap) / 2;
     if (!seat) this.trayBoxes = [];
     else this.seatBoxes = [];
-    jobs.forEach((j, n) => {
+    items.forEach((it, n) => {
       const x = x0 + (n % per) * (box + gap);
       const y = y0 + Math.floor(n / per) * (box + gap);
-      (seat ? this.seatBoxes : this.trayBoxes).push({ x, y, box, j });
+      if (!seat) {
+        // Something to do: its picture, in a box the colour of its helper --
+        // ringed in gold, glowing, while it's under way.
+        const a = it;
+        this.trayBoxes.push({ x, y, box, a });
+        const h = this.helpers.find((m) => m.id === helperFor(a.id, this.towerNow));
+        const on = a.id === 'fire' ? !!this.fire : a.id === 'robber' ? !!this.robber && !this.robber.caught : !!h && this.busyWith(h);
+        if (on) {
+          g.fillStyle = `rgba(255,209,102,${0.55 + 0.35 * Math.sin(this.t * 4)})`;
+          g.beginPath();
+          g.roundRect(x - 4, y - 4, box + 8, box + 8, 13);
+          g.fill();
+        }
+        g.fillStyle = '#fff';
+        g.strokeStyle = h ? COLORS[h.kind] || '#1d3557' : '#1d3557';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.roundRect(x, y, box, box, 10);
+        g.fill();
+        g.stroke();
+        g.font = `${Math.round(box * 0.6)}px system-ui, sans-serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        emoji(g, a.icon, x + box / 2, y + box / 2 + 1);
+        return;
+      }
+      const j = it;
+      this.seatBoxes.push({ x, y, box, j });
       // (In the driver's seat: your jobs clear, everyone else's faded.)
       const others = seat && this.fp && j.helper !== this.fp.h.id;
       g.globalAlpha = others ? 0.55 : 1;
@@ -4972,10 +4979,10 @@ export class Play {
         g.fill();
       }
       g.fillStyle = done ? '#c7f9cc' : '#fff';
-      g.strokeStyle = COLORS[this.town.helpers.find((h) => h.id === j.helper).kind];
-      g.lineWidth = seat ? 2 : 3;
+      g.strokeStyle = COLORS[mine?.kind] || '#1d3557';
+      g.lineWidth = 2;
       g.beginPath();
-      g.roundRect(x, y, box, box, seat ? 7 : 10);
+      g.roundRect(x, y, box, box, 7);
       g.fill();
       g.stroke();
       g.font = `${Math.round(box * 0.6)}px system-ui, sans-serif`;

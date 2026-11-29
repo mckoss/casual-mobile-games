@@ -614,7 +614,7 @@ test('benji’s town: fire! it breaks out at a house, and the fire engine goes a
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '2'));
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}'));
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
     const r = await page.evaluate(() => {
@@ -627,9 +627,8 @@ test('benji’s town: fire! it breaks out at a house, and the fire engine goes a
       const run = (secs, until) => {
         for (let i = 0; i < secs * 30 && !until(); i++) p.update(1 / 30);
       };
-      run(30, () => p.part);
-      p.fireAt = p.t; // (now, not in a little while)
-      run(1, () => p.fire);
+      p.surpriseAt = Infinity;
+      p.startActivity('fire');
       const engine = p.helpers.find((h) => h.kind === 'fire');
       const lit = { fire: !!p.fire, job: p.town.jobs.some((j) => j.kind === 'fire'), ready: p.ready(engine) };
       p.start(engine);
@@ -666,6 +665,58 @@ test('benji’s town: fire! it breaks out at a house, and the fire engine goes a
   }
 });
 
+test('benji’s town: surprises -- now and then, by itself, a fire or a robber (never both at once); and either one any time, from the bar', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/#/benji`);
+    await page.waitForFunction(() => window.__benji);
+    const r = await page.evaluate(() => {
+      const p = window.__benji;
+      cancelAnimationFrame(p.raf);
+      p.hooks.say = () => {};
+      p.hooks.sfx = () => {};
+      const kinds = new Set();
+      let both = false;
+      const gaps = [];
+      let last = p.t;
+      for (let n = 0; n < 8; n++) {
+        // (On to the next surprise, and dealt with at once.)
+        for (let i = 0; i < 30 * 400 && !p.fire && !p.robber; i++) p.update(1 / 30);
+        if (p.fire && p.robber) both = true;
+        if (p.fire) kinds.add('fire');
+        if (p.robber) kinds.add('robber');
+        gaps.push(p.t - last);
+        // (Still going on, the next one waits.)
+        const next = p.surpriseAt;
+        p.update(1 / 30);
+        p.t = Math.max(p.t, next + 0.1);
+        p.update(1 / 30);
+        if (p.fire && p.robber) both = true;
+        p.fire = null;
+        p.robber = null;
+        p.town.jobs = p.town.jobs.filter((j) => j.helper !== 'fire' && j.helper !== 'police');
+        last = p.t;
+      }
+      // (From the bar: a robber, now.)
+      p.startActivity('robber');
+      const asked = !!p.robber;
+      return { kinds: [...kinds].sort(), both, first: gaps[0], gaps: Math.min(...gaps.slice(1)), asked };
+    });
+    assert.deepEqual(r.kinds, ['fire', 'robber'], 'both kinds, over a while');
+    assert.equal(r.both, false, 'never both at once');
+    assert.ok(r.first > 30 && r.gaps > 30, `a while between (${r.first}, ${r.gaps})`);
+    assert.ok(r.asked, 'a robber, chosen from the bar');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('benji’s town: a truck parked at home in someone’s way goes once round the block and back, when asked', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -674,7 +725,7 @@ test('benji’s town: a truck parked at home in someone’s way goes once round 
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '2'));
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}'));
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
     const r = await page.evaluate(() => {
@@ -716,7 +767,7 @@ test('benji’s town: a robber at the shop, and the police car catches them and 
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '2'));
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}'));
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
     const r = await page.evaluate(() => {
@@ -729,10 +780,8 @@ test('benji’s town: a robber at the shop, and the police car catches them and 
       const run = (secs, until) => {
         for (let i = 0; i < secs * 30 && !until(); i++) p.update(1 / 30);
       };
-      run(30, () => p.part);
-      p.robAt = p.t;
-      p.part.rob ??= { place: 'shop', after: 0 };
-      run(1, () => p.robber);
+      p.surpriseAt = Infinity;
+      p.robbery('shop');
       const police = p.helpers.find((h) => h.kind === 'police');
       const lit = { robber: !!p.robber, jobs: p.town.jobs.filter((j) => j.helper === 'police').map((j) => j.kind).join(), ready: p.ready(police) };
       // (Drawn, waiting outside: one frame.)
@@ -779,7 +828,7 @@ test('benji’s town: the school bus picks up the children and takes them to sch
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -797,8 +846,10 @@ test('benji’s town: the school bus picks up the children and takes them to sch
           if (h && p.ready(h)) p.start(h);
         }
       };
-      run(30, null, () => p.part);
-      p.robAt = null;
+      p.surpriseAt = Infinity;
+      let cheers = 0;
+      p.hooks.cheer = () => cheers++;
+      p.startActivity('bus');
       const mine = (kind) => p.town.jobs.filter((j) => j.helper === kind);
       const kids = mine('bus').filter((j) => j.kind === 'kid').length;
       const bus = p.helpers.find((h) => h.kind === 'bus');
@@ -808,9 +859,8 @@ test('benji’s town: the school bus picks up the children and takes them to sch
         return mine('bus').every((j) => p.done.has(j.i)) && !bus.deliver;
       });
       const school = { kids, aboard, done: mine('bus').every((j) => p.done.has(j.i)), load: bus.load };
-      // On to midday: the money truck.
-      run(120, 'garbage', () => p.part?.part === 'midday');
-      p.robAt = null;
+      // And the money truck.
+      p.startActivity('money');
       const truck = p.helpers.find((h) => h.kind === 'money');
       const stops = mine('money').filter((j) => j.kind === 'cash').length;
       let bags = 0;
@@ -820,12 +870,14 @@ test('benji’s town: the school bus picks up the children and takes them to sch
       });
       const bank = { stops, bags, done: mine('money').every((j) => p.done.has(j.i)), load: truck.load };
       run(3, null, () => false); // (what was done, said a moment after)
-      return { school, bank, said };
+      return { school, bank, said, cheers, confetti: p.confetti.length > 0 };
     });
     assert.ok(r.school.kids >= 2, 'children to pick up');
     assert.equal(r.school.aboard, r.school.kids, 'all on the bus at once');
     assert.ok(r.school.done && r.school.load === 0, 'and off at school');
     assert.ok(r.bank.stops >= 2 && r.bank.bags === r.bank.stops && r.bank.done && r.bank.load === 0);
+    assert.equal(r.cheers, 2, 'hooray, for each');
+    assert.ok(r.confetti, 'and confetti');
     for (const w of ['Hop on the bus!', 'Time to take the kids to school!', 'Have a great day at school!', 'You took the kids to school! Great job!', 'Here’s the money!', 'Time to take the money to the bank!', 'The money is safe in the bank!', 'You took the money to the bank! Great job!']) {
       assert.ok(r.said.includes(w), w);
     }
@@ -845,7 +897,7 @@ test('benji’s town: fetch at the park -- throw the ball, the dog runs for it a
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '1');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -856,13 +908,9 @@ test('benji’s town: fetch at the park -- throw the ball, the dog runs for it a
       window.__said = [];
       p.hooks.say = (w) => w && window.__said.push(w);
       p.hooks.sfx = () => {};
-      p.fireAt = null;
-      // (On to the evening, and the dog walked to the park.)
-      for (let i = 0; i < 30 * 300 && p.part?.part !== 'evening'; i++) {
-        p.update(1 / 30);
-        p.fireAt = null;
-        for (const h of p.helpers) if (p.ready(h) && h.kind !== 'walker') p.start(h);
-      }
+      // (The dog walked to the park.)
+      p.surpriseAt = Infinity;
+      p.startActivity('dog');
       const w = p.helpers.find((h) => h.kind === 'walker');
       for (let i = 0; i < 30 * 90 && !p.canFetch(w); i++) {
         p.update(1 / 30);
@@ -875,7 +923,15 @@ test('benji’s town: fetch at the park -- throw the ball, the dog runs for it a
     });
     assert.ok(at, 'the ball button, at the park');
     for (let k = 0; k < 2; k++) {
-      await page.mouse.click(...at);
+      // (Where the ball button is now: the camera may have moved.)
+      const now = await page.evaluate(() => {
+        const p = window.__benji;
+        p.draw();
+        const q = p.fetchButton();
+        const r = p.canvas.getBoundingClientRect();
+        return q && [r.left + q.x, r.top + q.y];
+      });
+      await page.mouse.click(...now);
       const r = await page.evaluate(() => {
         const p = window.__benji;
         const w = p.helpers.find((h) => h.kind === 'walker');
@@ -944,7 +1000,7 @@ test('benji’s town: the taxi takes someone to the grocery store and home with 
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -962,7 +1018,8 @@ test('benji’s town: the taxi takes someone to the grocery store and home with 
         }
       };
       const done = (id) => p.town.jobs.filter((j) => j.helper === id).every((j) => p.done.has(j.i));
-      run(400, () => p.part?.part === 'evening');
+      p.surpriseAt = Infinity;
+      p.startActivity('taxi');
       const order = [];
       const taxi = p.helpers.find((h) => h.kind === 'taxi');
       run(200, () => {
@@ -970,8 +1027,11 @@ test('benji’s town: the taxi takes someone to the grocery store and home with 
         if (j.length > order.length) order.push(j[j.length - 1]);
         return done('taxi') && !taxi.deliver;
       });
-      run(400, () => p.part?.part === 'night');
-      const night = { part: p.part?.part, dark: p.dark(), jobs: p.town.jobs.map((j) => j.kind).join() };
+      // (On to the night: the food truck, in the dark.)
+      p.clock = 0.75;
+      run(30, () => p.shown === 'night');
+      p.startActivity('food');
+      const night = { part: p.shown, dark: p.dark(), jobs: p.town.jobs.filter((j) => !p.done.has(j.i)).map((j) => j.kind).join() };
       run(200, () => done('food') && !p.helpers.find((h) => h.kind === 'food').deliver);
       run(5, () => false);
       return { order, night, food: done('food'), said, asleep: p.night };
@@ -979,11 +1039,11 @@ test('benji’s town: the taxi takes someone to the grocery store and home with 
     assert.deepEqual(r.order, ['fare', 'shop', 'back'], 'picked up, shopping, home');
     assert.deepEqual(r.night, { part: 'night', dark: true, jobs: 'crate,store' });
     assert.ok(r.food, 'the food at the store');
-    for (const w of ['Hop in!', 'Where would you like to go?', 'To the store, please!', 'I got the groceries!', 'Thank you!', 'You took them shopping! Great job!', 'It’s night time! Turn on your headlights!', 'Fresh food from the farm!', 'Fresh food for the store!', 'You brought food to the store! Great job!', 'Goodnight!']) {
+    for (const w of ['Hop in!', 'Where would you like to go?', 'To the store, please!', 'I got the groceries!', 'Thank you!', 'You took them shopping! Great job!', 'It’s night time! Turn on your headlights!', 'Fresh food from the farm!', 'Fresh food for the store!', 'You brought food to the store! Great job!']) {
       assert.ok(r.said.includes(w), w);
     }
     assert.ok(r.said.indexOf('Hop in!') < r.said.indexOf('Where would you like to go?') && r.said.indexOf('Where would you like to go?') < r.said.indexOf('To the store, please!'), 'in, then where to, then the store');
-    assert.ok(r.said.indexOf('You brought food to the store! Great job!') < r.said.lastIndexOf('Goodnight!'), `well done, then goodnight: ${JSON.stringify(r.said.slice(-12))}`);
+    assert.ok(!r.said.includes('Goodnight!'), 'no going to bed: the night goes on, and then the morning');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -1000,7 +1060,7 @@ test('benji’s town: driving the taxi yourself, the driver turns round to the f
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1012,6 +1072,8 @@ test('benji’s town: driving the taxi yourself, the driver turns round to the f
       p.hooks.say = (w) => w && said.push(w);
       p.hooks.sfx = () => {};
       const taxi = p.helpers.find((h) => h.kind === 'taxi');
+      p.surpriseAt = Infinity;
+      p.startActivity('taxi');
       for (let i = 0; i < 30 * 600 && taxi.deliver?.kind !== 'fare'; i++) {
         p.update(1 / 30);
         for (const h of p.helpers) if (p.ready(h)) p.start(h);
@@ -1050,7 +1112,7 @@ test('benji’s town: the helicopter flies over the town to someone hurt and fli
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '8');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":3}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1069,9 +1131,8 @@ test('benji’s town: the helicopter flies over the town to someone hurt and fli
           for (const h of p.helpers) if ((kind === '*' ? h.kind !== 'ambulance' : h.kind === kind) && p.ready(h)) p.start(h);
         }
       };
-      run(30, null, () => p.part);
-      p.robAt = null;
-      p.fireAt = null;
+      p.surpriseAt = Infinity;
+      p.startActivity('heli');
       const heli = p.helpers.find((h) => h.kind === 'heli');
       const roof = heli.z;
       let high = 0;
@@ -1081,9 +1142,7 @@ test('benji’s town: the helicopter flies over the town to someone hurt and fli
         return done('heli') && !heli.deliver;
       });
       const flew = { roof, high, back: heli.z, done: done('heli') };
-      run(300, '*', () => p.part?.part === 'midday');
-      p.robAt = null;
-      p.fireAt = null;
+      p.startActivity('ambulance');
       const amb = p.helpers.find((h) => h.kind === 'ambulance');
       let urgent = false;
       run(150, 'ambulance', () => {
@@ -1103,57 +1162,59 @@ test('benji’s town: the helicopter flies over the town to someone hurt and fli
   }
 });
 
-test('benji’s town: the big building site -- the excavator digs, the steel truck brings a storey a day; and tap the day to play an easier one again', { skip: !chromium, timeout: 90000 }, async () => {
+test('benji’s town: the big building site -- the excavator digs, the steel truck brings a storey at a time; what’s built is kept, to the next visit', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    const evening = (day) => page.evaluate(() => {
+    // (The tower's next step, chosen from the bar, done.)
+    const step = () => page.evaluate(() => {
       const p = window.__benji;
       cancelAnimationFrame(p.raf);
       const said = [];
       p.hooks.say = (w) => w && said.push(w);
       p.hooks.sfx = () => {};
+      p.surpriseAt = Infinity;
       const before = p.towerNow;
-      for (let i = 0; i < 30 * 500 && !(p.part?.part === 'night'); i++) {
+      const h = p.startActivity('tower');
+      for (let i = 0; i < 30 * 300 && p.busyWith(h); i++) {
         p.update(1 / 30);
-        for (const h of p.helpers) if (p.ready(h)) p.start(h);
+        if (p.ready(h)) p.start(h);
       }
-      return { before, after: p.towerNow, said: said.filter((w) => /tower|dig|hole|floor|steel/i.test(w)) };
+      return { before, after: p.towerNow, who: h.kind, said: said.filter((w) => /tower|dig|hole|floor|steel/i.test(w)) };
     });
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:benji:town')));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '5');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":2,"tower":0}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
-    const dug = await evening(5);
-    assert.deepEqual({ before: dug.before, after: dug.after }, { before: 0, after: 1 }, 'the hole dug');
+    const dug = await step();
+    assert.deepEqual({ before: dug.before, after: dug.after, who: dug.who }, { before: 0, after: 1, who: 'digger' }, 'the hole dug');
     assert.ok(dug.said.includes('Dig, dig, dig!') && dug.said.includes('The hole is dug!'));
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '7'));
-    await page.reload();
-    await page.waitForFunction(() => window.__benji?.town.day === 7);
-    const up = await evening(7);
-    assert.deepEqual({ before: up.before, after: up.after }, { before: 2, after: 3 }, 'a storey up');
+    assert.deepEqual(await saved(), { built: 2, tower: 1 }, 'kept');
+    const up = await step();
+    assert.deepEqual({ before: up.before, after: up.after, who: up.who }, { before: 1, after: 2, who: 'steel' }, 'a storey up');
     assert.ok(up.said.includes('Steel for the tower!') && up.said.includes('Another floor on the tower!'));
-    // Tap the day: any day so far, again -- an easier one.
-    await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '6');
-      localStorage.setItem('pocket-arcade:benji:best', '6');
-    });
+    // (Next time: as it was left.)
     await page.reload();
-    await page.waitForFunction(() => window.__benji?.town.day === 6);
-    await page.locator('.bt-screen h2').click();
-    await page.locator('.dialog:not([hidden])').waitFor();
-    assert.equal(await page.locator('.dialog .bt-days [data-act^=day]').count(), 6);
-    await page.locator('.dialog [data-act=day2]').click();
-    await page.waitForFunction(() => window.__benji?.town.day === 2);
-    assert.match(await page.locator('.bt-screen h2').textContent(), /^Day 2/);
-    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:benji:day')), '2');
-    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:benji:best')), '6', 'still up to day 6');
+    await page.waitForFunction(() => window.__benji);
+    assert.equal(await page.evaluate(() => window.__benji.towerNow), 2);
+    // The last storey and the roof; and then -- all done -- again from the
+    // ground up.
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":2,"tower":7}'));
+    await page.reload();
+    await page.waitForFunction(() => window.__benji);
+    const top = await step();
+    assert.deepEqual({ before: top.before, after: top.after }, { before: 7, after: 8 }, 'finished');
+    assert.ok(top.said.includes('The tower is finished!'));
+    const again = await step();
+    assert.deepEqual({ before: again.before, after: again.after, who: again.who }, { before: 8, after: 1, who: 'digger' }, 'a new tower');
+    assert.deepEqual(await saved(), { built: 2, tower: 1 });
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -1170,7 +1231,7 @@ test('benji’s town: driving, who you are shows top left -- tap it to pick anyo
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'true');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1187,8 +1248,10 @@ test('benji’s town: driving, who you are shows top left -- tap it to pick anyo
       p.hooks.sfx = () => {};
       p.drive = false;
       // (Each one sent off from above: what it's off to do, said.)
+      p.surpriseAt = Infinity;
+      for (const a of ['garbage', 'mail', 'bus', 'money', 'taxi', 'food', 'plane']) p.startActivity(a);
       const starts = [];
-      for (let i = 0; i < 30 * 400 && p.part?.part !== 'midday'; i++) {
+      for (let i = 0; i < 30 * 30; i++) {
         p.update(1 / 30);
         for (const h of p.helpers) {
           if (!p.ready(h) || h.kind === 'plane') continue;
@@ -1240,7 +1303,7 @@ test('benji’s town: driving, who you are shows top left -- tap it to pick anyo
   }
 });
 
-test('benji’s town: driving, the airplane takes you along in the cockpit, there and back -- and then it can fly again, just for fun', { skip: !chromium, timeout: 120000 }, async () => {
+test('benji’s town: driving, the airplane takes you along in the cockpit, there and back -- and again, as often as you like', { skip: !chromium, timeout: 120000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -1249,7 +1312,7 @@ test('benji’s town: driving, the airplane takes you along in the cockpit, ther
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'true');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1260,16 +1323,12 @@ test('benji’s town: driving, the airplane takes you along in the cockpit, ther
       const said = [];
       p.hooks.say = (w) => w && said.push(w);
       p.hooks.sfx = () => {};
-      p.drive = false;
-      for (let i = 0; i < 30 * 400 && p.part?.part !== 'midday'; i++) {
-        p.update(1 / 30);
-        for (const h of p.helpers) if (p.ready(h) && h.kind !== 'plane') p.start(h);
-      }
+      p.surpriseAt = Infinity;
       p.drive = true;
       const plane = p.helpers.find((h) => h.kind === 'plane');
-      const job = p.town.jobs.find((j) => j.helper === 'plane');
+      // (Chosen from the bar along the bottom: off it goes, you in it.)
       const ride = () => {
-        p.start(plane);
+        p.tapActivity('plane');
         const out = { ride: !!p.fp?.ride && p.fp.h === plane, high: 0, west: 99, inside: true };
         for (let i = 0; i < 30 * 70 && plane.trip; i++) {
           p.update(1 / 30);
@@ -1284,22 +1343,19 @@ test('benji’s town: driving, the airplane takes you along in the cockpit, ther
         return { ...out, home: !plane.trip, out: !p.fp };
       };
       const first = ride();
-      const doneFirst = p.done.has(job.i);
-      const again = p.canFly(plane);
-      p.draw();
-      const button = p.goButtons().find((b) => b.h === plane)?.icon;
-      const before = p.done.size;
+      const trips = () => p.town.jobs.filter((j) => j.helper === 'plane' && p.done.has(j.i)).length;
+      const doneFirst = trips();
+      const again = !p.busyWith(plane);
       const second = ride();
-      return { first, doneFirst, again, button, second, same: p.done.size === before, homes: said.filter((w) => w === 'Home again!').length };
+      return { first, doneFirst, again, second, doneSecond: trips(), homes: said.filter((w) => w === 'Home again!').length };
     });
     const trip = { ride: true, high: true, west: true, inside: true, home: true, out: true };
     const seen = (q) => ({ ...q, high: q.high > 1.5, west: q.west < -8 });
     assert.deepEqual(seen(r.first), trip, 'riding along there and back');
-    assert.equal(r.doneFirst, true, 'the trip ticked off');
+    assert.equal(r.doneFirst, 1, 'the trip done');
     assert.equal(r.again, true, 'it can fly again');
-    assert.equal(r.button, '✈️', 'its button, to fly again');
     assert.deepEqual(seen(r.second), trip, 'and again');
-    assert.equal(r.same, true, 'nothing more ticked off');
+    assert.equal(r.doneSecond, 2);
     assert.equal(r.homes, 2);
     assert.deepEqual(errors, []);
   } finally {
@@ -1315,24 +1371,26 @@ test('benji’s town: the steering wheel puts you in the one you’re watching -
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    const go = async (day) => {
+    const go = async () => {
       await page.goto(`http://localhost:${server.address().port}/`);
-      await page.evaluate((d) => {
-        localStorage.setItem('pocket-arcade:benji:day', String(d));
+      await page.evaluate(() => {
+        localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
         localStorage.setItem('pocket-arcade:benji:drive', 'false');
-      }, day);
+      });
       await page.goto(`http://localhost:${server.address().port}/#/benji`);
       await page.reload();
       await page.waitForFunction(() => window.__benji);
     };
     // (The airplane, up and away -- having driven someone else before.)
-    await go(7);
+    await go();
     const plane = await page.evaluate(() => {
       const p = window.__benji;
       cancelAnimationFrame(p.raf);
       p.hooks.say = () => {};
       p.hooks.sfx = () => {};
-      for (let i = 0; i < 30 * 400 && p.part?.part !== 'midday'; i++) {
+      p.surpriseAt = Infinity;
+      for (const a of ['garbage', 'mail', 'plane']) p.startActivity(a);
+      for (let i = 0; i < 30 * 10; i++) {
         p.update(1 / 30);
         for (const h of p.helpers) if (p.ready(h) && h.kind !== 'plane') p.start(h);
       }
@@ -1352,19 +1410,16 @@ test('benji’s town: the steering wheel puts you in the one you’re watching -
     assert.ok(plane.last && plane.last !== 'plane', 'drove someone else before');
     assert.deepEqual({ now: plane.now, ride: plane.ride }, { now: 'plane', ride: true });
     // (The dog walker, at the park -- having driven the garbage truck before.)
-    await go(1);
+    await go();
     const dog = await page.evaluate(() => {
       const p = window.__benji;
       cancelAnimationFrame(p.raf);
       p.hooks.say = () => {};
       p.hooks.sfx = () => {};
-      p.fireAt = null;
-      for (let i = 0; i < 30 * 300 && p.part?.part !== 'evening'; i++) {
-        p.update(1 / 30);
-        p.fireAt = null;
-        for (const h of p.helpers) if (p.ready(h) && h.kind !== 'walker') p.start(h);
-      }
-      const truck = p.helpers.find((h) => h.kind !== 'walker');
+      p.surpriseAt = Infinity;
+      p.startActivity('garbage');
+      p.startActivity('dog');
+      const truck = p.helpers.find((h) => h.kind === 'garbage');
       p.enter(truck);
       p.update(1 / 30);
       p.leave();
@@ -1397,7 +1452,7 @@ test('benji’s town: a treat tapped right by the shop -- stopped there in the d
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '2');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1408,9 +1463,7 @@ test('benji’s town: a treat tapped right by the shop -- stopped there in the d
       const said = [];
       p.hooks.say = (w) => w && said.push(w);
       p.hooks.sfx = () => {};
-      p.fireAt = null;
-      p.robAt = null;
-      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      p.surpriseAt = Infinity;
       const cafe = p.town.places.find((q) => q.kind === 'cafe');
       const door = cafe.doors[0];
       const park = (h) => Object.assign(h, { tile: { ...door }, x: door.x + 0.5, y: door.y + 0.5, path: [] });
@@ -1453,7 +1506,7 @@ test('benji’s town: up in the airplane, hold ◀ or ▶ to steer it about -- l
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'true');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1464,14 +1517,9 @@ test('benji’s town: up in the airplane, hold ◀ or ▶ to steer it about -- l
       window.__said = [];
       p.hooks.say = (w) => w && window.__said.push(w);
       p.hooks.sfx = () => {};
-      p.drive = false;
-      for (let i = 0; i < 30 * 400 && p.part?.part !== 'midday'; i++) {
-        p.update(1 / 30);
-        for (const h of p.helpers) if (p.ready(h) && h.kind !== 'plane') p.start(h);
-      }
-      p.drive = true;
+      p.surpriseAt = Infinity;
       const a = p.helpers.find((h) => h.kind === 'plane');
-      p.start(a);
+      p.tapActivity('plane');
       const before = `${p.padList().map((q) => q.act).join()}:${p.can('left')}`;
       for (let i = 0; i < 30 * 30 && !p.steerable(a); i++) p.update(1 / 30);
       p.draw();
@@ -1522,7 +1570,7 @@ test('benji’s town: the family goes out to dinner on Island City -- drive onto
     const trip = async (drive) => {
       await page.goto(`http://localhost:${server.address().port}/`);
       await page.evaluate(() => {
-        localStorage.setItem('pocket-arcade:benji:day', '8');
+        localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":3}');
         localStorage.setItem('pocket-arcade:benji:drive', 'false');
       });
       await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1534,12 +1582,8 @@ test('benji’s town: the family goes out to dinner on Island City -- drive onto
         const said = [];
         p.hooks.say = (w) => w && said.push(w);
         p.hooks.sfx = () => {};
-        for (let i = 0; i < 30 * 900 && p.part?.part !== 'evening'; i++) {
-          p.update(1 / 30);
-          p.fireAt = null;
-          p.robAt = null;
-          for (const h of p.helpers) if (p.ready(h) && h.kind !== 'family') p.start(h);
-        }
+        p.surpriseAt = Infinity;
+        p.startActivity('dinner');
         const c = p.helpers.find((h) => h.kind === 'family');
         if (!c) return null;
         const home = [c.x, c.y];
@@ -1571,7 +1615,7 @@ test('benji’s town: the family goes out to dinner on Island City -- drive onto
     };
     for (const drive of [false, true]) {
       const r = await trip(drive);
-      assert.ok(r, 'a family going out to dinner, on day 8');
+      assert.ok(r, 'a family going out to dinner');
       assert.deepEqual({ ...r, said: undefined }, { deck: true, island: true, restaurant: true, outOfTraffic: true, inSeat: true, done: true, back: true, traffic: true, said: undefined }, drive ? 'driving it yourself' : 'from above');
       for (const w of ['All aboard the ferry!', 'Welcome to Island City!', 'Yum! Dinner was delicious!']) assert.ok(r.said.includes(w), `${w} (${drive ? 'driving' : 'from above'})`);
       assert.equal(r.said.filter((w) => w === 'All aboard the ferry!').length, 2, 'there, and back');
@@ -1583,7 +1627,7 @@ test('benji’s town: the family goes out to dinner on Island City -- drive onto
   }
 });
 
-test('benji’s town: the family’s car, every day -- its ⛴️ button takes them out to dinner on Island City and home; or drive it about yourself, right onto the ferry', { skip: !chromium, timeout: 150000 }, async () => {
+test('benji’s town: the family’s car -- tap it and they’re off to dinner on Island City and home; or drive it about yourself, right onto the ferry', { skip: !chromium, timeout: 150000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -1593,44 +1637,53 @@ test('benji’s town: the family’s car, every day -- its ⛴️ button takes t
     const go = async (drive) => {
       await page.goto(`http://localhost:${server.address().port}/`);
       await page.evaluate((d) => {
-        localStorage.setItem('pocket-arcade:benji:day', '1');
+        localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}');
         localStorage.setItem('pocket-arcade:benji:drive', String(d));
       }, drive);
       await page.goto(`http://localhost:${server.address().port}/#/benji`);
       await page.reload();
       await page.waitForFunction(() => window.__benji);
     };
-    // (From above, on day 1 -- no dinner to go to: the ⛴️ button, and the
-    // whole outing, a tap at each stop.)
+    // (From above: tap the family's car -- off to dinner on Island City,
+    // a tap at each stop.)
     await go(false);
-    const outing = await page.evaluate(() => {
+    const tap = await page.evaluate(() => {
       const p = window.__benji;
       cancelAnimationFrame(p.raf);
-      const said = [];
-      p.hooks.say = (w) => w && said.push(w);
+      window.__said = [];
+      p.hooks.say = (w) => w && window.__said.push(w);
       p.hooks.sfx = () => {};
-      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      p.surpriseAt = Infinity;
       const c = p.helpers.find((h) => h.kind === 'family');
-      if (!c) return null;
+      p.focus = c;
+      for (let i = 0; i < 30 * 3; i++) p.update(1 / 30);
       p.draw();
-      const icon = p.goButtons().find((q) => q.h === c)?.icon;
+      const [x, y] = p.view.at(c.x, c.y, 0.25);
+      const r = p.canvas.getBoundingClientRect();
+      return { at: [r.left + x, r.top + y], idle: !p.busyWith(c), go: p.goButtons().some((q) => q.h === c) };
+    });
+    assert.deepEqual({ idle: tap.idle, go: tap.go }, { idle: true, go: false }, 'nothing to do, and no button over it');
+    await page.mouse.click(...tap.at);
+    const outing = await page.evaluate(() => {
+      const p = window.__benji;
+      const said = window.__said;
+      const c = p.helpers.find((h) => h.kind === 'family');
+      const jobs = () => p.town.jobs.filter((j) => j.helper === 'family');
+      const started = jobs().map((j) => j.kind).join();
       const home = [c.x, c.y];
-      p.start(c);
       const seen = { deck: false, dinner: false };
       for (let i = 0; i < 30 * 200; i++) {
         p.update(1 / 30);
-        p.fireAt = null;
-        p.robAt = null;
         if (p.ready(c)) p.start(c);
         if (c.ferry?.phase === 'aboard') seen.deck = true;
         if (c.deliver?.kind === 'eat') seen.dinner = true;
-        if (c.fun == null && i > 60 && !c.path.length && c.pause <= 0) break;
+        if (jobs().every((j) => p.done.has(j.i)) && !c.deliver && c.pause <= 0 && !c.path.length) break;
       }
-      return { icon, ...seen, home: Math.hypot(c.x - home[0], c.y - home[1]) < 0.3, ticked: p.done.size, said };
+      for (let i = 0; i < 30 * 3; i++) p.update(1 / 30);
+      return { started, ...seen, home: Math.hypot(c.x - home[0], c.y - home[1]) < 0.3, done: jobs().every((j) => p.done.has(j.i)), said };
     });
-    assert.ok(outing, 'the family’s car, on day 1');
-    assert.deepEqual({ ...outing, said: undefined }, { icon: '⛴️', deck: true, dinner: true, home: true, ticked: 0, said: undefined });
-    for (const w of ['All aboard the ferry!', 'Welcome to Island City!', 'Yum! Dinner was delicious!', 'Home again!']) assert.ok(outing.said.includes(w), w);
+    assert.deepEqual({ ...outing, said: undefined }, { started: 'ferry,eat,ferry,home', deck: true, dinner: true, home: true, done: true, said: undefined });
+    for (const w of ['All aboard the ferry!', 'Welcome to Island City!', 'Yum! Dinner was delicious!', 'You took them to dinner on Island City! Great job!']) assert.ok(outing.said.includes(w), w);
     // (Driving it yourself: it's yours as long as you like, nothing to do
     // or not -- and driven down to the terminal, onto the ferry.)
     await go(true);
@@ -1639,7 +1692,7 @@ test('benji’s town: the family’s car, every day -- its ⛴️ button takes t
       cancelAnimationFrame(p.raf);
       p.hooks.say = () => {};
       p.hooks.sfx = () => {};
-      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      p.surpriseAt = Infinity;
       const c = p.helpers.find((h) => h.kind === 'family');
       p.drive = true;
       const picker = p.choosable().includes(c);
@@ -1674,7 +1727,7 @@ test('benji’s town: the airplane flies over the town and the sea to Island Cit
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.evaluate(() => {
-      localStorage.setItem('pocket-arcade:benji:day', '7');
+      localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}');
       localStorage.setItem('pocket-arcade:benji:drive', 'false');
     });
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
@@ -1685,10 +1738,8 @@ test('benji’s town: the airplane flies over the town and the sea to Island Cit
       const said = [];
       p.hooks.say = (w) => w && said.push(w);
       p.hooks.sfx = () => {};
-      for (let i = 0; i < 30 * 400 && p.part?.part !== 'midday'; i++) {
-        p.update(1 / 30);
-        for (const h of p.helpers) if (p.ready(h) && h.kind !== 'plane') p.start(h);
-      }
+      p.surpriseAt = Infinity;
+      p.startActivity('plane');
       const plane = p.helpers.find((h) => h.kind === 'plane');
       const home = { x: plane.x, y: plane.y };
       const job = p.town.jobs.find((j) => j.helper === 'plane');
@@ -1725,22 +1776,21 @@ test('benji’s town, driving: a big button to be the fire engine (or the police
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '2'));
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":0,"tower":0}'));
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
     // Driving the mail van; a fire and a robber.
     const sos = await page.evaluate(() => {
       const p = window.__benji;
-      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      p.surpriseAt = Infinity;
       p.setDrive(true);
       if (p.fp?.h.kind !== 'mail') {
         p.leave();
         p.enter(p.helpers.find((h) => h.kind === 'mail'));
       }
       const before = p.emergencies().length;
-      p.fireAt = p.t;
-      p.part.rob ??= { place: 'shop', after: 0 };
-      p.robAt = p.t;
+      p.startActivity('fire');
+      p.robbery('shop');
       p.update(1 / 30);
       return { before, icons: p.emergencies().map((q) => q.icon).join() };
     });
@@ -1813,7 +1863,7 @@ test('benji’s town, driving with the pedals: the switch in the top bar; a stee
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:day', '7'));
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:benji:town', '{"built":3,"tower":2}'));
     await page.goto(`http://localhost:${server.address().port}/#/benji`);
     await page.waitForFunction(() => window.__benji);
     // Watching: no switch for the buttons. Driving: there it is, and the
@@ -1821,7 +1871,7 @@ test('benji’s town, driving with the pedals: the switch in the top bar; a stee
     assert.equal(await page.locator('[data-act=mode]').isVisible(), false);
     await page.evaluate(() => {
       const p = window.__benji;
-      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      p.surpriseAt = Infinity;
     });
     await page.locator('[data-act=drive]').click();
     await page.waitForFunction(() => window.__benji.fp);
@@ -1931,7 +1981,12 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
     await phone.goto(`http://localhost:${server.address().port}/#/benji`);
     await phone.waitForFunction(() => window.__benji);
     await phone.evaluate(() => {
-      window.__benji.drive = true;
+      const p = window.__benji;
+      p.drive = true;
+      p.surpriseAt = Infinity;
+      // (Two things to do: a button over each helper.)
+      p.startActivity('garbage');
+      p.startActivity('mail');
     });
     const go = () => phone.evaluate(() => {
       const p = window.__benji;
@@ -1958,7 +2013,7 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
   }
 });
 
-test('benji’s town: tap the helpers and they do their jobs, morning to evening; night falls and it\'s the next day; a treat on the way; later, drive them from the driver\'s seat', { skip: !chromium, timeout: 240000 }, async () => {
+test('benji’s town: free play -- tap a picture along the bottom (or a helper) and off it goes to do it, again whenever you like; the day and the night go round; a treat on the way; later, drive them from the driver\'s seat', { skip: !chromium, timeout: 240000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -1966,10 +2021,11 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/`);
-    // Straight into the town (no levels): day 1, at dawn.
+    // Straight into the town (no levels, no days).
     await page.locator('[data-game=benji]').click();
     await page.waitForFunction(() => window.__benji);
-    assert.match(await page.locator('.bt-screen h2').textContent(), /^Day 1/);
+    assert.match(await page.locator('.bt-screen h2').textContent(), /^Benji’s Town/);
+    await page.evaluate(() => (window.__benji.surpriseAt = Infinity));
     // The turn buttons turn the town a quarter at a time.
     const turn = await page.evaluate(() => {
       const p = window.__benji;
@@ -1978,31 +2034,55 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
     });
     await page.mouse.click(turn.x, turn.y);
     await page.waitForFunction(() => window.__benji.rot === 1 && !window.__benji.spin);
-    // The morning: a button over the garbage truck for its next job (and
-    // no arrow to where till it's started); tap it, again and again, till
-    // the morning's jobs are done.
+    // Nothing to do till you choose: no buttons over anyone; along the
+    // bottom, a picture for everything there is to do.
     const buttons = () => page.evaluate(() => {
       const p = window.__benji;
       const r = p.canvas.getBoundingClientRect();
       return p.goButtons().map((b) => ({ id: b.h.id, x: r.left + b.x, y: r.top + b.y }));
     });
-    await page.waitForFunction(() => window.__benji.goButtons().length === 1);
-    // (Left a moment, it says what to do -- and that button bounces.)
-    await page.waitForFunction(() => window.__benji.hint?.h.id === 'garbage', null, { timeout: 8000 });
-    let pressed = 0;
-    for (let k = 0; k < 150 && !(await page.evaluate(() => window.__benji.won)); k++) {
-      for (const b of await buttons()) {
-        await page.mouse.click(b.x, b.y);
-        pressed++;
-        assert.ok(await page.evaluate(() => window.__benji.helpers[0].path.length > 0 || window.__benji.helpers[0].pause > 0), 'off it goes');
+    assert.deepEqual(await buttons(), []);
+    const bar = await page.evaluate(() => {
+      const p = window.__benji;
+      const r = p.canvas.getBoundingClientRect();
+      return Object.fromEntries(p.trayBoxes.map((q) => [q.a.id, [r.left + q.x + q.box / 2, r.top + q.y + q.box / 2]]));
+    });
+    for (const id of ['garbage', 'mail', 'bus', 'plane', 'dinner', 'fire', 'robber', 'build', 'tower']) assert.ok(bar[id], `${id} in the bar`);
+    await page.evaluate(() => {
+      window.__said = [];
+      const p = window.__benji;
+      const say = p.hooks.say;
+      p.hooks.say = (w) => (window.__said.push(w), say?.(w));
+    });
+    // The garbage truck's picture: off it goes; tap its button, again and
+    // again, till it's all picked up -- and then again, if you like.
+    const truck = () => page.evaluate(() => {
+      const p = window.__benji;
+      const h = p.helpers.find((m) => m.id === 'garbage');
+      const mine = p.town.jobs.filter((j) => j.helper === 'garbage');
+      return { off: h.path.length > 0 || h.pause > 0 || !!h.deliver, jobs: mine.length, done: mine.filter((j) => p.done.has(j.i)).length, busy: p.busyWith(h), home: !h.path.length && !h.deliver && h.pause <= 0 };
+    });
+    for (const round of [1, 2]) {
+      await page.mouse.click(...bar.garbage);
+      const t = await truck();
+      assert.ok(t.off && t.jobs === 3 * round && t.busy, `round ${round}: off it goes (${JSON.stringify(t)})`);
+      let pressed = 0;
+      for (let k = 0; k < 150 && (await truck()).busy; k++) {
+        for (const b of await buttons()) {
+          if (b.id !== 'garbage') continue;
+          await page.mouse.click(b.x, b.y);
+          pressed++;
+        }
+        await page.waitForTimeout(400);
       }
-      await page.waitForTimeout(400);
+      const done = await truck();
+      assert.ok(!done.busy && done.done === 3 * round, `round ${round}: all picked up`);
+      assert.ok(pressed >= 2, `a press for each job (${pressed})`);
+      await page.waitForFunction(() => window.__benji.helpers.find((m) => m.id === 'garbage').pause <= 0 && !window.__benji.helpers.find((m) => m.id === 'garbage').path.length, null, { timeout: 20000 });
     }
-    assert.ok(pressed >= 3, `a press for each job (${pressed})`);
-    assert.equal(await page.evaluate(() => window.__benji.part.part), 'morning');
-    // On through the day (faster, for the test): the dog in the evening,
-    // then night falls -- everyone home -- and it's the next morning, kept.
-    // (Fast enough that a slow machine gets there in the rounds allowed.)
+    await page.waitForFunction(() => window.__said.filter((w) => w === 'You picked up all the garbage! Great job!').length === 2, null, { timeout: 10000 });
+    // On through the day and the night (faster, for the test): no new day,
+    // no going home to bed -- just round again to the morning.
     await page.evaluate(() => {
       window.__benji.speed = 12;
       window.__parts = [];
@@ -2010,20 +2090,22 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
       const on = p.hooks.onPart;
       p.hooks.onPart = (w) => (window.__parts.push(w), on?.(w));
     });
-    for (let k = 0; k < 300 && (await page.evaluate(() => window.__benji.town.day)) === 1; k++) {
-      for (const b of await buttons()) await page.mouse.click(b.x, b.y);
-      await page.waitForTimeout(250);
-    }
+    await page.waitForFunction(() => {
+      const q = window.__parts;
+      return q.includes('night') && q.indexOf('morning', q.indexOf('night')) > 0;
+    }, null, { timeout: 90000, polling: 250 });
     const parts = await page.evaluate(() => window.__parts);
-    for (const part of ['midday', 'evening', 'night', 'dawn']) assert.ok(parts.includes(part), `${part} came (${parts})`);
-    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:benji:day')), '2');
-    assert.match(await page.locator('.bt-screen h2').textContent(), /^Day 2/);
+    for (const part of ['midday', 'evening', 'night', 'dawn', 'morning']) assert.ok(parts.includes(part), `${part} came (${parts})`);
+    assert.match(await page.locator('.bt-screen h2').textContent(), /^Benji’s Town/);
+    assert.ok(!(await page.evaluate(() => window.__said.includes('Goodnight!'))), 'no going to bed');
+    await page.evaluate(() => (window.__benji.speed = 1));
     // A treat on the way: a helper out on a trip, and the café's sign
     // tapped -- off it goes for an ice cream, in and out, "Yum!", and on.
-    await page.evaluate(() => { window.__benji.speed = 1; window.__said = []; const p = window.__benji; const say = p.hooks.say; p.hooks.say = (w) => (window.__said.push(w), say?.(w)); });
+    await page.evaluate(() => (window.__said = []));
+    await page.mouse.click(...bar.mail);
     await page.waitForFunction(() => {
       const p = window.__benji;
-      const h = p.helpers.find((m) => m.kind !== 'walker' && (p.ready(m) || m.path.length > 2));
+      const h = p.helpers.find((m) => m.kind === 'mail');
       if (h && p.ready(h)) p.start(h);
       return h && h.path.length > 2 && h.pause <= 0;
     }, null, { timeout: 30000, polling: 250 });
@@ -2055,12 +2137,15 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
     }
     assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:benji:drive')), 'true');
     await page.reload();
-    await page.waitForFunction(() => window.__benji?.drive && window.__benji.part);
+    await page.waitForFunction(() => window.__benji?.drive);
     await page.evaluate(() => {
       window.__said = [];
       const p = window.__benji;
+      p.surpriseAt = Infinity;
       const say = p.hooks.say;
       p.hooks.say = (w) => (window.__said.push(w), say?.(w));
+      // (The garbage again -- chosen while driving: into its seat.)
+      p.tapActivity('garbage');
     });
     const pad = (act) => page.evaluate((act) => {
       const p = window.__benji;
@@ -2071,17 +2156,14 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
     let seated = false;
     let turned = false;
     let faded = false;
-    // (Hooray, when it comes -- the next part of the day can follow straight
-    // on, if the clock's already there.)
-    await page.evaluate(() => {
+    // (All picked up: done.)
+    const won = () => page.evaluate(() => {
       const p = window.__benji;
-      const win = p.win.bind(p);
-      p.win = () => {
-        window.__won = true;
-        win();
-      };
+      const mine = p.town.jobs.filter((j) => j.helper === 'garbage');
+      return mine.length > 0 && mine.every((j) => p.done.has(j.i));
     });
-    for (let k = 0; k < 400 && !(await page.evaluate(() => window.__won)); k++) {
+    assert.equal(await page.evaluate(() => window.__benji.fp?.h.id), 'garbage', 'in the garbage truck');
+    for (let k = 0; k < 400 && !(await won()); k++) {
       const st = await page.evaluate(() => {
         const p = window.__benji;
         const h = p.fp?.h || p.helpers.find((m) => p.targetPlace(m));
@@ -2138,7 +2220,7 @@ test('benji’s town: tap the helpers and they do their jobs, morning to evening
     assert.ok(turned, 'a turn chosen, shown and said');
     assert.ok(faded, 'a press during a job does nothing');
     assert.ok(seated, 'drove it from the driver\'s seat');
-    assert.ok(await page.evaluate(() => window.__won), 'the morning\'s jobs done');
+    assert.ok(await won(), 'all the garbage picked up');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

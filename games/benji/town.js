@@ -251,15 +251,44 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
-// The town on day n: its places (lots already built are homes), the
-// helpers out that day, and the parts of the day with jobs: [{ part, jobs }]
-// (jobs: the first part's, to begin with).
-export function makeTown(n) {
-  const plan = dayPlan(n);
-  const r = rng(n * 7919 + 17);
-  let built = builtBefore(n);
-  let tower = towerBefore(n);
-  const towerAt = tower;
+// The things to do, any time, as often as you like -- free play: each
+// with the helper who does it and its picture (in the bar along the
+// bottom). The building site's helper depends on how far along it is (the
+// excavator digs the hole; then the steel truck, a storey at a time). Fire
+// and robbers happen by themselves now and then too.
+export const ACTIVITIES = [
+  { id: 'garbage', helper: 'garbage', icon: '🗑️' },
+  { id: 'mail', helper: 'mail', icon: '✉️' },
+  { id: 'bus', helper: 'bus', icon: '🚌' },
+  { id: 'money', helper: 'money', icon: '💰' },
+  { id: 'food', helper: 'food', icon: '🥕' },
+  { id: 'taxi', helper: 'taxi', icon: '🚕' },
+  { id: 'dog', helper: 'dog0', icon: '🐕' },
+  { id: 'build', helper: 'mixer', icon: '🧱' },
+  { id: 'tower', helper: null, icon: '🏗️' },
+  { id: 'ambulance', helper: 'ambulance', icon: '🚑' },
+  { id: 'heli', helper: 'heli', icon: '🚁' },
+  { id: 'plane', helper: 'plane', icon: '✈️' },
+  { id: 'dinner', helper: 'family', icon: '⛴️' },
+  { id: 'fire', helper: 'fire', icon: '🔥' },
+  { id: 'robber', helper: 'police', icon: '🦹' },
+];
+
+// Which helper does an activity, the town as it is (the building site:
+// the excavator till the hole's dug, then the steel truck).
+export const helperFor = (id, tower) => (id === 'tower' ? (tower < 1 ? 'digger' : 'steel') : ACTIVITIES.find((a) => a.id === id)?.helper ?? null);
+
+// The activity a helper does.
+export const activityOf = (helperId) => (helperId === 'digger' || helperId === 'steel' ? 'tower' : ACTIVITIES.find((a) => a.helper === helperId)?.id ?? null);
+
+// The town: its places (the lots built on so far are homes) and all its
+// helpers, each parked where it waits; no jobs till you choose something to
+// do. state: { built (lots built on), tower (how far along the big
+// building site is, 0 to TOWER) } -- kept from one visit to the next.
+export function makeTown(state = {}, seed = 1) {
+  const built = Math.min(LOTS.length, state.built || 0);
+  const tower = Math.min(TOWER, state.tower || 0);
+  const r = rng(seed * 7919 + 17);
   const places = PLACES.map((p) => {
     let doors = doorsOf(p);
     // (Its truck parks down the end of the street, out of the traffic: that
@@ -270,128 +299,113 @@ export function makeTown(n) {
     return q;
   });
   const by = (id) => places.find((p) => p.id === id);
-  const homes = places.filter((p) => p.kind === 'home');
-  const pick = (list, k) => {
-    const a = list.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a.slice(0, k);
-  };
+  // (The houses that were always there: where the dog walker and the
+  // family live.)
+  const houses = places.filter((p) => p.kind === 'home' && !LOTS.includes(p.id));
+  const pick = (list, k) => shuffle(list, r).slice(0, k);
   const helpers = [];
-  const helper = (h) => helpers.some((o) => o.id === h.id) || helpers.push(h);
-  const walker = pick(homes, 1)[0];
-  const phases = [];
-  let dinner = null;
-  for (const part of PARTS) {
-    if (!plan[part]) continue;
-    // (Every house built: letters to take instead.)
-    const p = plan[part].build && !LOTS[built] ? { mail: 2 } : plan[part];
-    const jobs = [];
-    if (p.garbage) {
-      helper({ id: 'garbage', kind: 'garbage', at: by('dump').door, home: 'dump' });
-      pick(homes, p.garbage).forEach((h, k) => jobs.push({ helper: 'garbage', kind: k % 2 ? 'recycle' : 'bin', place: h.id }));
-      jobs.push({ helper: 'garbage', kind: 'dump', place: 'dump' });
-    }
-    if (p.mail) {
-      helper({ id: 'mail', kind: 'mail', at: by('post').door, home: 'post' });
-      pick(homes, p.mail).forEach((h, k) => jobs.push({ helper: 'mail', kind: k % 2 ? 'parcel' : 'letter', place: h.id }));
-    }
-    if (p.bus) {
-      helper({ id: 'bus', kind: 'bus', at: by('school').door, home: 'school' });
-      pick(homes, p.bus).forEach((h) => jobs.push({ helper: 'bus', kind: 'kid', place: h.id }));
-      jobs.push({ helper: 'bus', kind: 'school', place: 'school' });
-    }
-    if (p.money) {
-      helper({ id: 'money', kind: 'money', at: by('bank').door, home: 'bank' });
-      pick(['shop', 'cafe', 'post'], p.money).forEach((id) => jobs.push({ helper: 'money', kind: 'cash', place: id }));
-      jobs.push({ helper: 'money', kind: 'bank', place: 'bank' });
-    }
-    if (p.food) {
-      helper({ id: 'food', kind: 'food', at: by('farm').door, home: 'farm' });
-      jobs.push({ helper: 'food', kind: 'crate', place: 'farm' }, { helper: 'food', kind: 'store', place: 'grocery' });
-    }
-    if (p.taxi) {
+  const helper = (h) => helpers.push(h);
+  helper({ id: 'garbage', kind: 'garbage', at: by('dump').door, home: 'dump' });
+  helper({ id: 'mail', kind: 'mail', at: by('post').door, home: 'post' });
+  helper({ id: 'bus', kind: 'bus', at: by('school').door, home: 'school' });
+  helper({ id: 'money', kind: 'money', at: by('bank').door, home: 'bank' });
+  helper({ id: 'food', kind: 'food', at: by('farm').door, home: 'farm' });
+  helper({ id: 'taxi', kind: 'taxi', at: by('taxi').door, home: 'taxi' });
+  helper({ id: 'ambulance', kind: 'ambulance', at: by('hospital').door, home: 'hospital' });
+  // (It waits on the hospital roof.)
+  helper({ id: 'heli', kind: 'heli', at: by('hospital').door, home: 'hospital' });
+  helper({ id: 'plane', kind: 'plane', at: by('airport').door, home: 'airport' });
+  helper({ id: 'mixer', kind: 'mixer', at: by('yard').door, home: 'yard' });
+  // (The building site's two: one each side of it.)
+  const site = by('tower');
+  helper({ id: 'digger', kind: 'digger', at: site.doors[0], home: 'tower' });
+  helper({ id: 'steel', kind: 'steel', at: site.doors[site.doors.length - 1], home: 'tower' });
+  // (The fire engine and the police car wait down the end of the street
+  // beside their stations, out of the way.)
+  const station = by('fire');
+  helper({ id: 'fire', kind: 'fire', at: station.doors.find((d) => stubOf(d.x, d.y)) || station.door, home: 'fire' });
+  const police = by('police');
+  helper({ id: 'police', kind: 'police', at: police.doors.find((d) => stubOf(d.x, d.y)) || police.door, home: 'police' });
+  const walker = pick(houses, 1)[0];
+  helper({ id: 'dog0', kind: 'walker', at: walker.door, home: walker.id, color: walker.color });
+  // (The family's car: at a house where no one else parks.)
+  const free = houses.filter((q) => q !== walker && !helpers.some((o) => o.at.x === q.door.x && o.at.y === q.door.y));
+  const home = pick(free.length ? free : houses, 1)[0];
+  helper({ id: 'family', kind: 'family', at: home.door, home: home.id, color: home.color });
+  return { places, helpers, jobs: [], built, tower };
+}
+
+// A shuffled copy of a list (r: a random number 0 to 1, each call).
+export function shuffle(list, r = Math.random) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// The jobs for an activity, starting now: [{ helper, kind, place, ... }]
+// (no i yet), or null if there's nothing to do for it (every lot built on,
+// the tower finished -- play.js starts those again first). tower: how far
+// along the building site is. (Fire and robbers: play.js.)
+export function newJobs(town, id, tower = 0, r = Math.random) {
+  const homes = town.places.filter((p) => p.kind === 'home');
+  const pick = (list, k) => shuffle(list, r).slice(0, k);
+  const family = town.helpers.find((h) => h.id === 'family');
+  const walker = town.helpers.find((h) => h.id === 'dog0');
+  switch (id) {
+    case 'garbage':
+      return [...pick(homes, 2).map((h, k) => ({ helper: 'garbage', kind: k % 2 ? 'recycle' : 'bin', place: h.id })), { helper: 'garbage', kind: 'dump', place: 'dump' }];
+    case 'mail':
+      return pick(homes, 3).map((h, k) => ({ helper: 'mail', kind: k % 2 ? 'parcel' : 'letter', place: h.id }));
+    case 'bus':
+      return [...pick(homes, 2).map((h) => ({ helper: 'bus', kind: 'kid', place: h.id })), { helper: 'bus', kind: 'school', place: 'school' }];
+    case 'money':
+      return [...pick(['shop', 'cafe', 'post'], 2).map((p) => ({ helper: 'money', kind: 'cash', place: p })), { helper: 'money', kind: 'bank', place: 'bank' }];
+    case 'food':
+      return [{ helper: 'food', kind: 'crate', place: 'farm' }, { helper: 'food', kind: 'store', place: 'grocery' }];
+    case 'taxi': {
       // (A ride to the store, the shopping, and home: in that order.)
-      helper({ id: 'taxi', kind: 'taxi', at: by('taxi').door, home: 'taxi' });
       const fare = pick(homes, 1)[0];
-      jobs.push({ helper: 'taxi', kind: 'fare', place: fare.id, seq: 1 }, { helper: 'taxi', kind: 'shop', place: 'grocery', seq: 2 }, { helper: 'taxi', kind: 'back', place: fare.id, seq: 3 });
+      return [{ helper: 'taxi', kind: 'fare', place: fare.id, seq: 1 }, { helper: 'taxi', kind: 'shop', place: 'grocery', seq: 2 }, { helper: 'taxi', kind: 'back', place: fare.id, seq: 3 }];
     }
-    if (p.ambulance) {
-      helper({ id: 'ambulance', kind: 'ambulance', at: by('hospital').door, home: 'hospital' });
-      const sick = pick(homes, 1)[0];
-      jobs.push({ helper: 'ambulance', kind: 'patient', place: sick.id, seq: 1 }, { helper: 'ambulance', kind: 'ward', place: 'hospital', seq: 2 });
-    }
-    if (p.heli) {
-      // (It waits on the hospital roof.)
-      helper({ id: 'heli', kind: 'heli', at: by('hospital').door, home: 'hospital' });
-      jobs.push({ helper: 'heli', kind: 'lift', place: r() < 0.5 ? 'park' : 'farm', seq: 1 }, { helper: 'heli', kind: 'ward', place: 'hospital', seq: 2 });
-    }
-    if (p.plane) {
-      helper({ id: 'plane', kind: 'plane', at: by('airport').door, home: 'airport' });
-      jobs.push({ helper: 'plane', kind: 'trip', place: 'airport' });
-    }
-    if (p.dinner) {
-      // (The family's car: to the ferry, across, the restaurant on the
-      // island, the ferry back, and home -- to their house, chosen once
-      // everyone else is parked.)
-      dinner = { helper: 'family', kind: 'home', place: null, seq: 4 };
-      jobs.push(
+    case 'ambulance':
+      return [{ helper: 'ambulance', kind: 'patient', place: pick(homes, 1)[0].id, seq: 1 }, { helper: 'ambulance', kind: 'ward', place: 'hospital', seq: 2 }];
+    case 'heli':
+      return [{ helper: 'heli', kind: 'lift', place: r() < 0.5 ? 'park' : 'farm', seq: 1 }, { helper: 'heli', kind: 'ward', place: 'hospital', seq: 2 }];
+    case 'plane':
+      return [{ helper: 'plane', kind: 'trip', place: 'airport' }];
+    case 'dinner':
+      return [
         { helper: 'family', kind: 'ferry', place: 'ferry', seq: 1 },
         { helper: 'family', kind: 'eat', place: 'restaurant', seq: 2 },
         { helper: 'family', kind: 'ferry', place: 'isleFerry', seq: 3 },
-        dinner,
-      );
+        { helper: 'family', kind: 'home', place: family.home, seq: 4 },
+      ];
+    case 'dog':
+      return [{ helper: 'dog0', kind: 'walk', place: 'park' }, { helper: 'dog0', kind: 'home', place: walker.home, last: true }];
+    case 'build': {
+      // (The next lot not built on yet: a house, from the ground up.)
+      const lot = LOTS.find((l) => town.places.find((p) => p.id === l).kind === 'lot');
+      if (!lot) return null;
+      return [1, 2, 3].map((stage) => ({ helper: 'mixer', kind: 'build', place: lot, stage }));
     }
-    if (p.tower && tower < TOWER) {
-      if (tower === 0) {
-        // The excavator digs the hole: once, and again deeper.
-        helper({ id: 'digger', kind: 'digger', at: by('tower').door, home: 'tower' });
-        jobs.push({ helper: 'digger', kind: 'dig', place: 'tower', seq: 1, stage: 1 }, { helper: 'digger', kind: 'dig', place: 'tower', seq: 2, stage: 2 });
-      } else {
-        // A storey (or the roof): steel from the yard, up on the tower.
-        helper({ id: 'steel', kind: 'steel', at: by('tower').door, home: 'tower' });
-        jobs.push({ helper: 'steel', kind: 'girders', place: 'yard', seq: 1 }, { helper: 'steel', kind: tower === TOWER - 1 ? 'topping' : 'storey', place: 'tower', seq: 2 });
-      }
-      tower++;
-    }
-    if (p.dog) {
-      helper({ id: 'dog0', kind: 'walker', at: walker.door, home: walker.id, color: walker.color });
-      jobs.push({ helper: 'dog0', kind: 'walk', place: 'park' }, { helper: 'dog0', kind: 'home', place: walker.id, last: true });
-    }
-    if (p.build && LOTS[built]) {
-      helper({ id: 'mixer', kind: 'mixer', at: by('yard').door, home: 'yard' });
-      for (let s = 1; s <= 3; s++) jobs.push({ helper: 'mixer', kind: 'build', place: LOTS[built], stage: s });
-      built++;
-    }
-    if (!jobs.length) continue;
-    jobs.forEach((j, i) => (j.i = i));
-    phases.push({ part, jobs });
+    case 'tower':
+      if (tower >= TOWER) return null;
+      // The excavator digs the hole: once, and again deeper. Then a storey
+      // (or the roof): steel from the yard, up on the tower.
+      if (tower < 1) return [{ helper: 'digger', kind: 'dig', place: 'tower', seq: 1, stage: 1 }, { helper: 'digger', kind: 'dig', place: 'tower', seq: 2, stage: 2 }];
+      return [{ helper: 'steel', kind: 'girders', place: 'yard', seq: 1 }, { helper: 'steel', kind: Math.floor(tower) === TOWER - 1 ? 'topping' : 'storey', place: 'tower', seq: 2 }];
+    default:
+      return null;
   }
-  // (The fire engine's always at the firehouse, ready -- parked down the
-  // end of the street beside it, like the other trucks, out of the way.)
-  const station = by('fire');
-  helper({ id: 'fire', kind: 'fire', at: station.doors.find((d) => stubOf(d.x, d.y)) || station.door, home: 'fire' });
-  // The day's fire: in which part, at which house, how many seconds in.
-  const fire = phases[Math.floor(r() * phases.length)];
-  fire.fire = { place: pick(homes, 1)[0].id, after: 8 + r() * 8 };
-  // (The police car waits at the police station, as the fire engine does.)
-  const police = by('police');
-  helper({ id: 'police', kind: 'police', at: police.doors.find((d) => stubOf(d.x, d.y)) || police.door, home: 'police' });
-  // The day's robbery: in another part of the day (if there is one), at the
-  // shop or the café.
-  const others = phases.filter((q) => q !== fire);
-  const rob = others.length ? others[Math.floor(r() * others.length)] : fire;
-  rob.rob = { place: ['shop', 'cafe', 'bank'][Math.floor(r() * 3)], after: 8 + r() * 8 };
-  // (The family's car: every day, at a house where no one else parks --
-  // yours to drive anywhere, onto the ferry too; and some evenings, the
-  // family to take out to dinner on Island City in it.)
-  const free = homes.filter((q) => !helpers.some((o) => o.at.x === q.door.x && o.at.y === q.door.y));
-  const home = pick(free.length ? free : homes, 1)[0];
-  helper({ id: 'family', kind: 'family', at: home.door, home: home.id, color: home.color });
-  if (dinner) dinner.place = home.id;
-  return { n, day: n, plan, places, helpers, phases, jobs: phases[0].jobs, tower: towerAt };
+}
+
+// From the days the town used to have (before free play): how far along
+// it would have been by day n -- to keep what was built.
+export function fromDay(n) {
+  return { built: builtBefore(n), tower: towerBefore(n) };
 }
 
 // Picked up along the way, in any order (a bin, a child, money), and then

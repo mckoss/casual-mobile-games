@@ -6,6 +6,25 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.123.0
+- Benji's Town is free play now: no days and no daily jobs. Along the
+  bottom there's a big picture for everything there is to do -- the bins,
+  the mail, the school bus, the money truck, the farm's food, a taxi
+  ride, the dog's walk, a house, the tower, the ambulance, the
+  helicopter, a flight, dinner on Island City, a fire, a robber. Tap one
+  (or tap a helper in the town) and off it goes; do it again as often as
+  you like. Anything can be done any time, day or night.
+- The day and the night still go round by themselves, but nobody goes
+  home to bed and there's no "Day 7": the title just shows the time of
+  day.
+- Houses and the tower's floors stay built from one visit to the next.
+  Once every lot has a house, you can start building again; a finished
+  tower can be started again too.
+- Fires and robbers turn up by themselves now and then, as surprises (or
+  start one from the bar).
+- Every job finished gets its cheer and confetti.
+- The day picker is gone.
+
 ## 1.122.0
 - Benji's Town: the family's car is in town every day -- tap its ⛴️
   button and they're off on the ferry to dinner on Island City, any time

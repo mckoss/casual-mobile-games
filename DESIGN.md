@@ -46,23 +46,32 @@ README says what the games are; this says how they're meant to play.
 For a three-year-old (Benji, who loves cars): no reading, no losing, big
 pictures and a sound for every touch.
 
-- No levels: one little town that goes on from day to day, and is kept
-  (it opens on the day you'd got to). Each day there are jobs in the
-  morning (the bins, the post), at midday (building, parcels) and in the
-  evening (the dog's walk), a few more as the days go by; when the
-  evening's are done, night falls -- the sky deep blue, the moon and the
-  stars out, lights on in the windows, the streetlamps on the corners and
-  the cars' headlights glowing -- the helpers all go home, "Goodnight!",
-  and it's the next morning ("Good morning!"). The sky goes round with the
+- Free play: no levels, no days, no missions. One little town, and
+  everything there is to do in it, any time: along the bottom, a big
+  picture for each thing to do (🗑️ the bins, ✉️ the post, 🚌 the school
+  run, 💰 the money, 🥕 the farm's food, 🚕 a taxi ride, 🐕 the dog's walk,
+  🧱 a house, 🏗️ the tower, 🚑 🚁 the hospital, ✈️ a flight, ⛴️ dinner on
+  Island City, 🔥 a fire, 🦹 a robber), each in its helper's colour. Tap
+  one and its helper's off to do it (driving: into its seat) -- or tap
+  the helper itself, in the town, when it has nothing to do. Done, and
+  it can be done again, as often as you like; while it's under way its
+  picture has a gold ring round it. (`ACTIVITIES`, and `newJobs` for the
+  jobs of each, in `town.js`; `startActivity` in `play.js`.)
+- The day and the night still go round: the clock runs by itself (a
+  whole day about six minutes, `FREE_DAY`) whatever you're doing --
+  "Good morning!", "Lunch time!", "Good evening!", and at night "It's
+  night time! Turn on your headlights!": the sky deep blue, the moon and
+  the stars out, lights on in the windows, the streetlamps on the corners
+  and the cars' headlights glowing. Nobody goes home to bed; everything
+  can be done at any time, night or day. The sky goes round with the
   clock: gold at sunrise and sunset, the sun going over. The title shows
-  the day and the time of day (🌅 🌤️ ☀️ 🌇 🌙).
-- Nobody's ever late: the clock goes at an easy pace while there are jobs
-  to do (a part of the day takes about a minute), and waits at the end of
-  that part till they're done; with nothing to do it goes on quickly to
-  the next (the whole night in about ten seconds). (`clock.js`.)
-- The town grows as it goes: houses built stay built, and the jobs come
-  to them too. (The button top right starts a new town, for a grown-up --
-  it asks first.)
+  the time of day (🌅 🌤️ ☀️ 🌇 🌙).
+- The town grows as you build: houses built and the tower's storeys stay
+  built, kept from one visit to the next (`{ built, tower }`, saved as
+  each is done). With every lot built on, 🧱 starts again on empty lots;
+  with the tower finished, 🏗️ digs a new one. (From the days it used to
+  have, a town carries on as far as it had got: `fromDay`.) The button
+  top right starts a new town, for a grown-up -- it asks first.
 
 - A town on a 17 x 17 grid (it was 13 x 13, three streets each way, till
   it was found a little small): four streets each way, three tiles
@@ -136,7 +145,7 @@ pictures and a sound for every touch.
   through a parked one, and never stopping half way). When a helper is held up at a red light,
   the town says so: "Red light stop!" ... "Green light go!" (or "Wait
   for the walking man!" ... "Walk!").
-- Helpers with jobs, shown in a tray of pictures that tick off: the
+- Helpers with jobs (driving, shown along the top in pictures that tick off): the
   **garbage truck** empties the bins put out by houses, then takes the load
   to the dump; the **mail van** takes letters and packages to the houses
   with a letter or package bubble, and at each the **postal worker** hops
@@ -157,7 +166,7 @@ pictures and a sound for every touch.
   so the drum comes off and it's a flatbed stacked with timbers and roof
   tiles (🪵 on its button) -- and at each, a spell of hammering (synthesised, like every sound:
   for each hit, a crack, the knock of the wood and the ring of the nail).
-  Houses built stay built: the town grows from day to day. The **school
+  Houses built stay built: the town grows as you go. The **school
   bus** (long and yellow, a head in a window for each child on board)
   goes round the houses where a child is waiting out front with a
   backpack 🎒 -- at each, the child walks out to the bus and hops on
@@ -173,7 +182,7 @@ pictures and a sound for every touch.
   **food truck** (a white refrigerated box painted with fruit and
   vegetables) brings food from the **farm** (a little red barn and rows
   of vegetables, 🥕 waiting) to the **grocery store** (a big low shop,
-  glass all along the front under a green awning) -- at night. And the
+  glass all along the front under a green awning). And the
   **taxi** (yellow, checked, a sign on the roof; it waits at the taxi
   stand) takes someone waiting outside their house, waving 🙋, to the
   grocery store ("Hop in!" -- then the driver asks "Where would you like
@@ -198,44 +207,39 @@ pictures and a sound for every touch.
   the farm 🤕, and it flies -- up off the roof, straight across town high
   over the houses, down on the street beside them -- picks them up and
   flies them back to the roof. (It flies itself; driving, you watch.)
-- The **big building site** (2 x 2, behind an orange fence): a step a
-  day, in the evening, from day 5. First the **excavator** (yellow, on
-  tracks, its arm scooping) digs the hole -- once ("Dig, dig, dig!"), and
-  again deeper ("The hole is dug!"); then each day the **steel truck**
-  (an orange cab, a flatbed) loads girders at the builders' yard ("Steel
-  for the tower!") and brings them to the site: another storey ("Another
-  floor on the tower!") -- glass between steel bands, the newest a bare
-  steel frame, a yellow crane beside it -- six storeys, then the roof
-  ("The tower is finished!"). Like the houses, it stays built: how far
-  along it is comes from the days before (towerBefore).
+- The **big building site** (2 x 2, behind an orange fence): 🏗️, a step
+  at a time. First the **excavator** (yellow, on tracks, its arm
+  scooping) digs the hole -- once ("Dig, dig, dig!"), and again deeper
+  ("The hole is dug!"); then each time the **steel truck** (an orange
+  cab, a flatbed) loads girders at the builders' yard ("Steel for the
+  tower!") and brings them to the site: another storey ("Another floor on
+  the tower!") -- glass between steel bands, the newest a bare steel
+  frame, a yellow crane beside it -- six storeys, then the roof ("The
+  tower is finished!"). Like the houses, it stays built, kept from one
+  visit to the next -- and finished, 🏗️ starts a new one.
 - The **airport** (a glassy terminal with its control tower, at the
   east edge of town, its runway out past the edge) and its **airplane**
-  (white, a blue stripe, a row of windows): some middays a trip to
+  (white, a blue stripe, a row of windows): ✈️, a trip to
   **Island City** -- an island out in the sea west of town, with its own
   airstrip, tall bright buildings and palm trees. "All aboard!", along the
   runway and "Up we go!", high over the whole town, out over the sea,
   down onto the island ("Welcome to Island City!"), a while there, round,
   and all the way back ("Home again!"), the camera following it. One tap
-  does the whole trip; it's ticked off once it's home. And after that (or
-  on a day with no trip) it can go again, as often as you like, just for
-  fun -- its button over it at the airport, ✈️, any time in the day;
-  nothing more to tick off, but "Home again!" and well done all the same.
+  does the whole trip; it's done once it's home -- and then it can go
+  again, as often as you like.
 - **The ferry, and dinner on Island City:** at the west end of a street,
   on the shore, the **ferry terminal** (a little blue building, ⛴️), a
   wooden ramp out from the end of the street -- and the **car ferry**
   (white, a blue band, a flat grey car deck open at both ends, its little
   wheelhouse up on one side) that goes back and forth to Island City (it's
   double-ended: it sails back the way it came). **The family's car** is
-  in town every day, parked at their house (in its colour) -- any time it
-  has nothing to do, a ⛴️ button over it: tap it and they're off out to
-  dinner on the island and home again, just for fun (a tap at each stop;
-  nothing ticked off: `h.fun`, the stage of the outing). Or drive it
-  yourself -- it's always there in the picker, and it's yours as long as
-  you like, job or no job (it doesn't put you back out over the town):
-  anywhere about town, and down to the terminal and straight onto the
-  ferry; over there ▲ takes you to the restaurant, then back to the
-  ferry, and home. And every evening from day 7 the family wants to go
-  out to dinner on the island in it, as a job: drive to the terminal ("Let's drive onto the ferry!")
+  parked at their house (in its colour). Or drive it yourself -- it's
+  always there in the picker, and it's yours as long as you like, job or
+  no job (it doesn't put you back out over the town): anywhere about
+  town, and down to the terminal and straight onto the ferry; over there
+  ▲ takes you to the restaurant, then back to the ferry, and home (an
+  outing of your own: `h.fun`, its stage). ⛴️ (or a tap on the car) and
+  the family's off out to dinner on the island: drive to the terminal ("Let's drive onto the ferry!")
   and straight up the ramp onto the ferry's deck ("All aboard the
   ferry!"); it carries you across -- driving, you sit in the car on the
   deck, the island coming nearer -- and you drive off up the island's
@@ -254,17 +258,13 @@ pictures and a sound for every touch.
   stop -- `isleDrive`; the ferry, `ferryUpdate`, carries the car on its
   deck and puts it back on the street, or on the island's road.) The sea
   goes all the way round Benji's Town (and the airport, out past it).
-- **Any day again:** tap the day, top left ("Day 7 ▾"): a button for each
-  day so far -- play an easier one again (the town as it was that day),
-  or come back to where you'd got to. The furthest day is kept.
-- The night has jobs too: after the evening, a night part ("It's night
-  time! Turn on your headlights!") with the food truck's run, in the
-  dark -- driving, the headlight switch glows till you turn them on, and
-  it's said once a drive -- then, its job done and well-done said,
-  everyone home to bed ("Goodnight!").
-- **Fire!** Once a day, a little while into one part of it (which part,
-  which house and when come from the day's seed), a fire breaks out at a
-  house: flames licking up from the roof and smoke rising, a crackle, and
+- At night it's dark: driving, the headlight switch glows till you turn
+  them on, and "Turn on your headlights!" is said once a drive.
+- **Surprises:** now and then by itself (every two or three minutes,
+  `SURPRISE`) -- or any time from the bar, 🔥 or 🦹 -- a fire, or a
+  robber; never both at once, nor while you're up in the airplane or the
+  helicopter.
+- **Fire!** A fire breaks out at a house: flames licking up from the roof and smoke rising, a crackle, and
   "Fire! Call the fire engine!" -- the camera takes a look, a 🔥 joins the
   jobs in the tray, and the **fire engine** (red, a ladder on top, a
   light bar on the cab) waits by the **firehouse** next to the post office
@@ -289,8 +289,8 @@ pictures and a sound for every touch.
   three seconds, lights still flashing (a rush of
   water; driving, the camera floats out of the cab to watch), the flames
   die down and the smoke turns to steam: "You put out the fire, great
-  job!". That part of the day isn't done till the fire's out.
-- **Robbers!** Once a day too, in another part of it, a robber turns up
+  job!".
+- **Robbers!** A robber turns up
   at the shop or the café -- a cartoon burglar all in black (a black
   turtleneck, a black mask over the eyes, a black beanie) with a bag of
   swag, their picture over them -- standing outside on
@@ -378,9 +378,8 @@ pictures and a sound for every touch.
   whichever you like, and the dump whenever the truck has something on
   board (ticked off when it's all in); the letters and parcels any way
   round. Only what can't be: home before the park, the walls before the
-  floor. Tap a job in the tray to do that one next: the camera goes to the
-  helper who'll do it, its button bounces with that job's picture, and
-  it's said; press the button to go. Several helpers can be out at once.
+  floor. Several helpers can be out at once (driving, the jobs of
+  everything under way go along the top: tap one to do that one next).
 - A treat on the way, any time: tap the shop's sign (the apple) or the
   café's (the ice cream cone) and the helper you're driving -- or watching,
   or the nearest one out on a trip -- goes there (the arrow and dots show
@@ -402,9 +401,9 @@ pictures and a sound for every touch.
   what to do next -- "The garbage needs to be picked up!", "Time to
   deliver the mail!", "Time to take the dog for a walk!" -- and that
   helper's button bounces, with a glowing ring, till it's tapped (a
-  couple of seconds after each part of the day begins, then every ten
-  seconds or so while nobody's busy, each helper in turn; never while
-  one's out at work).
+  couple of seconds after something's chosen, then every ten seconds or
+  so while nobody's busy, each helper in turn; never while one's out at
+  work).
 - The switch top right (your choice, kept) shows what a tap on it does:
   a steering wheel -- be the driver -- or the town from above -- back to
   watching them go. It's a real switch, in the middle of a job too: on,
@@ -478,7 +477,7 @@ pictures and a sound for every touch.
   -- and floats back in after.
   When the helper's jobs are done (or with the switch, top right)
   you're back over the town. Helpers start facing into town.
-- Every part of the day done is a shower of confetti and a cheer -- the
+- Everything done is a shower of confetti and a cheer -- the
   "yay" from the letter tracer (`sounds/yay.mp3`, the project owner's own)
   -- then what you did ("You built a house! Great job!"). No stars, no
   score.
@@ -492,14 +491,15 @@ pictures and a sound for every touch.
   `tools/benji-voice.py`, from the list in `voice.js`) and precached, so
   they play offline. A line without a clip -- or one that won't play -- is
   spoken by the phone's own voice instead.
-- Its pictures -- the jobs in the tray and on the helpers' buttons, the
-  shop signs, the time of day -- are emoji, but drawn from pictures that
+- Its pictures -- the things to do along the bottom, the jobs along the
+  top and on the helpers' buttons, the shop signs, the time of day -- are
+  emoji, but drawn from pictures that
   come with the game (Noto Emoji, the Android look; `emoji/`, fetched by
   `tools/benji-emoji.py`, precached), not the device's emoji font: some
   browsers have none (a Tesla's), and every picture came out blank. One
   is our own: the robber (`emoji/1f9b9.svg`, in place of Noto's 🦹
   supervillain, who looked like Dracula).
-- `town.js` (the town, routes along the streets, the days and their jobs),
+- `town.js` (the town, routes along the streets, the things to do and their jobs),
   `clock.js` (the time of day, and the light and the sky with it),
   `streets.js` (the sidewalks and crosswalks, and the lights' timing) and
   `traffic.js` (lanes, stopping, queueing, waiting to cross) are all tested

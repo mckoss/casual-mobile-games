@@ -1,5 +1,6 @@
-// Benji's Town: the town, going on from day to day (no levels).
-import { makeTown } from './town.js';
+// Benji's Town: free play -- the town, and everything there is to do in
+// it, any time; the day and the night going round (no levels, no days).
+import { makeTown, fromDay } from './town.js';
 import { Play } from './play.js';
 import { emojiURL } from './emoji.js';
 import { RECORDED, clipFor } from './voice.js';
@@ -97,13 +98,12 @@ export function mount(root, ctx, sub) {
     onResize = null;
   }
 
-  // The day the town's on: kept from one visit to the next. (From the
-  // levels it used to have: two levels a day.)
+  // What's been built -- the houses on the lots, the tower so far: kept
+  // from one visit to the next. (From the days it used to have, or before
+  // that the levels: as far as you'd got.)
   const old = ctx.load('progress', null);
-  let day = ctx.load('day', old?.unlocked > 1 ? Math.ceil((old.unlocked - 1) / 2) : 1);
-  // (The furthest day reached: any day up to it can be played again --
-  // tap the day, top left.)
-  let best = Math.max(day, ctx.load('best', 1));
+  const oldDay = ctx.load('day', old?.unlocked > 1 ? Math.ceil((old.unlocked - 1) / 2) : null);
+  let built = ctx.load('town', oldDay ? fromDay(Math.max(ctx.load('best', 1), oldDay)) : { built: 0, tower: 0 });
   const PART = { dawn: '🌅', morning: '🌤️', midday: '☀️', evening: '🌇', night: '🌙' };
   // An emoji as its picture (some browsers have no emoji font).
   const pic = (ch) => `<img class="bt-emoji" src="${emojiURL(ch)}" alt="${ch}">`;
@@ -133,7 +133,7 @@ export function mount(root, ctx, sub) {
       <div class="screen play-screen bt-screen">
         <header class="bar">
           <button class="icon-btn" data-act="home" aria-label="Back">${ICON.back}</button>
-          <h2 class="bt-day" role="button" tabindex="0" aria-label="Choose a day">Day ${day} <span class="bt-part">${pic(PART.dawn)}</span><span class="bt-caret">▾</span></h2>
+          <h2 class="bt-day">Benji’s Town <span class="bt-part">${pic(PART.dawn)}</span></h2>
           <button class="icon-btn bt-drive bt-mode" data-act="mode" aria-label="${modeLabel()}"${drive ? '' : ' hidden'}>${modeIcon()}</button>
           <button class="icon-btn bt-drive" data-act="drive" aria-label="${switchLabel()}" aria-pressed="${drive}">${switchIcon()}</button>
           <button class="icon-btn" data-act="restart" aria-label="A new town">${ICON.restart}</button>
@@ -141,9 +141,9 @@ export function mount(root, ctx, sub) {
         <div class="stage"><canvas class="board"></canvas></div>
         <div class="dialog" hidden></div>
       </div>`;
-    ctx.track('level_start', { level: day });
+    ctx.track('level_start', { level: 1 });
     const title = root.querySelector('h2');
-    play = new Play(root.querySelector('canvas'), makeTown(day), {
+    play = new Play(root.querySelector('canvas'), makeTown(built), {
       sfx: ctx.sfx,
       haptic: ctx.haptic,
       say,
@@ -155,17 +155,14 @@ export function mount(root, ctx, sub) {
         ctx.setLoop?.('motor', on);
         if (on) ctx.loopLevel?.('motor', level);
       },
-      // A part of the day begins (or night falls): the picture in the title.
+      // A part of the day comes round: the picture in the title.
       onPart: (part) => {
-        title.innerHTML = `Day ${day} <span class="bt-part">${pic(PART[part])}</span><span class="bt-caret">▾</span>`;
+        title.innerHTML = `Benji’s Town <span class="bt-part">${pic(PART[part])}</span>`;
       },
-      // A new morning: the next day, kept.
-      onDay: (n) => {
-        ctx.track('level_complete', { level: day, stars: 3 });
-        day = n;
-        best = Math.max(best, day);
-        ctx.save('day', day);
-        ctx.save('best', best);
+      // A house built, a storey on the tower: kept.
+      onSave: (state) => {
+        built = state;
+        ctx.save('town', built);
       },
     });
     play.drive = drive;
@@ -198,38 +195,17 @@ export function mount(root, ctx, sub) {
     onResize = () => play?.resize();
     window.addEventListener('resize', onResize);
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
-    // The day: tap it to play any day so far again (the easier ones too).
-    title.onclick = () => {
-      ctx.sfx('tap');
-      const dlg = root.querySelector('.dialog');
-      const days = Array.from({ length: best }, (_, k) => k + 1);
-      showDialog(dlg, ctx, {
-        title: 'Which day?',
-        text: '',
-        buttons: [
-          ...days.map((k) => ({ label: String(k), act: `day${k}`, primary: k === day, run: () => {
-            day = k;
-            ctx.save('day', day);
-            showTown();
-          } })),
-          { label: NO, act: 'keep', run: () => (dlg.hidden = true) },
-        ],
-      });
-      dlg.querySelector('.dialog-btns')?.classList.add('bt-days');
-    };
     // (For a grown-up: start again, with a new little town.)
     root.querySelector('[data-act=restart]').onclick = () => {
       ctx.sfx('tap');
       showDialog(root.querySelector('.dialog'), ctx, {
         title: 'A new town?',
-        text: 'Back to day 1, with no houses built yet.',
+        text: 'Back to the start, with no houses built yet and no tower.',
         buttons: [
           { label: NO, act: 'keep', run: () => (root.querySelector('.dialog').hidden = true) },
           { label: ICON.restart.replace('<svg ', '<svg class="bt-btn-icon" '), act: 'new', primary: true, run: () => {
-            day = 1;
-            best = 1;
-            ctx.save('day', day);
-            ctx.save('best', best);
+            built = { built: 0, tower: 0 };
+            ctx.save('town', built);
             showTown();
           } },
         ],

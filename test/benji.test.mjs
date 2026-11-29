@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIZE, isRoad, route, drivePath, nearestRoad, makeTown, dayPlan, jobAt, nextJob, canDo, builtBefore, LOTS, PARTS, towerBefore, TOWER, ISLE } from '../games/benji/town.js';
+import { SIZE, isRoad, route, drivePath, nearestRoad, makeTown, newJobs, ACTIVITIES, helperFor, activityOf, fromDay, jobAt, nextJob, canDo, LOTS, TOWER, ISLE } from '../games/benji/town.js';
 import { tick, partAt, light, sky, WINDOW, NIGHT, DAY } from '../games/benji/clock.js';
 import { walkways, walkDoor, junctions, crossings, isJunction, isLit, lights, mayWalk, walkSignal, zebra, WALK_TIME } from '../games/benji/streets.js';
 import { Traffic, lanePoint, startDir, streetTiles, footprint, body, bump, alongStreet, HONK } from '../games/benji/traffic.js';
@@ -68,19 +68,45 @@ function playThrough(town) {
   return done.size === town.jobs.length;
 }
 
-test('every part of every day can be finished, just by tapping each helper in turn', () => {
-  for (let n = 1; n <= 40; n++) {
-    const town = makeTown(n);
-    assert.ok(town.phases.length >= 2 && town.phases[0].part === 'morning', `day ${n} has a morning, and more`);
-    for (const phase of town.phases) {
-      assert.ok(PARTS.includes(phase.part) && phase.jobs.length > 0);
-      assert.ok(playThrough({ ...town, jobs: phase.jobs }), `day ${n}, ${phase.part}, finished`);
+// The same random numbers every time (for the tests).
+const seeded = (seed) => () => {
+  let t = (seed = (seed + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// A town with the jobs of these activities under way, numbered as play.js
+// numbers them.
+function withJobs(town, ids, r = seeded(1), tower = town.tower) {
+  const jobs = ids.flatMap((id) => (newJobs(town, id, tower, r) || []).map((j) => ({ ...j, act: id })));
+  return { ...town, jobs: jobs.map((j, i) => ({ ...j, i })) };
+}
+
+// Everything there is to do (fire and robbers aside: those just happen).
+const CHOSEN = ACTIVITIES.map((a) => a.id).filter((id) => id !== 'fire' && id !== 'robber');
+
+test('every activity can be finished, just by tapping its helper -- on its own, or all of them at once, however much is built', () => {
+  for (let built = 0; built <= LOTS.length; built += 2) {
+    for (const tower of [0, 0.5, 1, 4, TOWER - 1, TOWER]) {
+      const town = makeTown({ built, tower });
+      for (const id of CHOSEN) {
+        const jobs = newJobs(town, id, tower, seeded(built * 10 + tower + 1));
+        if (!jobs) {
+          // (Nothing left to build: every house up, the tower finished.)
+          assert.ok((id === 'build' && built === LOTS.length) || (id === 'tower' && tower >= TOWER), `${id}: something to do`);
+          continue;
+        }
+        assert.ok(jobs.length > 0 && jobs.every((j) => j.helper === helperFor(id, tower)), `${id}: its helper's jobs`);
+        assert.ok(playThrough(withJobs(town, [id], seeded(built + 7))), `${id} (built ${built}, tower ${tower}) finished`);
+      }
+      assert.ok(playThrough(withJobs(town, CHOSEN, seeded(tower * 3 + 1))), `everything at once (built ${built}, tower ${tower})`);
     }
   }
 });
 
 test('deliveries in any order, pulling up on any side of the house', () => {
-  const town = makeTown(5);
+  const town = withJobs(makeTown(), ['mail']);
   const mail = { id: 'mail' };
   const letters = town.jobs.filter((j) => j.helper === 'mail');
   assert.ok(letters.length >= 2);
@@ -95,39 +121,68 @@ test('deliveries in any order, pulling up on any side of the house', () => {
   assert.ok(town.places.find((p) => p.id === 'h6').doors.length >= 2);
 });
 
-test('the days: bins in the morning, the dog in the evening; the town grows as houses are built', () => {
-  assert.deepEqual(makeTown(1).phases.map((p) => p.part), ['morning', 'evening']);
-  assert.deepEqual(makeTown(1).phases[0].jobs.map((j) => j.kind), ['bin', 'recycle', 'dump']);
-  assert.deepEqual(makeTown(1).phases[1].jobs.map((j) => j.kind), ['walk', 'home']);
-  assert.deepEqual(Object.keys(dayPlan(1).morning), ['garbage']);
-  assert.equal(builtBefore(2), 0);
-  assert.equal(builtBefore(3), 1);
-  // The house built on day 2 is a home from day 3 on (with bins out, letters...).
-  assert.equal(makeTown(3).places.find((p) => p.id === LOTS[0]).kind, 'home');
-  assert.equal(makeTown(2).places.find((p) => p.id === LOTS[0]).kind, 'lot');
-  // Every house built, there are still jobs at midday.
-  for (let n = 20; n < 30; n++) assert.deepEqual(makeTown(n).phases.map((p) => p.part), ['morning', 'midday', 'evening', 'night'], `day ${n}`);
-  // A day is the same every time.
-  assert.deepEqual(makeTown(7), makeTown(7));
+test('free play: everything to do, any time, each with its helper; the houses built and the tower kept', () => {
+  const ids = ACTIVITIES.map((a) => a.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const town = makeTown();
+  for (const a of ACTIVITIES) {
+    assert.ok(a.icon, `${a.id}: a picture`);
+    const h = helperFor(a.id, 0);
+    assert.ok(town.helpers.some((m) => m.id === h), `${a.id}: its helper (${h}) is in town`);
+    assert.equal(activityOf(h), a.id);
+  }
+  assert.equal(helperFor('tower', 0), 'digger');
+  assert.equal(helperFor('tower', 0.5), 'digger');
+  assert.equal(helperFor('tower', 1), 'steel');
+  assert.equal(activityOf('steel'), 'tower');
+  assert.equal(activityOf('nobody'), null);
+  // What's been built: the lots built on, a house each (with bins out,
+  // letters...), from the first.
+  assert.equal(makeTown().places.find((p) => p.id === LOTS[0]).kind, 'lot');
+  const two = makeTown({ built: 2, tower: 3 });
+  assert.deepEqual(LOTS.map((l) => two.places.find((p) => p.id === l).kind), LOTS.map((_, k) => (k < 2 ? 'home' : 'lot')));
+  assert.equal(two.tower, 3);
+  assert.equal(makeTown({ built: 99, tower: 99 }).tower, TOWER);
+  assert.equal(makeTown({ built: 99 }).built, LOTS.length);
+  // The next house: on the next lot; none left, nothing to build.
+  assert.deepEqual(newJobs(two, 'build', 3, seeded(1)).map((j) => `${j.place}:${j.stage}`), [1, 2, 3].map((k) => `${LOTS[2]}:${k}`));
+  assert.equal(newJobs(makeTown({ built: LOTS.length }), 'build', 0, seeded(1)), null);
+  // The jobs of each: bins, then the dump; letters, and every other one a
+  // package; to the park and home.
+  assert.deepEqual(newJobs(town, 'garbage', 0, seeded(1)).map((j) => j.kind), ['bin', 'recycle', 'dump']);
+  assert.deepEqual(newJobs(town, 'mail', 0, seeded(1)).map((j) => j.kind), ['letter', 'parcel', 'letter']);
+  assert.deepEqual(newJobs(town, 'dog', 0, seeded(1)).map((j) => j.kind), ['walk', 'home']);
+  assert.equal(newJobs(town, 'nothing', 0), null);
+  // A town is the same every time.
+  assert.deepEqual(makeTown({ built: 3 }), makeTown({ built: 3 }));
+  // (Every helper parked on a tile of its own: none in another's way -- the
+  // helicopter up on the hospital roof, the dog walker on the sidewalk.)
+  for (let built = 0; built <= LOTS.length; built++) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const spots = makeTown({ built }, seed).helpers.filter((h) => h.kind !== 'walker' && h.kind !== 'heli').map((h) => `${h.at.x},${h.at.y}`);
+      assert.equal(new Set(spots).size, spots.length, `two helpers parked on one tile (${spots})`);
+    }
+  }
+  // From the days it used to have: as far along as you'd got.
+  assert.deepEqual(fromDay(1), { built: 0, tower: 0 });
+  assert.equal(fromDay(3).built, 1);
+  assert.equal(fromDay(60).tower, TOWER);
   // Any order: the recycling before the trash, the dump whenever (the truck
   // tips out what it has); but the park before home, and a house from the
   // ground up.
-  const one = makeTown(1);
+  const one = withJobs(town, ['garbage', 'dog', 'build']);
   const truck = one.helpers.find((h) => h.kind === 'garbage');
   const [trash, recycling, dump] = one.jobs;
   assert.ok(canDo(one, truck, recycling, new Set()) && canDo(one, truck, trash, new Set([recycling.i])));
   assert.ok(canDo(one, truck, dump, new Set()));
   assert.equal(jobAt(one, truck, one.places.find((p) => p.id === 'dump').door, new Set())?.kind, 'dump');
   assert.equal(nextJob(one, truck, new Set()).kind, 'bin', 'bins first, unless you choose');
-  const walker = { id: 'dog0' };
-  const evening = { ...one, jobs: one.phases[1].jobs };
-  assert.ok(!canDo(evening, walker, evening.jobs[1], new Set()), 'not home before the park');
-  assert.ok(canDo(evening, walker, evening.jobs[1], new Set([evening.jobs[0].i])));
-  const two = makeTown(2);
-  const builds = { ...two, jobs: two.phases[1].jobs };
-  assert.ok(!canDo(builds, { id: 'mixer' }, builds.jobs[2], new Set([builds.jobs[0].i])), 'not the roof before the walls');
-  // The post: letters, and every other one a package.
-  assert.deepEqual(makeTown(2).jobs.map((j) => j.kind), ['letter', 'parcel', 'letter']);
+  const [walk, home] = one.jobs.filter((j) => j.helper === 'dog0');
+  assert.ok(!canDo(one, { id: 'dog0' }, home, new Set()), 'not home before the park');
+  assert.ok(canDo(one, { id: 'dog0' }, home, new Set([walk.i])));
+  const [found, walls, roof] = one.jobs.filter((j) => j.helper === 'mixer');
+  assert.ok(!canDo(one, { id: 'mixer' }, roof, new Set([found.i])), 'not the roof before the walls');
+  assert.ok(canDo(one, { id: 'mixer' }, roof, new Set([found.i, walls.i])));
 });
 
 test('the clock: an easy pace while there are jobs, waiting at the end of their time till they are done; quickly on with nothing to do', () => {
@@ -417,150 +472,98 @@ test('honk: a car stopped in the way pulls over, and the one honking goes by it 
   assert.ok(Math.abs(stuck.y - (2.5 + 0.34)) < 0.02, 'it pulled over to the curb');
 });
 
-test('the school bus and the money truck: children to pick up from their houses and take to school, money from the shops to take to the bank -- and robbers at the bank too', () => {
-  let bus = 0;
-  let money = 0;
-  const robbed = new Set();
-  for (let n = 1; n <= 30; n++) {
-    const town = makeTown(n);
-    for (const { jobs, rob } of town.phases) {
-      if (rob) robbed.add(rob.place);
-      const kids = jobs.filter((j) => j.kind === 'kid');
-      const cash = jobs.filter((j) => j.kind === 'cash');
-      if (kids.length) {
-        bus++;
-        assert.ok(kids.every((j) => j.helper === 'bus' && town.places.find((p) => p.id === j.place).kind === 'home'), 'children at houses');
-        assert.equal(new Set(kids.map((j) => j.place)).size, kids.length, 'one stop a house');
-        assert.equal(jobs.filter((j) => j.kind === 'school').length, 1);
-        assert.ok(town.helpers.some((h) => h.kind === 'bus' && h.home === 'school'));
-      }
-      if (cash.length) {
-        money++;
-        assert.ok(cash.every((j) => j.helper === 'money' && ['shop', 'cafe', 'post'].includes(j.place)));
-        assert.equal(jobs.filter((j) => j.kind === 'bank').length, 1);
-        assert.ok(town.helpers.some((h) => h.kind === 'money' && h.home === 'bank'));
-      }
-    }
+test('the school bus and the money truck: children to pick up from their houses and take to school, money from the shops to take to the bank', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const town = withJobs(makeTown({ built: seed % (LOTS.length + 1) }), ['bus', 'money'], seeded(seed));
+    const kids = town.jobs.filter((j) => j.kind === 'kid');
+    const cash = town.jobs.filter((j) => j.kind === 'cash');
+    assert.equal(kids.length, 2);
+    assert.ok(kids.every((j) => j.helper === 'bus' && town.places.find((p) => p.id === j.place).kind === 'home'), 'children at houses');
+    assert.equal(new Set(kids.map((j) => j.place)).size, kids.length, 'one stop a house');
+    assert.equal(town.jobs.filter((j) => j.kind === 'school').length, 1);
+    assert.ok(town.helpers.some((h) => h.kind === 'bus' && h.home === 'school'));
+    assert.equal(cash.length, 2);
+    assert.ok(cash.every((j) => j.helper === 'money' && ['shop', 'cafe', 'post'].includes(j.place)));
+    assert.equal(new Set(cash.map((j) => j.place)).size, cash.length);
+    assert.equal(town.jobs.filter((j) => j.kind === 'bank').length, 1);
+    assert.ok(town.helpers.some((h) => h.kind === 'money' && h.home === 'bank'));
   }
-  assert.ok(bus >= 20 && money >= 20, `most days (${bus} school runs, ${money} money runs)`);
-  assert.ok(robbed.has('bank') && robbed.has('shop') && robbed.has('cafe'));
   // (The school and the bank park their trucks down the end of a street,
   // out of the traffic.)
-  const town = makeTown(7);
+  const town = makeTown();
   for (const id of ['school', 'bank', 'dump', 'police']) {
     const { door } = town.places.find((p) => p.id === id);
     assert.ok(door.x < 2 || door.y < 2 || door.x > SIZE - 3 || door.y > SIZE - 3, `${id} parks at the end of a street`);
   }
 });
 
-test('the grocery store: the food truck brings food from the farm at night; the taxi takes someone shopping and home, in that order', () => {
-  let nights = 0;
-  let trips = 0;
-  for (let n = 3; n <= 30; n++) {
-    const town = makeTown(n);
-    for (const { part, jobs } of town.phases) {
-      if (jobs.some((j) => j.kind === 'crate')) {
-        assert.deepEqual(jobs.filter((j) => j.helper === 'food').map((j) => `${j.kind}@${j.place}`), ['crate@farm', 'store@grocery']);
-        if (part === 'night') nights++;
-      }
-      const taxi = jobs.filter((j) => j.helper === 'taxi');
-      if (taxi.length) {
-        trips++;
-        assert.deepEqual(taxi.map((j) => j.kind), ['fare', 'shop', 'back']);
-        assert.equal(taxi[0].place, taxi[2].place, 'home to where they were picked up');
-        assert.equal(taxi[1].place, 'grocery');
-        const cab = town.helpers.find((h) => h.kind === 'taxi');
-        const t = { ...town, jobs };
-        assert.ok(canDo(t, cab, taxi[0], new Set()));
-        assert.ok(!canDo(t, cab, taxi[1], new Set()) && !canDo(t, cab, taxi[2], new Set([taxi[0].i])), 'one step after another');
-        assert.ok(canDo(t, cab, taxi[2], new Set([taxi[0].i, taxi[1].i])));
-      }
-    }
+test('the grocery store: the food truck brings food from the farm; the taxi takes someone shopping and home, in that order', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const town = withJobs(makeTown({ built: 3 }), ['food', 'taxi'], seeded(seed));
+    assert.deepEqual(town.jobs.filter((j) => j.helper === 'food').map((j) => `${j.kind}@${j.place}`), ['crate@farm', 'store@grocery']);
+    const taxi = town.jobs.filter((j) => j.helper === 'taxi');
+    assert.deepEqual(taxi.map((j) => j.kind), ['fare', 'shop', 'back']);
+    assert.equal(taxi[0].place, taxi[2].place, 'home to where they were picked up');
+    assert.equal(town.places.find((p) => p.id === taxi[0].place).kind, 'home');
+    assert.equal(taxi[1].place, 'grocery');
+    const cab = town.helpers.find((h) => h.kind === 'taxi');
+    assert.ok(canDo(town, cab, taxi[0], new Set()));
+    assert.ok(!canDo(town, cab, taxi[1], new Set()) && !canDo(town, cab, taxi[2], new Set([taxi[0].i])), 'one step after another');
+    assert.ok(canDo(town, cab, taxi[2], new Set([taxi[0].i, taxi[1].i])));
   }
-  assert.ok(nights >= 20, `food deliveries at night (${nights})`);
-  assert.ok(trips >= 10, `taxi trips (${trips})`);
 });
 
 test('the hospital: the ambulance takes someone sick from their house, the helicopter someone hurt at the park or the farm -- each then to the hospital', () => {
-  let amb = 0;
-  let heli = 0;
-  for (let n = 1; n <= 30; n++) {
-    for (const { jobs } of makeTown(n).phases) {
-      const a = jobs.filter((j) => j.helper === 'ambulance');
-      const h = jobs.filter((j) => j.helper === 'heli');
-      if (a.length) {
-        amb++;
-        assert.deepEqual(a.map((j) => j.kind), ['patient', 'ward']);
-        assert.equal(a[1].place, 'hospital');
-        assert.equal(makeTown(n).places.find((p) => p.id === a[0].place).kind, 'home');
-      }
-      if (h.length) {
-        heli++;
-        assert.deepEqual(h.map((j) => j.kind), ['lift', 'ward']);
-        assert.ok(['park', 'farm'].includes(h[0].place));
-      }
-    }
+  const where = new Set();
+  for (let seed = 1; seed <= 20; seed++) {
+    const town = withJobs(makeTown(), ['ambulance', 'heli'], seeded(seed));
+    const a = town.jobs.filter((j) => j.helper === 'ambulance');
+    const h = town.jobs.filter((j) => j.helper === 'heli');
+    assert.deepEqual(a.map((j) => j.kind), ['patient', 'ward']);
+    assert.equal(a[1].place, 'hospital');
+    assert.equal(town.places.find((p) => p.id === a[0].place).kind, 'home');
+    assert.deepEqual(h.map((j) => j.kind), ['lift', 'ward']);
+    assert.ok(['park', 'farm'].includes(h[0].place));
+    where.add(h[0].place);
   }
-  assert.ok(amb >= 10 && heli >= 8, `${amb} ambulance calls, ${heli} helicopter rescues`);
+  assert.equal(where.size, 2, 'the park some times, the farm others');
 });
 
-test('the big building site: the excavator digs the hole, then a storey a day with steel from the yard, six of them, then the roof', () => {
+test('the big building site: the excavator digs the hole, then a storey at a time with steel from the yard, then the roof -- and again from the start', () => {
+  const town = makeTown();
   const steps = [];
-  for (let n = 1; n <= 16; n++) {
-    const town = makeTown(n);
-    assert.equal(town.tower, towerBefore(n));
-    const jobs = town.phases.flatMap((q) => q.jobs).filter((j) => j.helper === 'digger' || j.helper === 'steel');
-    steps.push(`${town.tower}:${jobs.map((j) => j.kind).join('/')}`);
-  }
-  // (Day 5 the dig; then a storey an evening; the roof on the seventh after.)
-  assert.equal(steps[4], '0:dig/dig');
-  assert.equal(steps[5], '1:girders/storey');
-  assert.equal(steps[11], '7:girders/topping');
-  assert.equal(steps[12], `${TOWER}:`);
-  assert.ok(towerBefore(40) === TOWER, 'and it stays built');
+  for (let t = 0; t <= TOWER; t++) steps.push((newJobs(town, 'tower', t) || []).map((j) => `${j.helper}:${j.kind}`).join('/'));
+  assert.equal(steps[0], 'digger:dig/digger:dig');
+  for (let t = 1; t < TOWER - 1; t++) assert.equal(steps[t], 'steel:girders/steel:storey');
+  assert.equal(steps[TOWER - 1], 'steel:girders/steel:topping');
+  assert.equal(steps[TOWER], '', 'finished');
+  assert.equal(newJobs(town, 'tower', 0.5).map((j) => j.kind).join('/'), 'dig/dig', 'half dug: dig again');
   // (One step after another: the girders before the storey.)
-  const town = makeTown(7);
-  const truck = town.helpers.find((h) => h.kind === 'steel');
-  const evening = town.phases.find((q) => q.part === 'evening');
-  const [girders, storey] = evening.jobs.filter((j) => j.helper === 'steel');
-  const t = { ...town, jobs: evening.jobs };
+  const t = withJobs(makeTown({ tower: 3 }), ['tower']);
+  const truck = t.helpers.find((h) => h.kind === 'steel');
+  const [girders, storey] = t.jobs;
   assert.ok(canDo(t, truck, girders, new Set()) && !canDo(t, truck, storey, new Set()));
   assert.equal(girders.place, 'yard');
 });
 
-test('the airport: a trip to Island City some middays, the airplane waiting at the airport', () => {
-  let trips = 0;
-  for (let n = 1; n <= 30; n++) {
-    const town = makeTown(n);
-    for (const { jobs } of town.phases) {
-      const t = jobs.filter((j) => j.helper === 'plane');
-      if (!t.length) continue;
-      trips++;
-      assert.deepEqual(t.map((j) => `${j.kind}@${j.place}`), ['trip@airport']);
-      assert.ok(town.helpers.some((h) => h.kind === 'plane' && h.home === 'airport'));
-    }
-  }
-  assert.ok(trips >= 10, `${trips} trips`);
+test('the airport: a trip to Island City, the airplane waiting at the airport', () => {
+  const town = withJobs(makeTown(), ['plane']);
+  assert.deepEqual(town.jobs.map((j) => `${j.kind}@${j.place}`), ['trip@airport']);
+  assert.ok(town.helpers.some((h) => h.kind === 'plane' && h.home === 'airport'));
 });
 
-test('the ferry: a terminal at the west end of a street; some evenings a family to take to dinner on Island City, in their car -- the ferry over, the restaurant, the ferry back, home', () => {
-  let trips = 0;
-  for (let n = 1; n <= 30; n++) {
-    const town = makeTown(n);
+test('the ferry: a terminal at the west end of a street; a family to take to dinner on Island City, in their car -- the ferry over, the restaurant, the ferry back, home', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const town = withJobs(makeTown({ built: seed % 4 }, seed), ['dinner']);
     const terminal = town.places.find((p) => p.id === 'ferry');
     assert.ok(terminal && terminal.x === 0 && terminal.doors.length && terminal.doors.every((d) => isRoad(d.x, d.y)), 'the terminal, at the end of a street');
-    for (const { part, jobs } of town.phases) {
-      const t = jobs.filter((j) => j.helper === 'family');
-      if (!t.length) continue;
-      trips++;
-      assert.equal(part, 'evening');
-      const car = town.helpers.find((h) => h.kind === 'family');
-      assert.deepEqual(t.map((j) => `${j.kind}@${j.place}`), ['ferry@ferry', 'eat@restaurant', 'ferry@isleFerry', `home@${car.home}`]);
-      assert.ok(ISLE.includes('restaurant') && ISLE.includes('isleFerry'));
-      assert.ok(town.places.find((p) => p.id === car.home)?.kind === 'home', 'the car at a house');
-    }
+    const car = town.helpers.find((h) => h.kind === 'family');
+    assert.deepEqual(town.jobs.map((j) => `${j.kind}@${j.place}`), ['ferry@ferry', 'eat@restaurant', 'ferry@isleFerry', `home@${car.home}`]);
+    assert.ok(ISLE.includes('restaurant') && ISLE.includes('isleFerry'));
+    assert.ok(town.places.find((p) => p.id === car.home)?.kind === 'home', 'the car at a house');
+    const walker = town.helpers.find((h) => h.kind === 'walker');
+    assert.notEqual(car.home, walker.home, 'not where the dog walker lives');
   }
-  assert.ok(trips >= 10, `${trips} trips`);
 });
 
 test('stuck behind a helper with nowhere to go (pulled over for the horn, or not): it counts as parked, so it is asked to move', () => {
@@ -776,53 +779,36 @@ test('the pictures: every emoji the town draws has its picture with the game (so
   for (const ch of used) assert.ok(existsSync(new URL(emojiURL(ch))), `${ch}: run tools/benji-emoji.py`);
 });
 
-test('robbers! a police station with its jail and police car, and once a day a robber at the shop, the cafe or the bank -- caught, then taken to jail', () => {
-  for (let day = 1; day <= 12; day++) {
-    const town = makeTown(day);
-    const station = town.places.find((p) => p.kind === 'police');
-    assert.ok(station && station.doors.every((d) => isRoad(d.x, d.y)), 'a police station by the street');
-    const car = town.helpers.find((h) => h.kind === 'police');
-    assert.ok(car && car.home === station.id && station.doors.includes(car.at), 'its police car, parked outside');
-    // (Every helper parked on a tile of its own: none in another's way.)
-    const spots = town.helpers.filter((h) => h.kind !== 'walker' && h.kind !== 'heli').map((h) => `${h.at.x},${h.at.y}`); // (the helicopter: up on the hospital roof)
-    assert.equal(new Set(spots).size, spots.length, `day ${day}: two helpers parked on one tile (${spots})`);
-    const robs = town.phases.filter((p) => p.rob);
-    assert.equal(robs.length, 1, `day ${day}: one robbery`);
-    if (town.phases.length > 1) assert.ok(!robs[0].fire, `day ${day}: not in the same part of the day as the fire`);
-    const { place, after } = robs[0].rob;
-    assert.ok(['shop', 'cafe', 'bank'].includes(place));
-    assert.ok(after >= 8 && after <= 16);
+test('robbers! a police station with its jail and police car; a robber at the shop, the cafe or the bank -- caught, then taken to jail', () => {
+  const town = makeTown();
+  const station = town.places.find((p) => p.kind === 'police');
+  assert.ok(station && station.doors.every((d) => isRoad(d.x, d.y)), 'a police station by the street');
+  const car = town.helpers.find((h) => h.kind === 'police');
+  assert.ok(car && car.home === station.id && station.doors.includes(car.at), 'its police car, parked outside');
+  for (const place of ['shop', 'cafe', 'bank']) {
     // (The jobs, as play.js adds them: catch the robber, then -- and only
     // then -- to jail.)
-    const n = town.jobs.length;
-    const jobs = [...town.jobs, { helper: 'police', kind: 'catch', place, i: n }, { helper: 'police', kind: 'jail', place: 'police', last: true, i: n + 1 }];
+    const jobs = [{ helper: 'police', kind: 'catch', place, i: 0 }, { helper: 'police', kind: 'jail', place: 'police', last: true, i: 1 }];
     const t2 = { ...town, jobs };
     const done = new Set();
     assert.equal(nextJob(t2, car, done).kind, 'catch');
     assert.notEqual(jobAt(t2, car, station.door, done)?.kind, 'jail', 'not to jail before the robber is caught');
     assert.equal(jobAt(t2, car, town.places.find((p) => p.id === place).door, done).kind, 'catch');
-    done.add(n);
+    done.add(0);
     assert.equal(nextJob(t2, car, done).kind, 'jail');
     assert.equal(jobAt(t2, car, station.door, done).kind, 'jail');
   }
 });
 
-test('fire! a firehouse with its fire engine, and once a day a fire at a house, a while into one part of the day', () => {
-  for (let day = 1; day <= 12; day++) {
-    const town = makeTown(day);
-    const station = town.places.find((p) => p.kind === 'firehouse');
-    assert.ok(station && station.doors.every((d) => isRoad(d.x, d.y)), 'a firehouse by the street');
-    const engine = town.helpers.find((h) => h.kind === 'fire');
-    assert.ok(engine && engine.home === station.id && station.doors.includes(engine.at), 'its fire engine, parked outside');
-    const fires = town.phases.filter((p) => p.fire);
-    assert.equal(fires.length, 1, `day ${day}: one fire`);
-    const { place, after } = fires[0].fire;
-    assert.equal(town.places.find((p) => p.id === place)?.kind, 'home', 'at a house');
-    assert.ok(after >= 8 && after <= 16);
+test('fire! a firehouse with its fire engine; a fire at a house, the engine to put it out', () => {
+  const town = makeTown({ built: 2 });
+  const station = town.places.find((p) => p.kind === 'firehouse');
+  assert.ok(station && station.doors.every((d) => isRoad(d.x, d.y)), 'a firehouse by the street');
+  const engine = town.helpers.find((h) => h.kind === 'fire');
+  assert.ok(engine && engine.home === station.id && station.doors.includes(engine.at), 'its fire engine, parked outside');
+  for (const house of town.places.filter((p) => p.kind === 'home')) {
     // (A fire job, as play.js adds it: the engine can do it, at the house.)
-    const job = { helper: 'fire', kind: 'fire', place, i: town.jobs.length };
-    const t2 = { ...town, jobs: [...town.jobs, job] };
-    const door = town.places.find((p) => p.id === place).door;
-    assert.equal(jobAt(t2, engine, door, new Set()), job);
+    const job = { helper: 'fire', kind: 'fire', place: house.id, i: 0 };
+    assert.equal(jobAt({ ...town, jobs: [job] }, engine, house.door, new Set()), job);
   }
 });
