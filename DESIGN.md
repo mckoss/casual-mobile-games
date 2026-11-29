@@ -225,9 +225,17 @@ pictures and a sound for every touch.
   wooden ramp out from the end of the street -- and the **car ferry**
   (white, a blue band, a flat grey car deck open at both ends, its little
   wheelhouse up on one side) that goes back and forth to Island City (it's
-  double-ended: it sails back the way it came). Some evenings a family
-  wants to go out to dinner on the island, in their own car (in their
-  house's colour): drive to the terminal ("Let's drive onto the ferry!")
+  double-ended: it sails back the way it came). **The family's car** is
+  in town every day, parked at their house (in its colour) -- any time it
+  has nothing to do, a ⛴️ button over it: tap it and they're off out to
+  dinner on the island and home again, just for fun (a tap at each stop;
+  nothing ticked off: `h.fun`, the stage of the outing). Or drive it
+  yourself -- it's always there in the picker, and it's yours as long as
+  you like, job or no job (it doesn't put you back out over the town):
+  anywhere about town, and down to the terminal and straight onto the
+  ferry; over there ▲ takes you to the restaurant, then back to the
+  ferry, and home. And every evening from day 7 the family wants to go
+  out to dinner on the island in it, as a job: drive to the terminal ("Let's drive onto the ferry!")
   and straight up the ramp onto the ferry's deck ("All aboard the
   ferry!"); it carries you across -- driving, you sit in the car on the
   deck, the island coming nearer -- and you drive off up the island's

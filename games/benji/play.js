@@ -55,6 +55,10 @@ const FERRY_ISLE = (() => {
 })();
 const FERRY_HEAD = Math.atan2(FERRY_ISLE.y - FERRY_TOWN.y, FERRY_ISLE.x - FERRY_TOWN.x);
 const FERRY_DECK = 0.115; // (how high its car deck is)
+// The family's car out for fun (no job): the ferry over, the restaurant,
+// the ferry back, home -- a stage at a time (h.fun: 0 to 3).
+const FUN = ['ferry', 'restaurant', 'isleFerry', null];
+const FUN_ICONS = ['⛴️', '🍝', '⛴️', '🏠'];
 // As far as anything goes, out over the sea.
 const WORLD = { x0: -20, x1: SIZE + 14, y0: -12, y1: SIZE + 12 };
 // How far the camera can go: the town, the airport and the island.
@@ -290,6 +294,8 @@ export class Play {
   targetPlace(h) {
     if (h.treat) return this.place(h.treat.place);
     const j = this.nextOf(h);
+    // (The family's car, out for fun: the next stop of its outing.)
+    if (!j && h.fun != null) return this.place(FUN[h.fun] || h.home);
     if (!j) return null;
     if (h.kind === 'mixer' && !h.loaded) return this.place('yard');
     return this.place(j.place);
@@ -389,7 +395,7 @@ export class Play {
   // it's going -- and stopping there.
   isleDrive(m, dt) {
     const I2 = m.isle;
-    const p = this.targetPlace(m);
+    const p = this.targetPlace(m) || this.isleFree(m);
     if (!I2.go || !p?.isle) {
       this.isleSet(m);
       return;
@@ -406,6 +412,13 @@ export class Play {
     I2.s += dir * step;
     I2.dir = dir;
     this.isleSet(m);
+  }
+
+  // On Island City with nothing it has to do (driven over on the ferry for
+  // fun): the restaurant first, then back to the ferry.
+  isleFree(m) {
+    if (m.kind !== 'family' || !m.isle) return null;
+    return Play.isle()[m.isle.ate ? 'isleFerry' : 'restaurant'];
   }
 
   // Where a car on the island's road is (and which way it faces): its lane,
@@ -427,7 +440,21 @@ export class Play {
     m.isle.go = false;
     this.stopHere(m);
     const job = this.town.jobs.find((j) => j.place === p.id && canDo(this.town, m, j, this.done));
-    if (!job) return;
+    if (!job) {
+      // (Out for fun: dinner -- or the ferry home.)
+      if (p.id === 'isleFerry') {
+        m.fun = 2;
+        this.callFerry(m, null, 'isle');
+      } else if (p.id === 'restaurant') {
+        m.isle.ate = true;
+        if (m.fun != null) m.fun = 2;
+        m.deliver = this.delivery(m, 'eat', { x: p.at.x - 0.5, y: p.at.y - 0.5 }, p.step, true);
+        m.deliver.color = m.color;
+        m.pause = m.deliver.total;
+        this.hooks.sfx?.('pop');
+      }
+      return;
+    }
     if (job.kind === 'ferry') {
       this.callFerry(m, job, 'isle');
       return;
@@ -449,12 +476,12 @@ export class Play {
   // 'isle'): it waits there, out of the traffic, for the ferry -- which
   // comes for it if it's over on the other side.
   callFerry(m, job, side) {
-    m.ferry = { job: job.i, side, phase: 'wait' };
+    m.ferry = { job: job ? job.i : null, side, phase: 'wait' };
     m.path = [];
     m.pause = 1;
     m.isle = side === 'isle' ? m.isle : null;
     this.traffic.cars = this.traffic.cars.filter((c) => c !== m);
-    this.done.delete(job.i);
+    if (job) this.done.delete(job.i);
   }
 
   // The ferry, going about its day: tied up, it takes on a car that's
@@ -550,10 +577,15 @@ export class Play {
         Object.assign(m, { tile, dir: { x: 1, y: 0 }, ...lanePoint(tile, { x: 1, y: 0 }), head: 0, path: [] });
         if (!this.traffic.cars.includes(m)) this.traffic.cars.push(m);
       }
-      this.done.add(job);
       m.last = 'ferry';
-      m.next = true;
       this.stopHere(m);
+      if (job == null) {
+        // (Out for fun: on to the next stop of the outing.)
+        if (m.fun != null) m.fun = F.side === 'isle' ? 1 : 3;
+        return;
+      }
+      this.done.add(job);
+      m.next = true;
       this.finished(m);
     }
   }
@@ -767,7 +799,7 @@ export class Play {
     h.atPark = false;
     // (On Island City: off along its road to the next stop.)
     if (h.isle) {
-      if (this.targetPlace(h)) h.isle.go = true;
+      if (this.targetPlace(h) || this.isleFree(h)) h.isle.go = true;
       return;
     }
     const p = this.targetPlace(h);
@@ -820,6 +852,26 @@ export class Play {
         this.stopHere(h);
         this.pop(roof ? '🪵' : '🪣', tile);
         this.hooks.sfx?.(roof ? 'hammer' : 'pour', roof ? 3 : 0.5);
+      }
+      return;
+    }
+    // (The family's car with no job of its own: driven onto the ferry, it
+    // takes it across -- an outing; home again, that's that.)
+    if (h.kind === 'family' && !this.nextOf(h)) {
+      if (this.place('ferry').doors.some((d) => d.x === tile.x && d.y === tile.y) && (h.fun == null || h.fun === 0)) {
+        h.fun = 1;
+        this.callFerry(h, null, 'town');
+        return;
+      }
+      const home = this.place(h.home);
+      if (h.fun === 3 && home.doors.some((d) => d.x === tile.x && d.y === tile.y)) {
+        h.fun = null;
+        this.stopHere(h);
+        h.path = [];
+        h.pause = 0.6;
+        this.pop('❤️', { x: home.x, y: home.y });
+        this.hooks.sfx?.('ding');
+        this.hooks.say?.('Home again!');
       }
       return;
     }
@@ -1509,6 +1561,7 @@ export class Play {
   // airplane with nothing to do: off to Island City again.)
   startLine(h) {
     const j = this.nextOf(h);
+    if (!j && h.fun != null) return ['Let’s drive onto the ferry!', 'Let’s go to the restaurant!', 'Let’s take the ferry home!', 'Let’s drive home!'][h.fun];
     if (!j) return h.kind === 'plane' ? 'Let’s fly to Island City!' : null;
     // (The family's car, off out to dinner: there, and back.)
     if (h.kind === 'family') return { 1: 'Let’s drive onto the ferry!', 2: 'Let’s go to the restaurant!', 3: 'Let’s take the ferry home!', 4: 'Let’s drive home!' }[j.seq] || null;
@@ -1539,6 +1592,16 @@ export class Play {
     this.town.jobs = [];
     this.done = new Set();
     if (this.fp) this.leave();
+    // (The family's car out on the ferry, or on Island City: home for the
+    // night.)
+    for (const h of this.helpers) {
+      if (!h.ferry && !h.isle) continue;
+      if (this.ferry.car === h) Object.assign(this.ferry, { car: null, phase: 'idle' });
+      const tile = this.place(h.home).door;
+      Object.assign(h, { ferry: null, isle: null, fun: null, pause: 0, z: 0, deliver: null, tile, dir: startDir(tile), ...lanePoint(tile, startDir(tile)), path: [] });
+      h.head = Math.atan2(h.dir.y, h.dir.x);
+      if (!this.traffic.cars.includes(h)) this.traffic.cars.push(h);
+    }
     this.hooks.say?.('Goodnight!');
     for (const h of this.helpers) {
       if (h.kind === 'walker') h.path = this.walk.route(h.node, this.spot.get(h.home)).slice(1);
@@ -1561,7 +1624,7 @@ export class Play {
     // today's house.)
     this.helpers = town.helpers.map((h) => {
       const o = was.get(h.id);
-      return o && o.home === h.home ? Object.assign(o, { color: h.color, loaded: o.kind !== 'mixer', cargo: null, load: 0, chosen: null }) : this.newHelper(h);
+      return o && o.home === h.home ? Object.assign(o, { color: h.color, loaded: o.kind !== 'mixer', cargo: null, load: 0, chosen: null, fun: null }) : this.newHelper(h);
     });
     const movers = [...this.helpers, ...this.ambient];
     this.traffic.cars = movers.filter((m) => m.kind !== 'walker' && m.kind !== 'person' && m.kind !== 'heli' && m.kind !== 'plane');
@@ -1943,7 +2006,7 @@ export class Play {
     const f = this.fp;
     const h = f.h;
     if (f.ride) return (act === 'left' || act === 'right') && h.kind === 'plane' && this.steerable(h);
-    if (h.ferry || h.isle) return (act === 'lamp' || act === 'horn') || (act === 'go' && !!h.isle && !h.isle.go && h.pause <= 0 && !h.deliver && !!this.targetPlace(h));
+    if (h.ferry || h.isle) return (act === 'lamp' || act === 'horn') || (act === 'go' && !!h.isle && !h.isle.go && h.pause <= 0 && !h.deliver && !!(this.targetPlace(h) || this.isleFree(h)));
     // Driving: the lights and the horn, always; the gas, unless you're busy
     // with a job (out of the cab, say); ◀ or ▶, the way to turn at the
     // corner coming up -- if it's a different way from straight on (or to
@@ -2376,7 +2439,7 @@ export class Play {
 
   // Is a helper waiting to be started on its next job (its button showing)?
   ready(h) {
-    return !this.won && !this.fp && !h.path.length && h.pause <= 0 && !h.deliver && !h.fetch && !h.ferry && !h.isle?.go && !!this.targetPlace(h);
+    return !this.won && !this.fp && !h.path.length && h.pause <= 0 && !h.deliver && !h.fetch && !h.ferry && !h.isle?.go && (!!this.targetPlace(h) || (!!h.isle && !!this.isleFree(h)));
   }
 
   // Has a helper started on its job (so where it's going shows)?
@@ -2395,6 +2458,8 @@ export class Play {
     // (The airplane, its trip done -- or none today: off again, for fun.)
     // (What it's off to do, said -- in the seat, as you get in.)
     const again = this.canFly(h) && !this.targetPlace(h);
+    // (The family's car with nothing to do: out for fun, to the ferry.)
+    if (this.canOuting(h)) h.fun = 0;
     if (this.drive) this.enter(h);
     else {
       this.hooks.say?.(this.startLine(h));
@@ -2403,6 +2468,12 @@ export class Play {
       this.manual = 0;
     }
     if (again) this.flyAgain(h);
+  }
+
+  // The family's car can go out for fun -- the ferry over to Island City,
+  // dinner, and back -- any time in the day it has nothing else to do.
+  canOuting(h) {
+    return h.kind === 'family' && h.fun == null && !h.ferry && !h.isle && !this.targetPlace(h) && h.pause <= 0 && !h.path.length && !h.deliver && !this.night && !this.won && !this.fp;
   }
 
   // The airplane can go off to Island City again (as often as you like):
@@ -2437,7 +2508,7 @@ export class Play {
   // Who you could be, in the picker: everyone with something to do now
   // (and the airplane, which can always fly again).
   choosable() {
-    return this.helpers.filter((h) => this.fp?.h === h || !!this.targetPlace(h) || this.canFly(h));
+    return this.helpers.filter((h) => this.fp?.h === h || !!this.targetPlace(h) || this.canFly(h) || h.kind === 'family');
   }
 
   // The buttons over the helpers waiting to start, where they are on the
@@ -2447,10 +2518,10 @@ export class Play {
     if (this.fp) return [];
     const { view } = this;
     const r = clamp(view.k * 0.3, 20, 30);
-    return this.helpers.filter((h) => this.ready(h) || this.canFly(h)).map((h) => {
+    return this.helpers.filter((h) => this.ready(h) || this.canFly(h) || this.canOuting(h)).map((h) => {
       const at = view.at(h.x, h.y, (h.z || 0) + (h.kind === 'walker' ? 0.55 : 0.7));
       if (!at) return null;
-      const b = { h, x: at[0], y: at[1] - r - 10, r, icon: this.targetPlace(h) ? this.nextIcon(h) : '✈️', edge: null };
+      const b = { h, x: at[0], y: at[1] - r - 10, r, icon: this.targetPlace(h) ? this.nextIcon(h) : h.kind === 'family' ? '⛴️' : '✈️', edge: null };
       const m = r + 8;
       const x = clamp(b.x, m, this.W - m);
       const y = clamp(b.y, m, this.viewH - m - 10);
@@ -2557,6 +2628,7 @@ export class Play {
   nextIcon(h) {
     if (h.kind === 'mixer' && !h.loaded) return this.forRoof(h) ? '🪵' : '🪣';
     const j = this.nextOf(h);
+    if (!j) return h.fun != null ? FUN_ICONS[h.fun] : '⛴️';
     return j.kind === 'build' && j.stage === 3 ? '🏠' : ICONS[j.kind];
   }
 
@@ -2802,8 +2874,9 @@ export class Play {
     } else if (!wait && f.wait === 'light') this.tell('Green light go!');
     else if (!wait && f.wait === 'walk') this.tell('Walk!');
     f.wait = wait;
-    // Back out to the town a moment after its jobs are all done.
-    if (!this.targetPlace(h) && !busy) {
+    // Back out to the town a moment after its jobs are all done. (Not the
+    // family's car: yours to drive about, as long as you like.)
+    if (!this.targetPlace(h) && !busy && h.kind !== 'family') {
       f.done += dt;
       if (f.done > 1.5) this.leave();
     } else f.done = 0;
@@ -3762,7 +3835,7 @@ export class Play {
     g.fill();
     g.stroke();
     this.drawHelperIn(h, x, y, r);
-    const icon = this.targetPlace(h) ? this.nextIcon(h) : h.kind === 'plane' ? '✈️' : null;
+    const icon = this.targetPlace(h) ? this.nextIcon(h) : { plane: '✈️', family: '⛴️' }[h.kind] || null;
     if (!icon) return;
     const br = Math.max(11, r * 0.42);
     const [bx, by] = [x + r * 0.72, y + r * 0.72];

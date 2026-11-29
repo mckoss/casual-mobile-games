@@ -1583,6 +1583,88 @@ test('benji’s town: the family goes out to dinner on Island City -- drive onto
   }
 });
 
+test('benji’s town: the family’s car, every day -- its ⛴️ button takes them out to dinner on Island City and home; or drive it about yourself, right onto the ferry', { skip: !chromium, timeout: 150000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const go = async (drive) => {
+      await page.goto(`http://localhost:${server.address().port}/`);
+      await page.evaluate((d) => {
+        localStorage.setItem('pocket-arcade:benji:day', '1');
+        localStorage.setItem('pocket-arcade:benji:drive', String(d));
+      }, drive);
+      await page.goto(`http://localhost:${server.address().port}/#/benji`);
+      await page.reload();
+      await page.waitForFunction(() => window.__benji);
+    };
+    // (From above, on day 1 -- no dinner to go to: the ⛴️ button, and the
+    // whole outing, a tap at each stop.)
+    await go(false);
+    const outing = await page.evaluate(() => {
+      const p = window.__benji;
+      cancelAnimationFrame(p.raf);
+      const said = [];
+      p.hooks.say = (w) => w && said.push(w);
+      p.hooks.sfx = () => {};
+      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      const c = p.helpers.find((h) => h.kind === 'family');
+      if (!c) return null;
+      p.draw();
+      const icon = p.goButtons().find((q) => q.h === c)?.icon;
+      const home = [c.x, c.y];
+      p.start(c);
+      const seen = { deck: false, dinner: false };
+      for (let i = 0; i < 30 * 200; i++) {
+        p.update(1 / 30);
+        p.fireAt = null;
+        p.robAt = null;
+        if (p.ready(c)) p.start(c);
+        if (c.ferry?.phase === 'aboard') seen.deck = true;
+        if (c.deliver?.kind === 'eat') seen.dinner = true;
+        if (c.fun == null && i > 60 && !c.path.length && c.pause <= 0) break;
+      }
+      return { icon, ...seen, home: Math.hypot(c.x - home[0], c.y - home[1]) < 0.3, ticked: p.done.size, said };
+    });
+    assert.ok(outing, 'the family’s car, on day 1');
+    assert.deepEqual({ ...outing, said: undefined }, { icon: '⛴️', deck: true, dinner: true, home: true, ticked: 0, said: undefined });
+    for (const w of ['All aboard the ferry!', 'Welcome to Island City!', 'Yum! Dinner was delicious!', 'Home again!']) assert.ok(outing.said.includes(w), w);
+    // (Driving it yourself: it's yours as long as you like, nothing to do
+    // or not -- and driven down to the terminal, onto the ferry.)
+    await go(true);
+    const free = await page.evaluate(() => {
+      const p = window.__benji;
+      cancelAnimationFrame(p.raf);
+      p.hooks.say = () => {};
+      p.hooks.sfx = () => {};
+      for (let i = 0; i < 900 && !p.part; i++) p.update(1 / 30);
+      const c = p.helpers.find((h) => h.kind === 'family');
+      p.drive = true;
+      const picker = p.choosable().includes(c);
+      p.takeOver(c);
+      for (let i = 0; i < 30 * 4; i++) p.update(1 / 30);
+      const stayed = p.fp?.h === c;
+      p.leave();
+      Object.assign(c, { tile: { x: 3, y: 6 }, dir: { x: -1, y: 0 }, x: 3.5, y: 6.38, head: Math.PI, path: [] });
+      p.takeOver(c);
+      for (let i = 0; i < 30 * 30 && !c.ferry; i++) {
+        p.update(1 / 30);
+        if (p.can('go')) p.choose('go');
+      }
+      const boarded = !!c.ferry;
+      for (let i = 0; i < 30 * 15 && !c.isle; i++) p.update(1 / 30);
+      return { picker, stayed, boarded, island: !!c.isle, seat: p.fp?.h === c };
+    });
+    assert.deepEqual(free, { picker: true, stayed: true, boarded: true, island: true, seat: true });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('benji’s town: the airplane flies over the town and the sea to Island City, lands, and flies home', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

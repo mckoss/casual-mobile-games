@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.122.0
+- Benji's Town: the family's car is in town every day -- tap its ⛴️
+  button and they're off on the ferry to dinner on Island City, any time
+  you like. Or drive it about yourself (it's always in the picker): it's
+  yours as long as you like, and you can drive it right onto the ferry.
+  The dinner trip's a job every evening from day 7 now, too.
+
 ## 1.121.0
 - Benji's Town: a ferry! The fishing boat's gone: at the west end of a
   street there's a ferry terminal now. Some evenings a family wants

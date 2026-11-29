@@ -223,7 +223,7 @@ export function dayPlan(day) {
   return {
     morning: { garbage: 2 + (k % 2), bus: 2 + ((k >> 1) % 2), ...(k % 3 === 2 ? { heli: 1 } : {}) },
     midday: { ...(k % 3 === 0 ? { build: 1, money: 2 } : { mail: 2 + ((k >> 1) % 2), money: 2 + (k % 2) }), ...(k % 2 ? { plane: 1 } : { ambulance: 1 }) },
-    evening: { ...(k % 2 ? { dog: 1, taxi: 1 } : { dog: 1, dinner: 1, ...(k % 3 === 1 ? { heli: 1 } : {}) }), tower: 1 },
+    evening: { ...(k % 2 ? { dog: 1, taxi: 1 } : { dog: 1, ...(k % 3 === 1 ? { heli: 1 } : {}) }), dinner: 1, tower: 1 },
     night: { food: 1 },
   };
 }
@@ -384,13 +384,13 @@ export function makeTown(n) {
   const others = phases.filter((q) => q !== fire);
   const rob = others.length ? others[Math.floor(r() * others.length)] : fire;
   rob.rob = { place: ['shop', 'cafe', 'bank'][Math.floor(r() * 3)], after: 8 + r() * 8 };
-  // (The family going out to dinner: at a house where no one else parks.)
-  if (dinner) {
-    const free = homes.filter((q) => !helpers.some((o) => o.at.x === q.door.x && o.at.y === q.door.y));
-    const home = pick(free.length ? free : homes, 1)[0];
-    helper({ id: 'family', kind: 'family', at: home.door, home: home.id, color: home.color });
-    dinner.place = home.id;
-  }
+  // (The family's car: every day, at a house where no one else parks --
+  // yours to drive anywhere, onto the ferry too; and some evenings, the
+  // family to take out to dinner on Island City in it.)
+  const free = homes.filter((q) => !helpers.some((o) => o.at.x === q.door.x && o.at.y === q.door.y));
+  const home = pick(free.length ? free : homes, 1)[0];
+  helper({ id: 'family', kind: 'family', at: home.door, home: home.id, color: home.color });
+  if (dinner) dinner.place = home.id;
   return { n, day: n, plan, places, helpers, phases, jobs: phases[0].jobs, tower: towerAt };
 }
 
