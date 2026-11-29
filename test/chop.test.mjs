@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { level, chop, chunkAt, free, left, area, centroid, sizeOf, SURPRISES, W, H } from '../games/chop/model.js';
+import { level, chop, chunkAt, free, left, area, centroid, sizeOf, needs, inBox, inside, SIZE, SURPRISES, W, H } from '../games/chop/model.js';
 
 test('chop: each block is cut into chunks that fill it, with no gaps and no overlaps', () => {
   for (let n = 1; n <= 40; n++) {
@@ -60,4 +60,48 @@ test('chop: tap every chunk (and again, for thick ice) and the surprise is free'
   assert.equal(chops, need);
   assert.equal(left(lv), 0);
   assert.equal(chunkAt(lv, 0.5, 0.6), -1, 'nothing left there');
+});
+
+test('chop: free once the ice over the surprise is gone -- the chunks out in the corners needn\'t be chopped', () => {
+  assert.ok(SIZE >= 0.85, 'the surprise fills most of the block');
+  for (const n of [1, 5, 11, 20]) {
+    const lv = level(n);
+    needs(lv);
+    const over = lv.chunks.filter((c) => c.need);
+    const corners = lv.chunks.filter((c) => !c.need);
+    // (Every bit of the surprise's square is under a chunk that's needed.)
+    for (let i = 0; i < 20; i++) {
+      for (let j = 0; j < 20; j++) {
+        const [x, y] = [((i + 0.5) / 20) * W, ((j + 0.5) / 20) * H];
+        if (!inBox(x, y)) continue;
+        const c = lv.chunks.find((k) => inside(k.pts, x, y));
+        assert.ok(c.need, `level ${n}: ${x.toFixed(2)},${y.toFixed(2)} is over the surprise`);
+      }
+    }
+    assert.equal(left(lv), over.length);
+    for (const c of over) {
+      while (c.hp > 0) chop(lv, ...centroid(c.pts));
+    }
+    assert.ok(free(lv), `level ${n}: free`);
+    assert.ok(corners.every((c) => c.hp > 0), 'the corners still there, never chopped');
+  }
+  // (Just which chunks, if the picture says so.)
+  const lv = level(11);
+  needs(lv, (pts) => inside(pts, W / 2, H / 2));
+  assert.equal(left(lv), 1);
+});
+
+test('chop: a tap just off a chunk (a little finger, a small piece) still chops it -- but not one well away', () => {
+  const lv = level(11);
+  for (const c of lv.chunks) c.hp = 0;
+  const c = lv.chunks[7];
+  c.hp = 1;
+  const [x, y] = centroid(c.pts);
+  // (Out from its middle, past its edge.)
+  let [ox, oy] = [x, y];
+  while (inside(c.pts, ox, oy)) ox += 0.005;
+  assert.equal(chunkAt(lv, ox + 0.02, oy), -1, 'no reach: missed');
+  assert.equal(chunkAt(lv, ox + 0.02, oy, 0.06), 7, 'within reach: chopped');
+  assert.equal(chunkAt(lv, ox + 0.2, oy, 0.06), -1, 'well away: not');
+  assert.deepEqual(chop(lv, ox + 0.02, oy, 0.06), { i: 7, broke: true });
 });

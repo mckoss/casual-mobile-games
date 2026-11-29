@@ -1,6 +1,6 @@
 // The Chopping Game: a block of ice in chunks, with a surprise frozen
-// inside; each tap chops a chunk, and once every chunk is gone the surprise
-// is free. (No DOM: tested in Node.)
+// inside; each tap chops a chunk, and once every chunk over it is gone the
+// surprise is free. (No DOM: tested in Node.)
 //
 // The block is W wide and H tall, in block units, y down. Its chunks are the
 // cells of a Voronoi diagram -- of points scattered over a grid, each cell
@@ -125,19 +125,72 @@ export function level(n) {
   return { n, surprise: SURPRISES[(n - 1) % SURPRISES.length], chunks };
 }
 
+// How far (x, y) is from the edge of polygon pts (0 inside it).
+function away(pts, x, y) {
+  if (inside(pts, x, y)) return 0;
+  let best = Infinity;
+  pts.forEach(([ax, ay], k) => {
+    const [bx, by] = pts[(k + 1) % pts.length];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + dx * t - x, ay + dy * t - y));
+  });
+  return best;
+}
+
 // The chunk at (x, y) in the block, if any is left there: its index, or -1.
-export function chunkAt(lv, x, y) {
-  return lv.chunks.findIndex((c) => c.hp > 0 && inside(c.pts, x, y));
+// (Within reach of it will do: a little finger just missing a small piece
+// left over still chops it -- the nearest.)
+export function chunkAt(lv, x, y, reach = 0) {
+  const i = lv.chunks.findIndex((c) => c.hp > 0 && inside(c.pts, x, y));
+  if (i >= 0 || !reach) return i;
+  let best = -1;
+  let d = reach;
+  lv.chunks.forEach((c, k) => {
+    if (c.hp <= 0) return;
+    const e = away(c.pts, x, y);
+    if (e <= d) [best, d] = [k, e];
+  });
+  return best;
 }
 
 // A chop at (x, y): the chunk there, a chop the less; null if there's no
 // ice there. { i, broke }
-export function chop(lv, x, y) {
-  const i = chunkAt(lv, x, y);
+export function chop(lv, x, y, reach = 0) {
+  const i = chunkAt(lv, x, y, reach);
   if (i < 0) return null;
   lv.chunks[i].hp--;
   return { i, broke: lv.chunks[i].hp === 0 };
 }
 
-export const left = (lv) => lv.chunks.filter((c) => c.hp > 0).length;
+// The surprise fills most of the block: a square this much of its width,
+// in the middle. (The picture itself, once it's loaded, says just which
+// chunks it's under -- see play.js.)
+export const SIZE = 0.9;
+export const inBox = (x, y) => Math.abs(x - W / 2) <= (SIZE * W) / 2 && Math.abs(y - H / 2) <= (SIZE * W) / 2;
+
+// Which chunks are over the surprise: the ones that have to go to free it
+// (the rest, out in the corners, needn't be chopped). covers(pts) says
+// whether a chunk is over it; to begin with, over the square it's drawn
+// in (any of the chunk's area in it).
+export function needs(lv, covers = boxCovers) {
+  for (const c of lv.chunks) c.need = !!covers(c.pts);
+}
+function boxCovers(pts) {
+  // (Sampled: a grid of points over the chunk, any of them in the square.)
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 8; j++) {
+      const [x, y] = [x0 + ((x1 - x0) * (i + 0.5)) / 9, y0 + ((y1 - y0) * (j + 0.5)) / 9];
+      if (inside(pts, x, y) && inBox(x, y)) return true;
+    }
+  }
+  return false;
+}
+
+// The chunks still to chop to free it (all of them, till needs() has said
+// which are over it).
+export const left = (lv) => lv.chunks.filter((c) => c.hp > 0 && c.need !== false).length;
 export const free = (lv) => left(lv) === 0;

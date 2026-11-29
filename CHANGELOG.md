@@ -6,6 +6,15 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.124.0
+- The Chopping Game: the surprise is much bigger, filling most of the
+  block -- and it's free as soon as the ice over it is gone. The chunks
+  out in the corners that don't cover it fall away by themselves.
+- The Chopping Game: a tap just next to a small leftover piece still
+  chops it.
+- The Chopping Game: smoother on phones -- the shower of ice at the end
+  no longer lags.
+
 ## 1.123.0
 - Benji's Town is free play now: no days and no daily jobs. Along the
   bottom there's a big picture for everything there is to do -- the bins,

@@ -522,8 +522,11 @@ wrong. Something's frozen in a block of ice -- the shape of it just shows
 through -- and every tap on the ice chops it: the chunk there cracks or, if
 that was its last chop, shatters and its pieces tumble away. One chop a
 tap: holding a finger down (or sliding it) doesn't keep chopping -- the
-chopping is the fun. With the last chunk gone the
-surprise is free: the last of the block goes like a pane of glass breaking,
+chopping is the fun. The surprise is big -- nine tenths of the block across
+-- and with the last of the ice over it gone it's free: the chunks out in
+the corners that cover none of it needn't be chopped (a child who's
+uncovered it all isn't left wondering why it isn't done), they just fall
+away; the last of the block goes like a pane of glass breaking,
 bits of ice burst out and then shower down the screen, tumbling and glinting
 as they catch the light (no confetti: it's ice), the surprise jumps for joy,
 its name appears, and (with the sound on) there's a cheer -- Benji's Town's
@@ -534,6 +537,19 @@ button for the next block appear (no button before it does something).
   ice: the cells of a Voronoi diagram of points scattered over a grid, so
   they fit together exactly, no gaps, and every one is convex and big
   enough to tap. The same block every time for a level.
+- **Which chunks it's under** (`needs`): to begin with, any chunk over the
+  square the surprise is drawn in; then, once its picture's loaded, just
+  those over the picture itself -- it's drawn small off screen, and a
+  chunk counts if any of the picture (not see-through) is under it.
+- **Little fingers:** a tap just off a chunk -- a small piece left over,
+  missed by a whisker -- still chops it (the nearest one within about
+  six hundredths of the block, `REACH`).
+- **Kept smooth on a phone:** the celebration is about seventy bits of
+  ice (it was a hundred and eighty, and lagged), each turned and tumbled
+  straight on the canvas's transform rather than saved and restored; a
+  broken chunk goes in two pieces a side; the snow is one path; the sky's
+  gradient is made once; and the canvas is at most twice the screen's
+  pixels.
 - **Getting harder, gently:** 6 big chunks to begin with, then more (up to
   5 × 6); from the third block some ice is thicker, a deeper blue, and
   takes two chops (from the seventh, a few take three). A chop that doesn't

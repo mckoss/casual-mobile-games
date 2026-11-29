@@ -2,10 +2,46 @@
 // the chopping. Tap the ice to chop it -- each tap one chop (holding a
 // finger down doesn't keep chopping: you chop, every time):
 // cracks spread from each chop, a chunk chopped through shatters and its
-// pieces tumble away, and with the last of the ice gone, out comes the
-// surprise.
-import { W, H, chop, free, left, centroid } from './model.js';
-import { emoji } from '../benji/emoji.js';
+// pieces tumble away, and with the last of the ice over the surprise gone,
+// out it comes (the rest of the block falling away).
+import { W, H, SIZE, chop, free, left, centroid, needs, inside } from './model.js';
+import { emoji, emojiURL, preload } from '../benji/emoji.js';
+
+// How near a chunk a tap still chops it, in block units (a little finger
+// just missing a small piece).
+const REACH = 0.06;
+
+// Which chunks the surprise's picture is actually under (not just the square
+// it's drawn in): its picture drawn small, and each chunk with any of it
+// showing (not see-through) underneath. null till the picture's loaded.
+function pictureCovers(ch) {
+  if (typeof document === 'undefined') return null;
+  const img = new Image();
+  img.src = emojiURL(ch);
+  return new Promise((done) => {
+    img.onload = () => {
+      try {
+        const n = 90; // (pixels across the block)
+        const m = Math.round((n * H) / W);
+        const c = document.createElement('canvas');
+        c.width = n;
+        c.height = m;
+        const g = c.getContext('2d');
+        const s = SIZE * n;
+        g.drawImage(img, (n - s) / 2, (m - s) / 2, s, s);
+        const px = g.getImageData(0, 0, n, m).data;
+        const solid = [];
+        for (let y = 0; y < m; y++) {
+          for (let x = 0; x < n; x++) if (px[(y * n + x) * 4 + 3] > 60) solid.push([((x + 0.5) / n) * W, ((y + 0.5) / m) * H]);
+        }
+        done(solid.length ? (pts) => solid.some(([x, y]) => inside(pts, x, y)) : null);
+      } catch {
+        done(null);
+      }
+    };
+    img.onerror = () => done(null);
+  });
+}
 
 // Ice, thicker for each chop it takes: lighter to deeper blue.
 const ICE = ['', 'rgba(222,244,255,0.93)', 'rgba(176,220,250,0.95)', 'rgba(132,190,240,0.97)'];
@@ -25,6 +61,16 @@ export class Play {
     this.glass = []; // (the celebration: bits of ice, glittering down)
     this.flakes = Array.from({ length: 40 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.37) % 1, s: 0.5 + ((i * 0.29) % 1), v: 0.02 + ((i * 0.13) % 1) * 0.04 }));
     this.freedAt = null;
+    // The chunks over the surprise: the square it's in, to begin with; then,
+    // once its picture's loaded, just the ones over the picture itself.
+    needs(lv);
+    preload([lv.surprise.emoji]);
+    pictureCovers(lv.surprise.emoji)?.then((covers) => {
+      if (!covers || this.lv !== lv || this.freedAt !== null) return;
+      needs(lv, covers);
+      this.fitted = true; // (for the tests)
+      if (free(lv)) this.release();
+    });
     this.resize();
     this.bind();
     let last = performance.now();
@@ -44,7 +90,9 @@ export class Play {
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    // (Twice the pixels at most: three times over, on a phone, it can't
+    // keep up with a shower of ice.)
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.W = Math.max(1, rect.width);
     this.H = Math.max(1, rect.height);
     this.canvas.width = Math.round(this.W * this.dpr);
@@ -54,6 +102,7 @@ export class Play {
     this.s = Math.min((this.W * 0.86) / W, ((this.H - top - 30) * 0.92) / H);
     this.ox = (this.W - W * this.s) / 2;
     this.oy = top + (this.H - top - H * this.s) / 2;
+    this.bg = null; // (the sky's gradient: made again, at the new size)
   }
 
   toScreen([x, y]) {
@@ -69,7 +118,7 @@ export class Play {
   chopAt(px, py) {
     if (this.freedAt !== null) return false;
     const [x, y] = this.toBlock(px, py);
-    const r = chop(this.lv, x, y);
+    const r = chop(this.lv, x, y, REACH);
     this.swings.push({ x: px, y: py, t: 0 });
     if (!r) {
       this.hooks.sfx?.('tap');
@@ -79,16 +128,8 @@ export class Play {
     if (r.broke) {
       this.shatter(r.i, x, y);
       this.hooks.haptic?.(25);
-      if (free(this.lv)) {
-        // The last of it: the whole block goes, like glass breaking, and
-        // glittering bits of it shower down.
-        this.freedAt = this.t;
-        this.celebrate();
-        this.hooks.sfx?.('glassfall');
-        this.hooks.onFree?.(this.lv.surprise);
-      } else {
-        this.hooks.sfx?.('icebreak');
-      }
+      if (free(this.lv)) this.release();
+      else this.hooks.sfx?.('icebreak');
     } else {
       // Cracks, out from the chop.
       for (let k = 0; k < 3; k++) {
@@ -113,6 +154,27 @@ export class Play {
     return true;
   }
 
+  // The last of the ice over the surprise gone: free! The rest of the
+  // block falls away, the whole thing going like glass breaking, and
+  // glittering bits of it shower down.
+  release() {
+    if (this.freedAt !== null) return;
+    this.freedAt = this.t;
+    const [cx, cy] = [W / 2, H / 2];
+    this.lv.chunks.forEach((c) => {
+      if (c.hp <= 0) return;
+      c.hp = 0;
+      // (Each chunk left, in one piece, tipping away from the middle.)
+      const [mx, my] = centroid(c.pts);
+      const [dx, dy] = [mx - cx, my - cy];
+      const d = Math.hypot(dx, dy) || 1;
+      this.shards.push({ tri: c.pts.map(([px, py]) => [px - mx, py - my]), x: mx, y: my, vx: (dx / d) * 0.4, vy: (dy / d) * 0.2 - 0.3, spin: (Math.random() - 0.5) * 4, a: 0, t: 0, fill: ICE[c.max] });
+    });
+    this.celebrate();
+    this.hooks.sfx?.('glassfall');
+    this.hooks.onFree?.(this.lv.surprise);
+  }
+
   // A chunk chopped through: into pieces (from its middle out), each flung
   // off and falling.
   shatter(i, x, y) {
@@ -123,9 +185,9 @@ export class Play {
     c.pts.forEach((a, k) => {
       const b = c.pts[(k + 1) % c.pts.length];
       const m = [mx, my];
-      // (Each slice of it in four, for smaller pieces.)
-      const [ma, mb, ab] = [mid(m, a), mid(m, b), mid(a, b)];
-      tris.push([m, ma, mb], [ma, a, ab], [mb, ab, b], [ma, ab, mb]);
+      // (Each slice of it in two.)
+      const ab = mid(a, b);
+      tris.push([m, a, ab], [m, ab, b]);
     });
     tris.forEach((tri) => {
       const [tx, ty] = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3];
@@ -141,7 +203,7 @@ export class Play {
   // fall, and glinting as they turn to the light. (In page coordinates.)
   celebrate() {
     const bit = (x, y, vx, vy, delay) => {
-      const r = 4 + Math.random() * 6;
+      const r = 5 + Math.random() * 7;
       const n = 3 + Math.floor(Math.random() * 3);
       const pts = Array.from({ length: n }, (_, k) => {
         const a = (k / n) * Math.PI * 2 + (Math.random() - 0.5) * 1.2;
@@ -151,12 +213,14 @@ export class Play {
       this.glass.push({ x, y, vx, vy, pts, a: Math.random() * 6, spin: (Math.random() - 0.5) * 9, flip: Math.random() * 6, flipV: 4 + Math.random() * 8, t: -delay, tint: Math.random() });
     };
     const [cx, cy] = [this.ox + (W * this.s) / 2, this.oy + (H * this.s) / 2];
-    for (let k = 0; k < 70; k++) {
+    // (Not too many: each one's drawn every frame, and a phone has to keep
+    // up -- bigger bits, fewer of them.)
+    for (let k = 0; k < 30; k++) {
       const a = Math.random() * Math.PI * 2;
       const v = 120 + Math.random() * 320;
       bit(cx + (Math.random() - 0.5) * W * this.s, cy + (Math.random() - 0.5) * H * this.s, Math.cos(a) * v, Math.sin(a) * v - 220, 0);
     }
-    for (let k = 0; k < 110; k++) {
+    for (let k = 0; k < 40; k++) {
       bit(Math.random() * this.W, -20 - Math.random() * 60, (Math.random() - 0.5) * 40, 60 + Math.random() * 120, Math.random() * 1.8);
     }
   }
@@ -227,18 +291,22 @@ export class Play {
   draw() {
     const { g, W: cw, H: ch } = this;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const bg = g.createLinearGradient(0, 0, 0, ch);
-    bg.addColorStop(0, '#0b3a5b');
-    bg.addColorStop(1, '#1e6f9f');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, cw, ch);
-    // Snow, drifting down.
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    for (const f of this.flakes) {
-      g.beginPath();
-      g.arc(f.x * cw, f.y * ch, 1.2 + f.s * 1.8, 0, Math.PI * 2);
-      g.fill();
+    if (!this.bg) {
+      this.bg = g.createLinearGradient(0, 0, 0, ch);
+      this.bg.addColorStop(0, '#0b3a5b');
+      this.bg.addColorStop(1, '#1e6f9f');
     }
+    g.fillStyle = this.bg;
+    g.fillRect(0, 0, cw, ch);
+    // Snow, drifting down (all in one go).
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath();
+    for (const f of this.flakes) {
+      const r = 1.2 + f.s * 1.8;
+      g.moveTo(f.x * cw + r, f.y * ch);
+      g.arc(f.x * cw, f.y * ch, r, 0, Math.PI * 2);
+    }
+    g.fill();
     // The surprises found so far, along the top.
     g.font = '26px system-ui, sans-serif';
     g.textAlign = 'center';
@@ -247,12 +315,14 @@ export class Play {
     shown.forEach((e, i) => emoji(g, e, 27 + i * 34, 32));
     // The surprise, frozen in the middle -- and, freed, jumping for joy.
     const [sx, sy] = this.toScreen([W / 2, H / 2]);
-    const size = W * this.s * 0.55;
+    // (Big: most of the block -- the font size that draws its picture
+    // SIZE of the block across.)
+    const size = (W * this.s * SIZE) / 1.12;
     let scale = 1;
     let lift = 0;
     if (this.freedAt !== null) {
       const u = this.t - this.freedAt;
-      scale = 1 + 0.25 * Math.min(1, u * 3) + Math.sin(u * 10) * 0.05 * Math.max(0, 1 - u / 3);
+      scale = 1 + 0.1 * Math.min(1, u * 3) + Math.sin(u * 10) * 0.05 * Math.max(0, 1 - u / 3);
       lift = Math.abs(Math.sin(u * 5)) * size * 0.18 * Math.max(0.3, 1 - u / 4);
     }
     g.font = `${Math.round(size * scale)}px system-ui, sans-serif`;
@@ -316,12 +386,12 @@ export class Play {
       g.restore();
     }
     // Sparkles at each chop, and the ice pick swinging down.
+    g.fillStyle = '#fff';
     for (const p of this.sparks) {
-      g.fillStyle = `rgba(255,255,255,${1 - p.t / 0.6})`;
-      g.beginPath();
-      g.arc(p.x, p.y, 3, 0, Math.PI * 2);
-      g.fill();
+      g.globalAlpha = 1 - p.t / 0.6;
+      g.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
     }
+    g.globalAlpha = 1;
     for (const w of this.swings) {
       g.save();
       g.translate(w.x + 18, w.y - 18);
@@ -342,13 +412,13 @@ export class Play {
     for (const p of this.glass) {
       if (p.t < 0) continue;
       // (Tumbling: squashed as it turns edge on, and bright as it faces
-      // the light.)
+      // the light. Its turn and tumble set straight onto the canvas -- no
+      // save and restore for each.)
       const turn = Math.cos(p.flip);
       const shine = Math.max(0, turn) ** 6;
-      g.save();
-      g.translate(p.x, p.y);
-      g.rotate(p.a);
-      g.scale(1, 0.25 + 0.75 * Math.abs(turn));
+      const [ca, sa] = [Math.cos(p.a), Math.sin(p.a)];
+      const k = (0.25 + 0.75 * Math.abs(turn)) * this.dpr;
+      g.setTransform(ca * this.dpr, sa * this.dpr, -sa * k, ca * k, p.x * this.dpr, p.y * this.dpr);
       g.globalAlpha = Math.min(1, 3.5 - p.t);
       g.beginPath();
       p.pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -358,7 +428,7 @@ export class Play {
       g.strokeStyle = 'rgba(255,255,255,0.95)';
       g.lineWidth = 1.2;
       g.stroke();
-      g.restore();
+      g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       if (shine > 0.6) {
         // A glint off it.
         g.globalAlpha = (shine - 0.6) * 2.5;

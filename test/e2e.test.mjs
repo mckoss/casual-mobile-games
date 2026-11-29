@@ -3504,6 +3504,41 @@ test('crystal cave: aim with a drag and fire, a roof cleared scored against par,
   }
 });
 
+test('the chopping game: a big surprise -- free once the ice over it is gone, the chunks out in the corners falling away by themselves', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:chop:level', '11'));
+    await page.goto(`http://localhost:${server.address().port}/#/chop`);
+    // (Its picture loaded, and which chunks it's under worked out.)
+    await page.waitForFunction(() => window.__chop?.fitted);
+    const box = await page.locator('canvas.board').boundingBox();
+    const r = await page.evaluate(() => {
+      const p = window.__chop;
+      const c = p.lv.chunks;
+      return { over: c.filter((k) => k.need).length, corners: c.filter((k) => !k.need).length, wide: (p.s * 0.9) / (p.W * 1) };
+    });
+    assert.ok(r.corners > 0 && r.over > 0, `some chunks over it, some not (${JSON.stringify(r)})`);
+    assert.ok(r.wide > 0.7, `big on the screen: ${r.wide.toFixed(2)} of its width`);
+    // Chop just the ice over it.
+    for (let k = 0; k < 6 && (await page.evaluate(() => window.__chop.freedAt === null)); k++) {
+      const spots = await page.evaluate(() => window.__chop.lv.chunks.map((c, i) => c.need && window.__chop.screenOf(i)).filter(Boolean));
+      for (const [x, y] of spots) await page.mouse.click(box.x + x, box.y + y);
+    }
+    const after = await page.evaluate(() => ({ free: window.__chop.freedAt !== null, left: window.__chop.lv.chunks.filter((c) => c.hp > 0).length, falling: window.__chop.shards.length }));
+    assert.deepEqual({ free: after.free, left: after.left }, { free: true, left: 0 }, 'free, and the rest of the block gone');
+    assert.ok(after.falling >= r.corners, 'the corners falling away');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('the chopping game: tap the ice away, chunk by chunk, to free the surprise -- then the next block', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -3522,16 +3557,16 @@ test('the chopping game: tap the ice away, chunk by chunk, to free the surprise 
     // A tap on the ice: one chunk the less.
     const [x0, y0] = (await where())[0];
     await page.mouse.click(box.x + x0, box.y + y0);
-    assert.equal(await page.evaluate(() => window.__chop.left()), start - 1);
+    assert.equal((await where()).length, start - 1);
     // A tap off the ice: nothing chopped.
     await page.mouse.click(box.x + 8, box.y + box.height - 8);
-    assert.equal(await page.evaluate(() => window.__chop.left()), start - 1);
+    assert.equal((await where()).length, start - 1);
     // The rest.
     for (let k = 0; k < 20 && (await page.evaluate(() => window.__chop.left())); k++) {
       for (const [x, y] of await where()) await page.mouse.click(box.x + x, box.y + y);
     }
     assert.equal(await page.evaluate(() => window.__chop.freedAt !== null), true, 'the surprise is free');
-    assert.ok(await page.evaluate(() => window.__chop.glass.length > 50), 'bits of ice showering down');
+    assert.ok(await page.evaluate(() => window.__chop.glass.length >= 60), 'bits of ice showering down');
     await next.waitFor({ state: 'visible', timeout: 5000 });
     assert.equal(await page.locator('.ch-screen .pill').textContent(), '1');
     assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:chop:level')), '2');
