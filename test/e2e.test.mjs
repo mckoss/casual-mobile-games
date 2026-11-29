@@ -717,6 +717,65 @@ test('benji’s town: surprises -- now and then, by itself, a fire or a robber (
   }
 });
 
+test('benji’s town: a job done -- "Great job!" said first, then the yay and the confetti, one after the other, never over each other', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // (No recordings: everything in the phone's own voice -- here a stand-in
+    // that takes 400 ms a line, and notes when each starts and ends.)
+    await page.route('**/*.mp3', (r) => r.abort());
+    await page.addInitScript(() => {
+      window.__voice = [];
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          speak(u) {
+            const e = { text: u.text, start: performance.now() };
+            window.__voice.push(e);
+            setTimeout(() => {
+              e.end = performance.now();
+              u.onend?.();
+            }, 400);
+          },
+          cancel() {},
+        },
+      });
+    });
+    await page.goto(`http://localhost:${server.address().port}/#/benji`);
+    await page.waitForFunction(() => window.__benji);
+    await page.evaluate(() => {
+      const p = window.__benji;
+      cancelAnimationFrame(p.raf);
+      p.surpriseAt = Infinity;
+      const cheer = p.hooks.cheer;
+      p.hooks.cheer = (go) => cheer(() => {
+        window.__burst = performance.now();
+        go();
+      });
+      window.__voice.length = 0;
+      // (Something being said already, and the fire put out.)
+      p.hooks.say('Red light stop!');
+      p.finished(p.helpers.find((h) => h.kind === 'fire'));
+      for (let i = 0; i < 30 * 6 && p.later.length; i++) p.update(1 / 30);
+    });
+    await page.waitForFunction(() => window.__voice.some((e) => e.text === 'Yay!' && e.end), null, { timeout: 10000 });
+    const r = await page.evaluate(() => ({ voice: window.__voice, burst: window.__burst }));
+    const texts = r.voice.map((e) => e.text);
+    const done = texts.indexOf('You put out the fire, great job!');
+    assert.ok(done >= 0 && texts[done + 1] === 'Yay!', `well done, then yay: ${texts}`);
+    for (let k = 1; k < r.voice.length; k++) assert.ok(r.voice[k].start >= r.voice[k - 1].end, `one at a time: ${JSON.stringify(r.voice)}`);
+    assert.ok(r.burst >= r.voice[done].end - 1 && r.burst <= r.voice[done + 1].start + 50, 'the confetti with the yay, after well done');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('benji’s town: a truck parked at home in someone’s way goes once round the block and back, when asked', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -848,7 +907,11 @@ test('benji’s town: the school bus picks up the children and takes them to sch
       };
       p.surpriseAt = Infinity;
       let cheers = 0;
-      p.hooks.cheer = () => cheers++;
+      p.hooks.cheer = (go) => {
+        cheers++;
+        said.push('(yay)');
+        go?.();
+      };
       p.startActivity('bus');
       const mine = (kind) => p.town.jobs.filter((j) => j.helper === kind);
       const kids = mine('bus').filter((j) => j.kind === 'kid').length;
@@ -878,6 +941,10 @@ test('benji’s town: the school bus picks up the children and takes them to sch
     assert.ok(r.bank.stops >= 2 && r.bank.bags === r.bank.stops && r.bank.done && r.bank.load === 0);
     assert.equal(r.cheers, 2, 'hooray, for each');
     assert.ok(r.confetti, 'and confetti');
+    // (Well done said first, then hooray -- in turn.)
+    for (const w of ['You took the kids to school! Great job!', 'You took the money to the bank! Great job!']) {
+      assert.equal(r.said[r.said.indexOf(w) + 1], '(yay)', `${w}, then yay: ${JSON.stringify(r.said)}`);
+    }
     for (const w of ['Hop on the bus!', 'Time to take the kids to school!', 'Have a great day at school!', 'You took the kids to school! Great job!', 'Here’s the money!', 'Time to take the money to the bank!', 'The money is safe in the bank!', 'You took the money to the bank! Great job!']) {
       assert.ok(r.said.includes(w), w);
     }

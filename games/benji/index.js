@@ -38,10 +38,11 @@ export function mount(root, ctx, sub) {
     }
   };
   const next = () => {
-    while (queue.length && performance.now() - queue[0].at > STALE) queue.shift();
+    while (queue.length && !queue[0].keep && performance.now() - queue[0].at > STALE) queue.shift();
     if (speaking || !queue.length) return;
     speaking = true;
-    const { text, clip: own } = queue.shift();
+    const { text, clip: own, onStart } = queue.shift();
+    onStart?.();
     let over = false;
     const done = () => {
       if (over) return;
@@ -61,18 +62,22 @@ export function mount(root, ctx, sub) {
       setTimeout(done, clip.duration * 1000);
     });
   };
-  const say = (text) => {
+  // (keep: not dropped for waiting too long -- "Great job!", with the cheer
+  // after it.)
+  const say = (text, keep = false) => {
     if (!text || !ctx.getSetting('sound')) return;
     // (Not the same thing twice in a row.)
     if (queue.some((q) => q.text === text)) return;
-    queue.push({ text, at: performance.now() });
+    queue.push({ text, at: performance.now(), keep });
     next();
   };
-  // Hooray: a cheer (the "yay" from the letter tracer), first in line.
+  // Hooray: a cheer (the "yay" from the letter tracer), in its turn -- after
+  // what's being said ("You put out the fire, great job!"), never over it.
+  // onStart (the confetti) as it starts: at once, with the sound off.
   const YAY = new URL('./sounds/yay.mp3', import.meta.url).href;
-  const cheer = () => {
-    if (!ctx.getSetting('sound')) return;
-    queue.unshift({ text: 'Yay!', clip: YAY, at: performance.now() });
+  const cheer = (onStart) => {
+    if (!ctx.getSetting('sound')) return onStart?.();
+    queue.push({ text: 'Yay!', clip: YAY, at: performance.now(), keep: true, onStart });
     next();
   };
   const quiet = () => {

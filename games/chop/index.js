@@ -2,8 +2,9 @@
 // frozen inside (no levels to choose: on from the last one). Made for
 // little ones -- nothing to read: tap the ice, and once the surprise is
 // out, the big green button brings the next block.
-import { level } from './model.js';
+import { level, SURPRISES } from './model.js';
 import { Play } from './play.js';
+import { preload } from '../benji/emoji.js';
 import { ICON } from '../../js/lib/campaign.js';
 
 // The cheer: Benji's Town's "yay" (from the letter tracer).
@@ -18,6 +19,10 @@ export function mount(root, ctx) {
   // The surprises found so far (their emoji), shown along the top.
   let found = ctx.load('found', []);
   ctx.loadClip?.(YAY); // (ahead, so the cheer isn't late)
+  // Every surprise's picture, now: fetched once (and kept, offline) while
+  // the first block's being chopped, so none is waited for later -- the
+  // picture popping in, or the block freed late.
+  preload(SURPRISES.map((s) => s.emoji));
   let timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
 

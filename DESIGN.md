@@ -477,9 +477,12 @@ pictures and a sound for every touch.
   -- and floats back in after.
   When the helper's jobs are done (or with the switch, top right)
   you're back over the town. Helpers start facing into town.
-- Everything done is a shower of confetti and a cheer -- the
-  "yay" from the letter tracer (`sounds/yay.mp3`, the project owner's own)
-  -- then what you did ("You built a house! Great job!"). No stars, no
+- Everything done: first what you did ("You built a house! Great
+  job!"), and then -- once that's said, never over it -- a cheer, the
+  "yay" from the letter tracer (`sounds/yay.mp3`, the project owner's
+  own), with a shower of confetti as it starts. The cheer waits its turn
+  in the line of things to say like any other line (and neither it nor
+  the "Great job!" before it is dropped for waiting). No stars, no
   score.
 - A step of a job done and more to do, it says what's next straight away
   (and, from above, that helper's button bounces): "Time to deliver the
@@ -541,6 +544,11 @@ button for the next block appear (no button before it does something).
   square the surprise is drawn in; then, once its picture's loaded, just
   those over the picture itself -- it's drawn small off screen, and a
   chunk counts if any of the picture (not see-through) is under it.
+- **Nothing waited for:** every surprise's picture is fetched as soon as
+  the game opens (and kept by the service worker), not as each block
+  comes -- so on the web, not installed, a slow connection never holds up
+  a picture or the freeing of the block; its sounds are all synthesised,
+  and the cheer is loaded ahead too.
 - **Little fingers:** a tap just off a chunk -- a small piece left over,
   missed by a whisker -- still chops it (the nearest one within about
   six hundredths of the block, `REACH`).

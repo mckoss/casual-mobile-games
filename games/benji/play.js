@@ -1116,29 +1116,36 @@ export class Play {
     this.finished(h);
   }
 
-  // A helper's jobs all done (for now): hooray! -- and say what you did.
+  // A helper's jobs all done (for now): say what you did -- and then,
+  // after it's said, hooray!
   finished(h) {
     if (this.town.jobs.some((j) => j.helper === h.id && !this.done.has(j.i))) return;
-    this.hooray();
     // (The fire engine: once the fire's out.)
     const out = h.kind === 'fire' ? HOSE : 0;
     // (Said a moment after -- in turn: two helpers done at once each get
     // theirs said, not one in place of the other.)
     this.later = this.later || [];
-    this.later.push({ t: this.t + (h.kind === 'mail' || h.kind === 'money' || h.kind === 'food' ? 1.6 : 0.9) + out, line: { garbage: 'You picked up all the garbage! Great job!', mail: 'You delivered all the mail! Great job!', walker: 'You took the dog for a walk! Great job!', mixer: 'You built a house! Great job!', bus: 'You took the kids to school! Great job!', money: 'You took the money to the bank! Great job!', food: 'You brought food to the store! Great job!', taxi: 'You took them shopping! Great job!', ambulance: 'You took them to the hospital! Great job!', heli: 'You flew them to the hospital! Great job!', digger: 'You dug the hole! Great job!', plane: 'You flew to Island City! Great job!', family: 'You took them to dinner on Island City! Great job!', steel: this.towerNow >= TOWER ? 'You finished the tower! Great job!' : 'You built a floor of the tower! Great job!', fire: 'You put out the fire, great job!', police: 'You took the robber to jail! Great job!' }[h.kind] });
+    this.later.push({ t: this.t + (h.kind === 'mail' || h.kind === 'money' || h.kind === 'food' ? 1.6 : 0.9) + out, line: { garbage: 'You picked up all the garbage! Great job!', mail: 'You delivered all the mail! Great job!', walker: 'You took the dog for a walk! Great job!', mixer: 'You built a house! Great job!', bus: 'You took the kids to school! Great job!', money: 'You took the money to the bank! Great job!', food: 'You brought food to the store! Great job!', taxi: 'You took them shopping! Great job!', ambulance: 'You took them to the hospital! Great job!', heli: 'You flew them to the hospital! Great job!', digger: 'You dug the hole! Great job!', plane: 'You flew to Island City! Great job!', family: 'You took them to dinner on Island City! Great job!', steel: this.towerNow >= TOWER ? 'You finished the tower! Great job!' : 'You built a floor of the tower! Great job!', fire: 'You put out the fire, great job!', police: 'You took the robber to jail! Great job!' }[h.kind], cheer: true });
     this.later.sort((p, q) => p.t - q.t);
   }
 
   // Yay! -- a cheer, as in the letter tracer (the synthesised fanfare
-  // without one), and a shower of confetti.
+  // without one), and a shower of confetti as it starts: in turn, after
+  // whatever's being said (the cheer waits its turn in the line of things
+  // to say -- see index.js).
   hooray() {
-    if (this.hooks.cheer) this.hooks.cheer();
-    else this.hooks.sfx?.('win');
-    for (let k = 0; k < 120; k++) {
-      this.confetti.push({
-        x: this.rand() * this.W, y: -this.rand() * this.H * 0.5, vx: (this.rand() - 0.5) * 60, vy: 80 + this.rand() * 120,
-        c: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ff9f1c'][k % 5], a: this.rand() * 6,
-      });
+    const burst = () => {
+      for (let k = 0; k < 120; k++) {
+        this.confetti.push({
+          x: this.rand() * this.W, y: -this.rand() * this.H * 0.5, vx: (this.rand() - 0.5) * 60, vy: 80 + this.rand() * 120,
+          c: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ff9f1c'][k % 5], a: this.rand() * 6,
+        });
+      }
+    };
+    if (this.hooks.cheer) this.hooks.cheer(burst);
+    else {
+      this.hooks.sfx?.('win');
+      burst();
     }
   }
 
@@ -3154,7 +3161,12 @@ export class Play {
       if (!this.fire && !this.robber && !this.fp?.ride) this.startActivity(this.rand() < 0.5 ? 'fire' : 'robber');
     }
     // (What was done, said a moment after.)
-    while (this.later?.length && this.t >= this.later[0].t) this.hooks.say?.(this.later.shift().line);
+    // (Well done, said -- then, after it, hooray.)
+    while (this.later?.length && this.t >= this.later[0].t) {
+      const q = this.later.shift();
+      this.hooks.say?.(q.line, q.cheer);
+      if (q.cheer) this.hooray();
+    }
     if (this.fp) {
       if (this.fp.ride) this.rideAlong(dt);
       else if (this.fp.h.ferry || this.fp.h.isle) this.isleSteer(dt);

@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.125.0
+- Benji's Town: when something's done, it says what you did first ("You
+  put out the fire, great job!"), and then the yay and the confetti --
+  one after the other, never over each other.
+- The Chopping Game: all its pictures load as soon as it opens, so a
+  slow connection doesn't hold anything up later.
+
 ## 1.124.0
 - The Chopping Game: the surprise is much bigger, filling most of the
   block -- and it's free as soon as the ice over it is gone. The chunks
