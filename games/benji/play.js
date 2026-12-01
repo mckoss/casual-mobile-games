@@ -195,10 +195,16 @@ export class Play {
     this.resize();
     this.last = performance.now();
     const loop = (now) => {
-      const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); // (the first frame's can be a hair before)
+      // (A slow phone, a frame taking a while: the town goes on at its own
+      // pace all the same -- the time since the last frame in steps of at
+      // most a twentieth of a second, not slowed down. Up to a fifth of a
+      // second: after a pause, it just carries on.)
+      let dt = Math.max(0, Math.min(0.2, (now - this.last) / 1000)); // (the first frame's can be a hair before)
       this.last = now;
+      const steps = Math.ceil(dt / 0.05) || 1;
+      dt /= steps;
       // (Faster, for the end-to-end tests: more steps a frame.)
-      for (let k = 0; k < (this.speed || 1); k++) this.update(dt);
+      for (let k = 0; k < steps * (this.speed || 1); k++) this.update(dt);
       this.draw();
       this.raf = requestAnimationFrame(loop);
     };
@@ -220,7 +226,10 @@ export class Play {
   // usual view (out), and close in on the action (in).
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    // (Twice the screen's pixels at most: three times over -- a big phone's
+    // -- it's more than twice the drawing, every frame, for a picture that
+    // looks no different.)
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
     this.dpr = dpr;
@@ -1135,9 +1144,11 @@ export class Play {
   // to say -- see index.js).
   hooray() {
     const burst = () => {
-      for (let k = 0; k < 120; k++) {
+      // (Down the screen in about two seconds: a burst, not a long
+      // drizzle.)
+      for (let k = 0; k < 90; k++) {
         this.confetti.push({
-          x: this.rand() * this.W, y: -this.rand() * this.H * 0.5, vx: (this.rand() - 0.5) * 60, vy: 80 + this.rand() * 120,
+          x: this.rand() * this.W, y: -this.rand() * this.H * 0.3, vx: (this.rand() - 0.5) * 80, vy: (0.35 + this.rand() * 0.35) * this.H,
           c: ['#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#ff9f1c'][k % 5], a: this.rand() * 6,
         });
       }
@@ -1582,18 +1593,17 @@ export class Play {
 
   // ------------------------------------------------------------- zoom
 
-  // How far in or out you can zoom: from the whole town (a little smaller)
-  // to a few houses.
-  static ZOOM = [0.6, 3];
-
-  // Zoom in (f > 1) or out, from where the camera is: kept to (and the
-  // camera stays put a while, for a look round).
+  // Zoom in (f > 1) or out, from where the camera is: anywhere from the
+  // whole town (a little smaller) to a few houses, whatever the camera's
+  // doing -- close in on a helper at work, you can still pull right out to
+  // see the whole town. (zoom: how far in or out that leaves you from
+  // where the camera would be, kept as it goes on following them; the
+  // camera stays put a while, for a look round.)
   zoomBy(f) {
-    const [lo, hi] = Play.ZOOM;
-    const z = clamp(this.zoom * f, lo, hi);
-    if (Math.abs(z - this.zoom) < 1e-6) return;
-    this.cam.k = this.fitK(this.cam.k * (z / this.zoom));
-    this.zoom = z;
+    const k = this.fitK(this.cam.k * f);
+    if (Math.abs(k - this.cam.k) < 1e-6) return;
+    this.cam.k = k;
+    this.zoom = k / (this.goalK || k);
     this.manual = 8;
   }
 
@@ -1604,8 +1614,7 @@ export class Play {
   }
 
   canZoom(act) {
-    const [lo, hi] = Play.ZOOM;
-    return act === 'in' ? this.zoom < hi - 1e-6 : this.zoom > lo + 1e-6;
+    return act === 'in' ? this.cam.k < this.kIn * 2 - 1e-6 : this.cam.k > this.kFit * 0.7 + 1e-6;
   }
 
   // The zoom buttons, top right of the town: ＋ over －.
@@ -1680,11 +1689,11 @@ export class Play {
       const mid = { sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2 };
       if (!this.pinch) {
         this.pan = null;
-        this.pinch = { d, mid, zoom: this.zoom, x: this.cam.x, y: this.cam.y };
+        this.pinch = { d, mid, k: this.cam.k, x: this.cam.x, y: this.cam.y };
         if (type === 'down') e.preventDefault();
         return;
       }
-      this.zoomBy((this.pinch.zoom * d) / this.pinch.d / this.zoom);
+      this.zoomBy((this.pinch.k * d) / this.pinch.d / this.cam.k);
       const shift = this.view.shift(mid.sx - this.pinch.mid.sx, mid.sy - this.pinch.mid.sy);
       this.cam.x = clamp(this.pinch.x - shift.x, VIEW.x0, VIEW.x1);
       this.cam.y = clamp(this.pinch.y - shift.y, VIEW.y0, VIEW.y1);
@@ -3137,6 +3146,7 @@ export class Play {
     const c = this.cam;
     const goal = this.fp ? null : this.goal(dt);
     if (goal) {
+      this.goalK = goal.k;
       const a = 1 - Math.exp(-dt * 2.6);
       c.x += (goal.x - c.x) * a;
       c.y += (goal.y - c.y) * a;
@@ -3368,14 +3378,15 @@ export class Play {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.fp) this.drawSeat();
     else this.drawTown();
+    // (Each turned straight on the canvas's transform: no saving and
+    // restoring for every bit.)
     for (const c of this.confetti) {
-      g.save();
-      g.translate(c.x, c.y);
-      g.rotate(c.a);
+      const [ca, sa] = [Math.cos(c.a) * this.dpr, Math.sin(c.a) * this.dpr];
+      g.setTransform(ca, sa, -sa, ca, c.x * this.dpr, c.y * this.dpr);
       g.fillStyle = c.c;
       g.fillRect(-5, -3, 10, 6);
-      g.restore();
     }
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
   // The sky, the colour of the time of day: the sun going over (or the

@@ -1349,9 +1349,11 @@ test('benji’s town: driving, who you are shows top left -- tap it to pick anyo
     assert.ok(pick.me && pick.kinds.includes('plane'), `you and the airplane among them: ${pick.kinds}`);
     assert.ok(pick.other, 'someone else to be');
     await page.mouse.click(...(await at(pick.other)));
-    const now = await page.evaluate(() => ({ kind: window.__benji.fp?.h.kind, open: window.__benji.picker, said: window.__said.slice(-3) }));
-    assert.deepEqual({ ...now, said: undefined }, { kind: pick.other.kind, open: false, said: undefined });
-    assert.ok(pick.other.line && now.said.includes(pick.other.line), `what you're off to do, said: ${pick.other.line} in ${now.said}`);
+    // (What they're off to do, said -- someone with nothing to do, picked,
+    // starts on what they do: that, said.)
+    const now = await page.evaluate(() => ({ kind: window.__benji.fp?.h.kind, open: window.__benji.picker, said: window.__said.slice(-3), line: window.__benji.startLine(window.__benji.fp.h) }));
+    assert.deepEqual({ kind: now.kind, open: now.open }, { kind: pick.other.kind, open: false });
+    assert.ok(now.line && now.said.includes(now.line), `what you're off to do, said: ${now.line} in ${now.said}`);
     // (A job along the top -- someone else's: into their seat.)
     const box = await page.evaluate(() => {
       const p = window.__benji;
@@ -2004,7 +2006,7 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
     await page.mouse.click(...(await zoomAt('in')));
     assert.ok((await zoom()) > 1.3, 'zoomed in');
     // (All the way in: ＋ faded, and does nothing.)
-    for (let i = 0; i < 6; i++) await page.mouse.click(...(await zoomAt('in')));
+    for (let i = 0; i < 12 && (await page.evaluate(() => window.__benji.canZoom('in'))); i++) await page.mouse.click(...(await zoomAt('in')));
     const most = await zoom();
     assert.equal(await page.evaluate(() => window.__benji.canZoom('in')), false);
     await page.mouse.click(...(await zoomAt('in')));
@@ -2029,6 +2031,26 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
     await page.mouse.move(195, 400);
     await page.mouse.wheel(0, -400);
     await page.waitForFunction((b) => window.__benji.zoom > b, before, { timeout: 5000 });
+    // Following a helper at work, close in: zoom all the way out to the
+    // whole town -- and it stays out, as the camera goes on following.
+    const whole = await page.evaluate(() => {
+      const p = window.__benji;
+      p.surpriseAt = Infinity;
+      p.zoom = 1;
+      p.manual = 0;
+      p.tapActivity('mail');
+      const h = p.helpers.find((m) => m.id === 'mail');
+      for (let i = 0; i < 30 * 4; i++) p.update(1 / 30);
+      const close = p.cam.k > p.kFit * 1.5 && p.focus === h;
+      for (let i = 0; i < 30 && p.canZoom('out'); i++) p.zoomBy(1 / 1.4);
+      const out = p.cam.k;
+      p.manual = 0;
+      for (let i = 0; i < 30 * 6; i++) p.update(1 / 30);
+      return { close, out: out / p.kFit, after: p.cam.k / p.kFit, following: p.focus === h };
+    });
+    assert.ok(whole.close, 'close in on the mail van at work');
+    assert.ok(whole.out < 0.75, `zoomed right out: ${whole.out.toFixed(2)} of the whole town`);
+    assert.ok(whole.after < 0.8 && whole.following, `and kept out, still following: ${whole.after.toFixed(2)}`);
     // Dragged: the town moves with the finger, and stays a while.
     const cam = await page.evaluate(() => ({ ...window.__benji.cam }));
     await page.mouse.move(100, 300);

@@ -96,13 +96,23 @@ pictures and a sound for every touch.
 - The camera follows the action: tap a helper and it glides in close and
   follows it on its job (the postal worker at the door, the dog in the
   park); a moment after it's done, it eases back out to show all the
-  helpers. It starts on the whole town, and goes back to it with the
-  confetti, and for the night. Dragging the ground looks round the town
+  helpers. It starts on the whole town. Dragging the ground looks round the town
   (it stays where you left it for eight seconds). Zoom in and out with the
   ＋ and － buttons top right (faded at either end), a pinch, or a mouse
   wheel: the camera keeps on following the action, that much closer in or
   further out -- from a little more than the whole town to a couple of
-  houses across.
+  houses across, whatever it's doing (close in on a helper at work, you
+  can still pull right out to the whole town, and it stays out: the zoom
+  is kept relative to where the camera would be, and limited only by how
+  close it comes on screen, `fitK`).
+- Kept smooth on a phone: the canvas is at most twice the screen's pixels
+  (three times, on a big phone, was more than twice the drawing every
+  frame for no visible difference); each emoji picture is drawn once at
+  each size and kept as a bitmap (drawing the SVG every frame, dozens of
+  them, was costly); and a slow frame doesn't slow the town down -- the
+  time since the last frame goes by in steps of a twentieth of a second,
+  so the helpers and the confetti keep their pace. The confetti is a
+  quick burst: about two seconds down the screen.
 - Road safety, shown not told. Every street has a sidewalk down each side,
   and people (the dog walker too) keep to them, crossing only at the zebra
   crossings by the intersections. Four intersections, corner to corner
