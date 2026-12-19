@@ -437,7 +437,12 @@ test('updates: progress on the home screen only, Update installs the newest, not
     await page.waitForFunction(() => / of \d+ files/.test(document.querySelector('.update-bar .dl-count')?.textContent), null, { timeout: 20000 });
     assert.match(await bar.textContent(), /Downloading update v99\.0\.0/);
     assert.match(await bar.textContent(), new RegExp(`You have v${version.replace(/\./g, '\\.')} · \\d+ of \\d+ files`));
-    // The files already on the device count: most of the way there already.
+    // The files already on the device count: most of the way there soon
+    // (they're copied over first, quickly), short of the one held up.
+    await page.waitForFunction(() => {
+      const m = document.querySelector('.update-bar .dl-count')?.textContent.match(/(\d+) of (\d+) files/);
+      return m && +m[1] > +m[2] / 2;
+    }, null, { timeout: 20000 });
     const [, got, of] = (await bar.textContent()).match(/(\d+) of (\d+) files/).map(Number);
     assert.ok(got > of / 2 && got < of, `${got} of ${of}`);
     // ...but never over a game.
@@ -455,8 +460,17 @@ test('updates: progress on the home screen only, Update installs the newest, not
     //    newest one (this used to do nothing).
     deploy('100.0.0');
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    for (let k = 0; k < 100 && (await waiting()) !== '100.0.0'; k++) await page.waitForTimeout(200);
+    // (Asked while the page might be reloading -- on a slow machine the home
+    // screen has been seen to: then just ask again. It must still be on the
+    // version it started with, though: nothing switches by itself.)
+    const ask = (f) => f().catch((e) => {
+      if (!/context was destroyed|navigation/i.test(e.message)) throw e;
+      return page.waitForLoadState('load').then(() => null);
+    });
+    for (let k = 0; k < 100 && (await ask(waiting)) !== '100.0.0'; k++) await page.waitForTimeout(200);
     assert.equal(await waiting(), '100.0.0');
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    assert.equal(await active(), version, 'still on the version it started with');
     await Promise.all([page.waitForEvent('load'), page.locator('.update-bar .install-now').click()]);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     assert.equal(await active(), '100.0.0');
