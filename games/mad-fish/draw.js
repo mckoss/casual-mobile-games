@@ -2,7 +2,7 @@
 // palm and the driftwood slingshot, the pilings and docks and everything
 // built on them, the fishermen (in raincoats and sou'westers; the captain in
 // his cap), and the mad fish themselves -- round, tropical, cross.
-import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH } from './model.js';
+import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH, ROD } from './model.js';
 
 // The view: world (metres, y up) to screen (CSS pixels, y down).
 export class View {
@@ -254,6 +254,214 @@ export function piling(g, v, p) {
 // --------------------------------------------------------- the docks
 
 const WOOD = '#c98b55';
+const HULLS = ['#e63946', '#2a9d8f', '#457b9d', '#f4a261'];
+
+// A harbour crane: a yellow lattice tower on its pier, the jib, the cab and
+// a counterweight.
+export function crane(g, v, c) {
+  const s = v.s;
+  const top = c.base + c.h;
+  const x0 = v.sx(c.x - 0.25);
+  const x1 = v.sx(c.x + 0.25);
+  const yb = v.sy(SEABED);
+  const yt = v.sy(top);
+  // (The pier it stands on, into the seabed.)
+  g.fillStyle = '#6b4226';
+  g.fillRect(v.sx(c.x - 0.35), v.sy(c.base - 0.2), 0.7 * s, yb - v.sy(c.base - 0.2));
+  g.strokeStyle = '#f4a300';
+  g.lineWidth = Math.max(1.5, s * 0.07);
+  g.beginPath();
+  g.moveTo(x0, v.sy(c.base - 0.2));
+  g.lineTo(x0, yt);
+  g.moveTo(x1, v.sy(c.base - 0.2));
+  g.lineTo(x1, yt);
+  // Criss-cross.
+  const n = Math.max(2, Math.round((top - c.base) / 0.5));
+  for (let k = 0; k < n; k++) {
+    const ya = v.sy(c.base - 0.2 + ((top - c.base + 0.2) * k) / n);
+    const yb2 = v.sy(c.base - 0.2 + ((top - c.base + 0.2) * (k + 1)) / n);
+    g.moveTo(k % 2 ? x0 : x1, ya);
+    g.lineTo(k % 2 ? x1 : x0, yb2);
+  }
+  g.stroke();
+  // The jib, and a bit the other way with the counterweight.
+  const tip = c.x + c.dir * c.arm;
+  const jy0 = v.sy(top);
+  const jy1 = v.sy(top + 0.3);
+  g.fillStyle = '#f4a300';
+  g.fillRect(Math.min(v.sx(tip), v.sx(c.x - c.dir * 1.1)), jy1, Math.abs(v.sx(tip) - v.sx(c.x - c.dir * 1.1)), jy0 - jy1);
+  g.strokeStyle = '#b87700';
+  g.lineWidth = Math.max(1, s * 0.035);
+  g.beginPath();
+  for (let x = Math.min(c.x - c.dir * 1.1, tip); x < Math.max(c.x - c.dir * 1.1, tip); x += 0.4) {
+    g.moveTo(v.sx(x), jy0);
+    g.lineTo(v.sx(x + 0.2), jy1);
+    g.lineTo(v.sx(x + 0.4), jy0);
+  }
+  g.stroke();
+  g.fillStyle = '#5c677d';
+  g.fillRect(v.sx(c.x - c.dir * 1.1) - 0.3 * s, jy1 - 0.1 * s, 0.6 * s, 0.6 * s);
+  // The cab.
+  g.fillStyle = '#e63946';
+  g.fillRect(v.sx(c.x - 0.4), v.sy(top - 0.05), 0.8 * s, 0.75 * s);
+  g.fillStyle = '#bde0fe';
+  g.fillRect(v.sx(c.x - 0.25), v.sy(top - 0.18), 0.5 * s, 0.35 * s);
+  // The pulley at the tip.
+  g.fillStyle = '#333';
+  g.beginPath();
+  g.arc(v.sx(tip), v.sy(top), 0.12 * s, 0, TAU);
+  g.fill();
+}
+
+// A crane's rope, from the jib's tip to what hangs off it.
+export function rope(g, v, from, to) {
+  g.strokeStyle = '#4a3b2a';
+  g.lineWidth = Math.max(1, v.s * 0.04);
+  g.beginPath();
+  g.moveTo(v.sx(from.x), v.sy(from.y));
+  g.lineTo(v.sx(to.x), v.sy(to.y));
+  g.stroke();
+}
+
+// Nets hung up to dry between two posts (`box`: where they hang, and the
+// tops of the posts). Down -- a post knocked over -- they're a heap on the
+// deck at the foot of `heap`; `torn`, rags hanging off each post; hoisted,
+// on pulleys at the posts' tops.
+export function net(g, v, box, { up, time, heap, torn, hoist }) {
+  const s = v.s;
+  const { x0, x1, y0, y1, top } = box;
+  if (!up && !torn) {
+    if (!heap) return;
+    g.fillStyle = 'rgba(46,74,82,0.85)';
+    g.beginPath();
+    g.ellipse(v.sx(heap.x), v.sy(heap.y + 0.12), 0.7 * s, 0.18 * s, 0, 0, TAU);
+    g.fill();
+    return;
+  }
+  if (hoist) {
+    // The hauling ropes up the posts, and their pulleys.
+    g.strokeStyle = '#d8c9a3';
+    g.lineWidth = Math.max(1, s * 0.03);
+    g.beginPath();
+    for (const x of [x0 - 0.15, x1 + 0.15]) {
+      g.moveTo(v.sx(x), v.sy(top + 0.15));
+      g.lineTo(v.sx(x), v.sy(y1 + 0.08));
+    }
+    g.stroke();
+    for (const x of [x0 - 0.15, x1 + 0.15]) {
+      g.fillStyle = '#5b4636';
+      g.beginPath();
+      g.arc(v.sx(x), v.sy(top + 0.15), 0.13 * s, 0, TAU);
+      g.fill();
+      g.fillStyle = '#b08968';
+      g.beginPath();
+      g.arc(v.sx(x), v.sy(top + 0.15), 0.05 * s, 0, TAU);
+      g.fill();
+    }
+  }
+  if (torn) {
+    // What's left: a ragged flap off each post.
+    const w = x1 - x0;
+    g.save();
+    g.beginPath();
+    g.moveTo(v.sx(x0 - 0.2), v.sy(y1 + 0.2));
+    g.lineTo(v.sx(x0 + w * 0.32), v.sy(y1 + 0.2));
+    g.lineTo(v.sx(x0 + w * 0.22), v.sy(y1 - 0.4));
+    g.lineTo(v.sx(x0 + w * 0.3), v.sy(y1 - 0.8));
+    g.lineTo(v.sx(x0 + w * 0.12), v.sy(y0 + 0.3));
+    g.lineTo(v.sx(x0 - 0.2), v.sy(y0 + 0.1));
+    g.closePath();
+    g.moveTo(v.sx(x1 + 0.2), v.sy(y1 + 0.2));
+    g.lineTo(v.sx(x1 - w * 0.2), v.sy(y1 + 0.2));
+    g.lineTo(v.sx(x1 - w * 0.12), v.sy(y1 - 0.5));
+    g.lineTo(v.sx(x1 - w * 0.18), v.sy(y1 - 1));
+    g.lineTo(v.sx(x1 + 0.2), v.sy(y0 + 0.5));
+    g.closePath();
+    g.clip();
+    mesh(g, v, box, time);
+    g.restore();
+    return;
+  }
+  mesh(g, v, box, time);
+}
+
+function mesh(g, v, box, time) {
+  const s = v.s;
+  const { x0, x1, y0, y1 } = box;
+  const sway = Math.sin(time * 1.3) * 0.05;
+  const sag = Math.min(0.25, (y1 - y0) / 3);
+  const bottom = (x) => y0 + sag * Math.sin(((x - x0) / (x1 - x0)) * Math.PI) + sway;
+  // The mesh, the rope across the top, with cork floats.
+  g.strokeStyle = 'rgba(46,74,82,0.85)';
+  g.lineWidth = Math.max(1, s * 0.025);
+  g.beginPath();
+  const step = 0.22;
+  for (let x = x0 - 0.15; x <= x1 + 0.15 + 1e-6; x += step) {
+    g.moveTo(v.sx(x), v.sy(y1 + 0.08));
+    g.lineTo(v.sx(x + sway), v.sy(bottom(Math.min(x1, Math.max(x0, x)))));
+  }
+  for (let y = y1; y > y0 - 0.25; y -= step) {
+    let started = false;
+    for (let x = x0 - 0.15; x <= x1 + 0.16; x += 0.1) {
+      if (y < bottom(Math.min(x1, Math.max(x0, x)))) {
+        started = false;
+        continue;
+      }
+      if (!started) g.moveTo(v.sx(x), v.sy(y));
+      else g.lineTo(v.sx(x), v.sy(y));
+      started = true;
+    }
+  }
+  g.stroke();
+  g.strokeStyle = '#4a3b2a';
+  g.lineWidth = Math.max(1.5, s * 0.05);
+  g.beginPath();
+  g.moveTo(v.sx(x0 - 0.15), v.sy(y1 + 0.08));
+  g.lineTo(v.sx(x1 + 0.15), v.sy(y1 + 0.08));
+  g.stroke();
+  g.fillStyle = '#f4a261';
+  for (let x = x0 + 0.2; x < x1; x += 0.6) {
+    g.beginPath();
+    g.ellipse(v.sx(x), v.sy(y1 + 0.08), 0.1 * s, 0.07 * s, 0, 0, TAU);
+    g.fill();
+  }
+}
+
+// A caster's line (in the world): out from his rod's tip to the hook and
+// float, flying out, in the water, or coming back in.
+export function castLine(g, v, line, time) {
+  if (!line || line.stage === 'wind') return;
+  const { tip, hook } = line;
+  const s = v.s;
+  g.strokeStyle = 'rgba(255,255,255,0.9)';
+  g.lineWidth = Math.max(1, s * 0.02);
+  g.beginPath();
+  g.moveTo(v.sx(tip.x), v.sy(tip.y));
+  const mx = (tip.x + hook.x) / 2;
+  const my = (tip.y + hook.y) / 2 - (line.stage === 'out' ? 0.3 : 0.1);
+  let hy = hook.y;
+  if (line.stage === 'out') hy += Math.sin(time * 2 + tip.x) * 0.03;
+  g.quadraticCurveTo(v.sx(mx), v.sy(my), v.sx(hook.x), v.sy(hy));
+  g.stroke();
+  // (Flying out: a whoosh of a line behind it.)
+  if (line.stage === 'fly') {
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = Math.max(2, s * 0.08);
+    g.beginPath();
+    g.moveTo(v.sx(tip.x), v.sy(tip.y));
+    g.lineTo(v.sx(hook.x), v.sy(hy));
+    g.stroke();
+  }
+  const r = 0.08 * s;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(v.sx(hook.x), v.sy(hy), r, 0, Math.PI);
+  g.fill();
+  g.fillStyle = '#e63946';
+  g.beginPath();
+  g.arc(v.sx(hook.x), v.sy(hy), r, Math.PI, 0);
+  g.fill();
+}
 // A piece of a dock (or a building): where its body is now.
 export function piece(g, v, t, pos, angle) {
   const p = t.piece;
@@ -264,7 +472,59 @@ export function piece(g, v, t, pos, angle) {
   const w = p.w * s;
   const h = p.h * s;
   const worn = 1 - Math.max(0, t.hp) / t.max;
-  if (p.shape === 'ball') {
+  if (p.shape === 'hull') {
+    // A boat: painted hull, a white stripe, the gunwale along the top.
+    const c = HULLS[(p.boat || 0) % HULLS.length];
+    const hull = () => {
+      g.beginPath();
+      g.moveTo(-w / 2, -h / 2);
+      g.lineTo(w / 2, -h / 2);
+      g.lineTo(w / 2 - 0.35 * s, h / 2);
+      g.lineTo(-w / 2 + 0.55 * s, h / 2);
+      g.closePath();
+    };
+    hull();
+    g.fillStyle = c;
+    g.fill();
+    g.save();
+    hull();
+    g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.fillRect(-w / 2, -h / 2 + h * 0.3, w, h * 0.13);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(-w / 2, h * 0.18, w, h);
+    g.restore();
+    g.fillStyle = '#8a5a2b';
+    g.fillRect(-w / 2 - s * 0.04, -h / 2 - s * 0.04, w + s * 0.08, s * 0.14);
+    // (Portholes.)
+    g.fillStyle = '#e9f5ff';
+    g.strokeStyle = '#ffd166';
+    g.lineWidth = Math.max(1, s * 0.03);
+    for (let k = -1; k <= 1; k += 2) {
+      g.beginPath();
+      g.arc(k * w * 0.22, -h * 0.02, s * 0.09, 0, TAU);
+      g.fill();
+      g.stroke();
+    }
+  } else if (p.shape === 'ladder') {
+    // A ladder: two rails, rungs every foot.
+    g.strokeStyle = '#8a5a2b';
+    g.lineCap = 'round';
+    g.lineWidth = Math.max(1.5, s * 0.07);
+    g.beginPath();
+    for (const x of [-w * 0.38, w * 0.38]) {
+      g.moveTo(x, -h / 2 - s * 0.1);
+      g.lineTo(x, h / 2);
+    }
+    g.stroke();
+    g.lineWidth = Math.max(1, s * 0.05);
+    g.beginPath();
+    for (let y = h / 2 - s * 0.2; y > -h / 2; y -= s * 0.3) {
+      g.moveTo(-w * 0.38, y);
+      g.lineTo(w * 0.38, y);
+    }
+    g.stroke();
+  } else if (p.shape === 'ball') {
     // A barrel, from the end: hoops.
     g.fillStyle = '#a0662f';
     g.beginPath();
@@ -314,6 +574,20 @@ export function piece(g, v, t, pos, angle) {
         }
         g.stroke();
       }
+    } else if (t.mat === 'ice') {
+      // Ice: pale blue, see-through, a white glint and frosty edges.
+      g.fillStyle = 'rgba(205,240,255,0.88)';
+      g.fillRect(-w / 2, -h / 2, w, h);
+      g.fillStyle = 'rgba(150,210,240,0.5)';
+      g.fillRect(-w / 2, h * 0.15, w, h * 0.35);
+      g.strokeStyle = 'rgba(255,255,255,0.95)';
+      g.lineWidth = Math.max(1, s * 0.05);
+      g.beginPath();
+      g.moveTo(-w * 0.3, -h * 0.28);
+      g.lineTo(-w * 0.05, -h * 0.28);
+      g.moveTo(-w * 0.3, -h * 0.12);
+      g.lineTo(-w * 0.18, -h * 0.12);
+      g.stroke();
     } else if (t.mat === 'glass') {
       g.fillStyle = 'rgba(190,235,255,0.55)';
       g.fillRect(-w / 2, -h / 2, w, h);
@@ -334,7 +608,7 @@ export function piece(g, v, t, pos, angle) {
         g.fill();
       }
     }
-    g.strokeStyle = t.mat === 'glass' ? '#8fd3ef' : 'rgba(40,25,10,0.55)';
+    g.strokeStyle = t.mat === 'glass' ? '#8fd3ef' : t.mat === 'ice' ? '#7cc6ea' : 'rgba(40,25,10,0.55)';
     g.lineWidth = Math.max(1, s * 0.04);
     g.strokeRect(-w / 2, -h / 2, w, h);
   }
@@ -412,13 +686,19 @@ export function fisherman(g, v, t, pos, angle, time = 0) {
   };
 
   // Where his hands are, for what he's doing.
-  const stride = t.moving ? Math.sin(t.walk * 9) : 0;
+  const climb = t.climbing && !t.stunned;
+  const stride = t.moving && !climb ? Math.sin(t.walk * 9) : 0;
+  const reach = climb ? Math.sin(t.walk * 8) : 0;
   const wig = Math.sin(time * 22 + seed) * H * 0.03;
   const sip = act === 'tea' && (time * 0.35 + seed * 0.13) % 1 > 0.72;
   const swish = Math.sin(time * 4 + seed) * W * 0.25;
   let front = [W * 0.36, Y(0.62)];
   let back = [-W * 0.36, Y(0.62)];
-  if (t.panic) {
+  if (climb) {
+    // Up (or down) a ladder, hand over hand.
+    front = [W * 0.2, Y(0.08 + 0.1 * reach)];
+    back = [-W * 0.12, Y(0.08 - 0.1 * reach)];
+  } else if (t.panic) {
     front = [W * 0.55, Y(0.06) + wig];
     back = [-W * 0.5, Y(0.08) - wig];
   } else if (alarm) {
@@ -427,9 +707,14 @@ export function fisherman(g, v, t, pos, angle, time = 0) {
   } else if (t.moving) {
     front = [W * 0.28 + stride * W * 0.22, Y(0.62)];
     back = [-W * 0.28 - stride * W * 0.22, Y(0.62)];
-  } else if (act === 'fish') {
+  } else if (act === 'fish' || act === 'cast') {
     front = [W * 0.5, Y(0.5)];
     back = [W * 0.18, Y(0.58)];
+    if (act === 'cast' && t.line?.stage === 'wind') {
+      // (Winding up: arms back over his shoulder.)
+      front = [-W * 0.05, Y(0.2)];
+      back = [-W * 0.2, Y(0.26)];
+    }
   } else if (act === 'tea') {
     front = sip ? [W * 0.42, Y(0.27)] : [W * 0.36, Y(0.5)];
   } else if (act === 'read') {
@@ -461,10 +746,11 @@ export function fisherman(g, v, t, pos, angle, time = 0) {
   arm(back, -1);
   for (const d of [-1, 1]) {
     const sw = stride * d * W * 0.18;
+    const lift = climb ? Math.max(0, reach * d) * H * 0.12 : 0;
     g.fillStyle = cap ? '#14213d' : '#2b4c7e';
-    g.fillRect(d * W * 0.15 - W * 0.11 + sw, Y(0.74), W * 0.22, Y(0.93) - Y(0.74));
+    g.fillRect(d * W * 0.15 - W * 0.11 + sw, Y(0.74), W * 0.22, Y(0.93) - Y(0.74) - lift);
     g.fillStyle = cap ? '#111111' : '#2f3e46';
-    rrect(g, d * W * 0.15 - W * 0.12 + sw, Y(0.9), W * 0.32, H * 0.1, H * 0.035);
+    rrect(g, d * W * 0.15 - W * 0.12 + sw, Y(0.9) - lift, W * 0.32, H * 0.1, H * 0.035);
     g.fill();
   }
   // The coat.
@@ -646,7 +932,34 @@ export function fisherman(g, v, t, pos, angle, time = 0) {
   }
 
   // What he's holding.
-  if (act === 'fish') {
+  if (act === 'cast') {
+    // His rod: forward, the line out from its tip (drawn with the world);
+    // or, winding up, back over his shoulder.
+    const [ax, ay] = back;
+    const k = t.line?.stage === 'wind' ? Math.min(1, t.line.k * 1.6) : 0;
+    const fwd = [W * 0.5 + ROD.x * s, Y(0.5) - ROD.y * s];
+    const bk = [-W * 0.3 - 0.9 * s, Y(0.5) - 1.55 * s];
+    const tip = [fwd[0] + (bk[0] - fwd[0]) * k, fwd[1] + (bk[1] - fwd[1]) * k];
+    g.strokeStyle = '#7b4a1e';
+    g.lineWidth = Math.max(1.5, s * 0.045);
+    g.beginPath();
+    g.moveTo(ax - W * 0.1, ay + H * 0.04);
+    g.lineTo(tip[0], tip[1]);
+    g.stroke();
+    // (A reel on it.)
+    g.fillStyle = '#5c677d';
+    g.beginPath();
+    g.arc(ax + (tip[0] - ax) * 0.12, ay + (tip[1] - ay) * 0.12, Math.max(1.5, s * 0.07), 0, TAU);
+    g.fill();
+    if (k > 0) {
+      g.strokeStyle = 'rgba(255,255,255,0.85)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(tip[0], tip[1]);
+      g.lineTo(tip[0] - 0.05 * s, tip[1] + 0.4 * s);
+      g.stroke();
+    }
+  } else if (act === 'fish') {
     const [ax, ay] = back;
     const tip = [W * 0.5 + 1.5 * s, Y(0.5) - 1.05 * s];
     g.strokeStyle = '#7b4a1e';

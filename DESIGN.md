@@ -659,7 +659,7 @@ back than the one before, and ten ball buddies a round take their turn.
 The fish are mad at the fishermen. A slingshot on the beach, a queue of
 fish waiting their turn behind it, and out over the water the fishermen's
 docks, piers, shacks and lighthouses -- knock them down and dunk every
-fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
+fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
 
 - **The story** (`story.js`): the first time in, six picture pages tell why
   the fish are mad -- the reef they lived on, the fishermen building their
@@ -710,6 +710,34 @@ fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
   panics (a "!") and a walker runs for it, fast, the other way, as far as
   his beat goes. Hit, tipped or with nothing under him, he stops walking
   and falls like anything else.
+- **The harbour comes to life** (levels 16 to 30, `world.js`), one new
+  thing at a time, each with a tip the first time (`tip`), and most of
+  them together in the last:
+  - *Casting* (16): a fisherman with a rod casts out over and over (`CAST`:
+    winds up, the line flies out, sits, is reeled in). While it's flying,
+    the line -- rod tip to hook -- catches any fish it meets ("Hooked!"):
+    reeled in and tossed back. Shoot between casts, or over.
+  - *Ladders* (17): a ladder up the side to the next storey, and a
+    fisherman whose beat goes up it (`route`). Climbers run for the far end
+    of their route when a fish comes, up or down the ladder; knock the
+    ladder over while he's on it and he falls. (Fishermen don't collide
+    with ladders: they're on them.)
+  - *Boats* (18): a hull (kinematic: it sails to and fro on its own,
+    eased in, bobbing) with fishermen and cabins aboard, riding along by
+    friction. Hole the hull ("SUNK!") and it goes, and everyone aboard
+    goes in.
+  - *Nets* (19) hung to dry between two posts catch a fish dropping into
+    them ("Netted!"); one flying straight at them hits a post. Knock a post
+    over and down they come; hit them hard enough -- more than `TEAR`'s
+    push or speed: an anglerfish, a puffed-up puffer, a darting zip -- and
+    the fish rips right through ("RIPPED!"), slowed, leaving rags. From 25
+    some are *hoisted*: hauled up and let down on pulleys, over and over
+    (`lift`), and catch nothing while they're down.
+  - *The crane* (20): fixed on its own pier, a crate (or a stone) hanging
+    off its jib on a rope -- hit it and it swings into things.
+  - *Ice* (23): floats, light and very slippery.
+  Walkers and anyone on a boat glide just off their floor: after the level
+  settles, their routes are lifted onto the floors as they actually lie.
 - **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily)
   and stone (sinks, heavy, hard to break). Every piece and fisherman has
   hit points -- scaled by size -- that a hard knock takes away (the push of
@@ -734,7 +762,8 @@ fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
 - **Checked:** `tools/mad-fish-solve.mjs` plays every level greedily (the
   best of a spread of angles and pulls for each fish, the trick near the
   fishermen) to check each can be won with the fish it gives, and how
-  easily. Tuned so no level falls to most first shots.
+  easily -- on levels where things move, waiting a second or two first,
+  too. Tuned so no level falls to most first shots.
 - **The hornpipe** (`hornpipe` in `js/lib/audio.js`, written for the
   arcade): a sea dance in G, sixteen bars of quavers with a little swing,
   on a squeezebox (two reeds a hair apart, through a soft filter), a tuba

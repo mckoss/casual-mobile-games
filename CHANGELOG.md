@@ -6,6 +6,21 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.131.0
+- Mad Fish: fifteen new levels, thirty in all, and the harbour comes to
+  life:
+  - fishermen casting their lines out -- a line flying out catches the
+    fish it meets;
+  - ladders up to the top storeys, with fishermen who climb them to get
+    away (knock the ladder down and down they come);
+  - boats sailing to and fro with fishermen aboard -- hole one and it
+    sinks;
+  - nets hung out to dry that catch fish -- unless a big fish, or a fast
+    one, rips right through -- and nets hauled up and down on pulleys;
+  - a harbour crane with a crate swinging on its rope, and a winter
+    harbour of slippery ice.
+  Each new thing comes with a word about it the first time.
+
 ## 1.130.0
 - The Chopping Game: a hundred surprises frozen in the ice now, not twenty
   -- a bear, a fire engine, a strawberry, a kite, a giraffe, a castle, a

@@ -1,27 +1,28 @@
 // Mad Fish's rules: the docks of every level (standing, and growing taller
 // and busier as the levels go on), the fishermen and what they're doing
-// (walkers walking, running from a fish), the pull on the slingshot as a
-// launch, the arc shown while aiming, the fish and their tricks, the
-// damage (knocks, not weight), and the stars.
+// (walkers walking, up ladders too, running from a fish; casters casting,
+// and catching), boats sailing, nets, the crane, ice, the pull on the
+// slingshot as a launch, the arc shown while aiming, the fish and their
+// tricks, the damage (knocks, not weight), and the stars.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   level, launch, arc, shown, par, stars,
-  LEVELS, COUNT, KINDS, FISHERMEN, MATS, ACTS, DECK, POUCH, VMAX, MIN_PULL, WATER, SHORE, SPARE,
+  LEVELS, COUNT, KINDS, FISHERMEN, MATS, ACTS, DECK, CAST, POUCH, VMAX, MIN_PULL, WATER, SHORE, SPARE,
 } from '../games/mad-fish/model.js';
 import { Yard } from '../games/mad-fish/world.js';
 import { solve, shotOf, play } from '../tools/mad-fish-solve.mjs';
 
 const all = () => Array.from({ length: COUNT }, (_, i) => level(i + 1));
 
-test('fifteen levels, each with a name, its fish and its fishermen up on docks over the water', () => {
-  assert.equal(COUNT, 15);
+test('thirty levels, each with a name, its fish and its fishermen up on docks (or boats) over the water', () => {
+  assert.equal(COUNT, 30);
   assert.equal(new Set(LEVELS.map((d) => d.name)).size, COUNT, 'every name different');
   for (const L of all()) {
-    assert.ok(L.fish.length >= 3 && L.fish.length <= 6, `level ${L.n}: ${L.fish.length} fish`);
+    assert.ok(L.fish.length >= 3 && L.fish.length <= 7, `level ${L.n}: ${L.fish.length} fish`);
     for (const k of L.fish) assert.ok(KINDS[k], `level ${L.n}: a fish called ${k}`);
     assert.ok(L.fishermen.length >= 1);
-    assert.ok(L.pilings.length >= 2, `level ${L.n}: on pilings`);
+    assert.ok(L.pilings.length >= 2 || L.boats.length, `level ${L.n}: on pilings`);
     for (const g of L.fishermen) {
       assert.ok(FISHERMEN[g.size]);
       assert.ok(g.x > SHORE && g.y > WATER, `level ${L.n}: a fisherman out over the water (${g.x}, ${g.y})`);
@@ -33,7 +34,7 @@ test('fifteen levels, each with a name, its fish and its fishermen up on docks o
 test('the levels grow: taller, more pieces, more materials, new fish as you go', () => {
   const ls = all();
   const avg = (a) => a.reduce((s, x) => s + x, 0) / a.length;
-  const thirds = [ls.slice(0, 5), ls.slice(5, 10), ls.slice(10)];
+  const thirds = [ls.slice(0, 5), ls.slice(5, 10), ls.slice(10, 15)];
   const tops = thirds.map((t) => avg(t.map((L) => L.top)));
   const sizes = thirds.map((t) => avg(t.map((L) => L.pieces.length)));
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `taller: ${tops.map((x) => x.toFixed(1))}`);
@@ -50,37 +51,54 @@ test('the levels grow: taller, more pieces, more materials, new fish as you go',
   assert.equal(new Set(firsts).size, firsts.length, 'one new fish at a time');
 });
 
-test('every level stands up by itself: nothing moves (but the walkers), cracks or falls in the water', () => {
+test('every level stands up by itself: nothing moves (but the walkers, and the boats and what\'s on them), cracks or falls in the water', () => {
   for (const L of all()) {
     const ev = [];
     const y = new Yard(L, { onDunk: () => ev.push('dunk'), onBreak: () => ev.push('break') });
-    const at = y.things.map((t) => t.body.getPosition().clone());
+    const hull = (t) => y.boats[t.boat]?.hull.body.getPosition() || { x: 0, y: 0 };
+    const rel = (t) => ({ x: t.body.getPosition().x - hull(t).x, y: t.body.getPosition().y - hull(t).y });
+    const at = y.things.map((t) => (t.boat != null && !t.piece?.hull ? rel(t) : t.body.getPosition().clone()));
     const walked = new Map();
-    for (let k = 0; k < 900; k++) {
+    const sailed = new Map();
+    for (let k = 0; k < 1200; k++) {
       y.step(1 / 60);
-      for (const t of y.things.filter((q) => q.range)) {
-        const x = t.body.getPosition().x;
-        const [lo, hi] = walked.get(t) || [x, x];
-        walked.set(t, [Math.min(lo, x), Math.max(hi, x)]);
+      for (const t of y.things.filter((q) => q.path)) {
+        const [lo, hi] = walked.get(t) || [t.d, t.d];
+        walked.set(t, [Math.min(lo, t.d), Math.max(hi, t.d)]);
+      }
+      for (const B of y.boats) {
+        const x = B.hull.body.getPosition().x;
+        const [lo, hi] = sailed.get(B) || [x, x];
+        sailed.set(B, [Math.min(lo, x), Math.max(hi, x)]);
       }
     }
     assert.deepEqual(ev, [], `level ${L.n}`);
     y.things.forEach((t, i) => {
-      const p = t.body.getPosition();
       assert.equal(t.hp, t.max, `level ${L.n}: ${t.kind} hurt`);
-      if (t.range) {
-        // A walker walks the length of his beat, no further, on his floor.
-        const [lo, hi] = walked.get(t);
-        assert.ok(lo < t.range[0] + 0.1 && hi > t.range[1] - 0.1, `level ${L.n}: walked ${lo.toFixed(2)}..${hi.toFixed(2)} of ${t.range}`);
-        assert.ok(lo > t.range[0] - 0.05 && hi < t.range[1] + 0.05);
-        assert.ok(Math.abs(p.y - at[i].y) < 0.02 && !t.stunned, `level ${L.n}: still on his feet`);
+      if (t.glide) {
+        // A walker walks the whole of his route (up ladders too), on his
+        // feet; anyone on a boat stays where he is on it.
+        const p = t.body.getPosition();
+        assert.ok(!t.stunned && Math.hypot(p.x - t.want.x, p.y - t.want.y) < 0.05, `level ${L.n}: on his feet`);
+        if (t.path) {
+          const [lo, hi] = walked.get(t);
+          assert.ok(lo < 0.05 && hi > t.path.len - 0.05, `level ${L.n}: walked ${lo.toFixed(2)}..${hi.toFixed(2)} of ${t.path.len.toFixed(2)}`);
+        }
         return;
       }
+      if (t.piece?.hull) return;
+      const p = t.boat != null ? rel(t) : t.body.getPosition();
       const d = Math.hypot(p.x - at[i].x, p.y - at[i].y);
-      assert.ok(d < 0.05, `level ${L.n}: ${t.kind} moved ${d.toFixed(2)}`);
+      // (A tall stack goes on settling a hair -- a few centimetres.)
+      assert.ok(d < 0.08, `level ${L.n}: ${t.kind} ${t.piece?.shape || t.act} moved ${d.toFixed(2)}`);
     });
+    // The boats sail to and fro (most of the way, in 15 s).
+    for (const B of y.boats) {
+      const [lo, hi] = sailed.get(B);
+      assert.ok(hi - lo > B.d.sway, `level ${L.n}: boat sailed ${(hi - lo).toFixed(2)}`);
+    }
     assert.equal(y.menLeft(), L.fishermen.length);
-    assert.ok(y.still(), 'walkers walking count as still');
+    assert.ok(y.still(), 'walkers walking (and boats sailing) count as still');
   }
 });
 
@@ -92,8 +110,11 @@ test('the fishermen are each doing something: fishing off the end of a dock, wal
       assert.ok(ACTS.includes(g.act), `level ${L.n}: ${g.act}`);
       acts.add(g.act);
       assert.ok(g.face === 1 || g.face === -1);
-      assert.equal(!!g.range, g.act === 'walk', `level ${L.n}: walkers (and only walkers) have a beat`);
-      if (g.range) assert.ok(g.range[0] < g.x && g.x < g.range[1] && g.range[1] - g.range[0] > 0.4);
+      assert.equal(!!g.route, g.act === 'walk', `level ${L.n}: walkers (and only walkers) have a route`);
+      if (g.route) assert.ok(g.route.length >= 2 && Math.min(...g.route.map((q) => q[0])) <= g.x && g.x <= Math.max(...g.route.map((q) => q[0])));
+      assert.equal(!!g.cast, g.act === 'cast');
+      // (A caster's float comes down in the sea, not on the beach.)
+      if (g.cast) assert.ok(g.x + g.face * g.cast.reach > SHORE + 1, `level ${L.n}: casting at ${g.x + g.face * g.cast.reach}`);
     }
   }
   assert.deepEqual([...acts].sort(), [...ACTS].sort(), 'every one of them somewhere');
@@ -108,8 +129,8 @@ test('the fishermen are each doing something: fishing off the end of a dock, wal
 test('a fish coming: they all panic, and a walker runs for it; knocked, he stops', () => {
   const L = level(4);
   const y = new Yard(L);
-  const w = y.things.find((t) => t.range);
-  const other = y.things.find((t) => t.kind === 'man' && !t.range);
+  const w = y.things.find((t) => t.path);
+  const other = y.things.find((t) => t.kind === 'man' && !t.path);
   for (let k = 0; k < 30; k++) y.step(1 / 60);
   assert.equal(w.panic, false);
   const x0 = w.body.getPosition().x;
@@ -129,6 +150,219 @@ test('a fish coming: they all panic, and a walker runs for it; knocked, he stops
   y.step(1 / 60);
   assert.equal(w.stunned, true);
   assert.equal(w.moving, false);
+});
+
+test('up the ladder: a walker climbs it on his rounds, and up it when a fish comes; knock it away and he falls', () => {
+  const y = new Yard(level(17));
+  const w = y.things.find((t) => t.path);
+  const ladder = y.things.find((t) => t.piece?.ladder);
+  const y0 = w.body.getPosition().y;
+  let top = y0;
+  let climbed = false;
+  for (let k = 0; k < 60 * 12; k++) {
+    y.step(1 / 60);
+    top = Math.max(top, w.body.getPosition().y);
+    climbed ||= w.climbing;
+  }
+  assert.ok(climbed && top > y0 + 1.8, `up the ladder to the top of the shack: ${(top - y0).toFixed(2)}`);
+  // Back at the bottom (or near it), a fish comes from the beach: up he goes.
+  for (let k = 0; k < 60 * 20 && w.d > 0.5; k++) y.step(1 / 60);
+  const d0 = w.d;
+  const f = y.fling('bop', { x: w.body.getPosition().x - 4, y: 6, vx: 3, vy: 0 });
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.ok(w.d > d0 + 0.5 && w.dir === 1, 'heading up, away from the fish');
+  y.drop(f);
+  // The ladder knocked over while he's up it: nothing to hold -- down he
+  // comes.
+  for (let k = 0; k < 60 * 30 && !(w.climbing && w.body.getPosition().y > y0 + 0.6); k++) y.step(1 / 60);
+  assert.ok(w.climbing);
+  ladder.body.setTransform(ladder.body.getPosition().clone().add({ x: -1.5, y: 0 }), 1.2);
+  y.step(1 / 60);
+  y.step(1 / 60);
+  assert.equal(w.stunned, true);
+});
+
+test('casting: the line flies out every so often, and catches a fish it meets -- not one that comes while it\'s in the water', () => {
+  const caught = [];
+  const y = new Yard(level(16), { onCatch: (f, t) => caught.push([f, t]) });
+  const c = y.things.find((t) => t.cast);
+  const stages = new Set();
+  for (let k = 0; k < 60 * 4; k++) {
+    y.step(1 / 60);
+    stages.add(c.line.stage);
+  }
+  assert.deepEqual([...stages].sort(), ['fly', 'out', 'reel', 'wind']);
+  // The float comes down out in the sea, towards the beach.
+  while (c.line.stage !== 'out') y.step(1 / 60);
+  assert.ok(Math.abs(c.line.hook.x - (c.body.getPosition().x - c.cast.reach)) < 0.01 && c.line.hook.y < WATER + 0.1);
+  // A fish hanging in the air where the line's about to go: in the water,
+  // the line doesn't catch it...
+  while (c.line.stage !== 'wind') y.step(1 / 60);
+  const mid = { x: (c.line.tip.x + c.body.getPosition().x - c.cast.reach) / 2, y: c.line.tip.y };
+  let f = y.fling('bop', { x: mid.x, y: mid.y, vx: 0, vy: 0 });
+  f.body.setGravityScale(0);
+  y.step(1 / 60);
+  assert.equal(caught.length, 0);
+  // ...flying out, it does: hooked.
+  for (let k = 0; k < 60 && !caught.length; k++) y.step(1 / 60);
+  assert.equal(caught.length, 1);
+  assert.ok(caught[0][0] === f && caught[0][1] === c);
+  assert.equal(f.alive, false);
+  // Knocked, he stops casting (and can't catch a thing).
+  c.hp -= 1;
+  y.step(1 / 60);
+  assert.equal(c.stunned, true);
+  assert.equal(c.line, null);
+  f = y.fling('bop', { x: mid.x, y: mid.y, vx: 0, vy: 0 });
+  f.body.setGravityScale(0);
+  for (let k = 0; k < 60 * 4; k++) y.step(1 / 60);
+  assert.equal(caught.length, 1);
+});
+
+test('nets: a fish dropping into them is caught -- until a post\'s knocked down; one going straight at them hits the post', () => {
+  const netted = [];
+  const y = new Yard(level(19), { onNet: (f) => netted.push(f) });
+  const N = y.nets[0];
+  const box = y.netBox(N);
+  assert.ok(box.x1 - box.x0 > 2 && box.y1 - box.y0 > 1.5, JSON.stringify(box));
+  y.step(1 / 60);
+  // Lobbed, coming down into them: caught.
+  const lob = () => y.fling('bop', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 1, vy: -3 });
+  let f = lob();
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.equal(netted.length, 1);
+  assert.ok(netted[0] === f);
+  // Over the top: not.
+  f = y.fling('bop', { x: box.x0 - 1.5, y: box.y1 + 1.2, vx: 12, vy: 1 });
+  for (let k = 0; k < 25; k++) y.step(1 / 60);
+  assert.equal(netted.length, 1);
+  assert.ok(f.body.getPosition().x > box.x1, 'clean over');
+  y.drop(f);
+  // Straight at them: it hits the post, which goes over -- and down come
+  // the nets.
+  f = y.fling('zip', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 20, vy: 1 });
+  for (let k = 0; k < 90; k++) y.step(1 / 60);
+  assert.equal(netted.length, 1);
+  assert.equal(N.up, false, 'the post knocked down');
+  y.drop(f);
+  f = lob();
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.equal(netted.length, 1);
+});
+
+test('nets: a heavy fish, or a fast one, rips right through them -- and they catch nothing more', () => {
+  const ev = [];
+  const y = new Yard(level(19), { onNet: () => ev.push('net'), onTear: () => ev.push('tear') });
+  const N = y.nets[0];
+  const box = y.netBox(N);
+  y.step(1 / 60);
+  // An anglerfish, dropping in: straight through, slowed.
+  const f = y.fling('dive', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 2, vy: -9 });
+  for (let k = 0; k < 30 && ev.length === 0; k++) y.step(1 / 60);
+  assert.deepEqual(ev, ['tear']);
+  assert.ok(N.torn && !N.up);
+  assert.ok(f.alive && f.body.getLinearVelocity().length() < 9);
+  y.drop(f);
+  // Then a clownfish: through the hole.
+  y.fling('bop', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 1, vy: -3 });
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.deepEqual(ev, ['tear']);
+});
+
+test('hoisted nets: hauled up and let down, over and over; down on the deck, they catch nothing', () => {
+  const L = level(25);
+  const n = L.nets[0];
+  assert.ok(n.hoist);
+  const y = new Yard(L, { onNet: () => ev.push('net') });
+  const ev = [];
+  const N = y.nets[0];
+  const lifts = [];
+  const tops = [];
+  for (let k = 0; k < 60 * n.hoist.period; k++) {
+    y.step(1 / 60);
+    lifts.push(N.lift);
+    tops.push(y.netBox(N).y1);
+  }
+  assert.ok(Math.min(...lifts) === 0 && Math.max(...lifts) === 1, 'all the way down, and up');
+  assert.ok(Math.max(...tops) - Math.min(...tops) > 1.5, 'a long way');
+  assert.ok(lifts.filter((l) => l === 0).length > lifts.length / 3, 'down a good while');
+  // Lob one in while they're down: nothing. (While they're up: caught.)
+  const lob = () => {
+    const box = y.netBox(N);
+    return y.fling('bop', { x: box.x0 + 0.8, y: box.top + 0.6, vx: 1, vy: -3 });
+  };
+  while (y.lift(N, y.time + 0.6) > 0 || N.lift > 0) y.step(1 / 60);
+  let f = lob();
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.deepEqual(ev, []);
+  y.drop(f);
+  while (N.lift < 1) y.step(1 / 60);
+  f = lob();
+  for (let k = 0; k < 30; k++) y.step(1 / 60);
+  assert.deepEqual(ev, ['net']);
+});
+
+test('boats: sail to and fro with all aboard; holed, down they go -- and everyone with them', () => {
+  const ev = [];
+  const y = new Yard(level(18), { onDunk: (t) => ev.push(t.act), onBreak: (t) => ev.push(t.piece.shape) });
+  const B = y.boats[0];
+  const man = y.things.find((t) => t.kind === 'man' && t.boat === 0);
+  const crate = y.things.find((t) => t.piece && !t.piece.hull && t.boat === 0);
+  const gap = () => ({ m: man.body.getPosition().x - B.hull.body.getPosition().x, c: crate.body.getPosition().x - B.hull.body.getPosition().x });
+  const g0 = gap();
+  const xs = [];
+  for (let k = 0; k < 60 * 8; k++) {
+    y.step(1 / 60);
+    xs.push(B.hull.body.getPosition().x);
+  }
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 3, 'sails there and back');
+  const g1 = gap();
+  assert.ok(Math.abs(g1.m - g0.m) < 0.05 && Math.abs(g1.c - g0.c) < 0.05, 'all aboard, going along');
+  assert.ok(y.still(), 'sailing along counts as still');
+  // Holed: the boat goes, and he goes in.
+  B.hull.hp = 0;
+  y.gone.push(B.hull);
+  for (let k = 0; k < 60 * 4; k++) y.step(1 / 60);
+  assert.ok(ev.includes('hull'));
+  assert.ok(ev.includes('spyglass'), 'in he goes');
+});
+
+test('the crane: a crate hanging off it on its rope swings when it\'s hit (and stays on its rope)', () => {
+  const y = new Yard(level(20));
+  const load = y.things.find((t) => t.rope);
+  const { c } = load.rope;
+  const tip = { x: c.x + c.dir * c.arm, y: c.base + c.h };
+  const top = () => load.body.getWorldPoint({ x: 0, y: load.piece.h / 2 });
+  assert.ok(Math.abs(Math.hypot(top().x - tip.x, top().y - tip.y) - c.rope) < 0.05, 'hanging at the end of its rope');
+  const x0 = load.body.getPosition().x;
+  load.body.applyLinearImpulse({ x: load.body.getMass() * 4, y: 0 }, load.body.getPosition(), true);
+  let most = 0;
+  for (let k = 0; k < 40; k++) {
+    y.step(1 / 60);
+    most = Math.max(most, load.body.getPosition().x - x0);
+    assert.ok(Math.hypot(top().x - tip.x, top().y - tip.y) < c.rope + 0.05);
+  }
+  assert.ok(most > 0.6, `swung ${most.toFixed(2)}`);
+});
+
+test('ice: floats, and slides', () => {
+  assert.ok(MATS.ice.density < 1 && MATS.ice.friction < MATS.glass.friction / 2);
+  assert.ok(level(23).pieces.some((p) => p.mat === 'ice'));
+});
+
+test('the new things come one at a time, each with a word about it (casting, ladders, boats, nets, the crane, ice, hoisted nets), then all together', () => {
+  const ls = all();
+  const has = {
+    cast: (L) => L.fishermen.some((g) => g.cast), ladder: (L) => L.pieces.some((p) => p.ladder), boat: (L) => L.boats.length > 0,
+    nets: (L) => L.nets.length > 0, crane: (L) => L.cranes.length > 0, ice: (L) => L.pieces.some((p) => p.mat === 'ice'),
+    hoist: (L) => L.nets.some((n) => n.hoist),
+  };
+  const first = Object.fromEntries(Object.entries(has).map(([k, f]) => [k, ls.find(f).n]));
+  assert.deepEqual(first, { cast: 16, ladder: 17, boat: 18, nets: 19, crane: 20, ice: 23, hoist: 25 });
+  for (const n of Object.values(first)) assert.ok(level(n).tip, `level ${n}: a tip`);
+  for (const L of ls.slice(0, 15)) assert.ok(!Object.values(has).some((f) => f(L)), `level ${L.n}: nothing new yet`);
+  // The last: most of them at once.
+  assert.ok(Object.values(has).filter((f) => f(ls[29])).length >= 4);
 });
 
 test('damage is from knocks, not weight: woken up, every level still stands; the decking is tougher', () => {

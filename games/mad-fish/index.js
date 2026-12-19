@@ -107,6 +107,9 @@ export function mount(root, ctx, sub) {
           showTip(`<b style="color:${KINDS[kind].ink || KINDS[kind].colors[0]}">New fish: ${KINDS[kind].name}!</b> ${KINDS[kind].about}`);
         } else if (n === 1 && play?.yard.fish.length === 0) {
           showTip('Pull back on the slingshot, aim, and <b>let go</b>!');
+        } else if (L.tip && play?.yard.fish.length === 0) {
+          // (Something new on this level: what to watch out for.)
+          showTip(L.tip);
         }
       },
       onShot: () => {

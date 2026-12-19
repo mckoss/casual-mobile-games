@@ -3,7 +3,7 @@
 // letting go, the trick on a tap in flight, the turns -- fish after fish
 // till every fisherman's in the sea, or the fish have all gone -- and the
 // splashes, splinters and points.
-import { POUCH, BAND, WATER, BEACH, SEABED, KINDS, MATS, FISHERMEN, SPARE, launch, arc, shown } from './model.js';
+import { POUCH, BAND, WATER, BEACH, SEABED, SHORE, KINDS, MATS, FISHERMEN, SPARE, launch, arc, shown } from './model.js';
 import { Yard } from './world.js';
 import * as D from './draw.js';
 
@@ -26,6 +26,9 @@ export class Play {
       onBreak: (t) => this.broke(t),
       onDunk: (t) => this.dunked(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
+      onCatch: (f, t) => this.caught(f, t),
+      onNet: (f) => this.netted(f),
+      onTear: (f) => this.tore(f),
     });
     this.queue = L.fish.map((kind, k) => ({ kind, k, x: -1.3 - k * 1.05, hop: 0 }));
     this.loaded = null; // { kind, t0 }: in the pouch
@@ -220,9 +223,13 @@ export class Play {
   broke(t) {
     const pts = MATS[t.mat].points;
     this.score += pts;
-    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
-    this.burst(t.at.x, t.at.y, t.mat === 'glass' ? 16 : 10, colors, t.mat === 'glass' ? 4 : 3);
-    this.popup(t.at.x, t.at.y, `${pts}`, false);
+    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : t.mat === 'ice' ? ['#dff6ff', '#ffffff', '#a8dcf5'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
+    this.burst(t.at.x, t.at.y, t.mat === 'glass' || t.mat === 'ice' ? 16 : 10, colors, t.mat === 'glass' ? 4 : 3);
+    if (t.piece.hull) {
+      // A boat holed: down she goes.
+      this.splash(t.at.x, WATER, 1.6);
+      this.popup(t.at.x, WATER + 1.6, 'SUNK!', true);
+    } else this.popup(t.at.x, t.at.y, `${pts}`, false);
     this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' ? 'tile' : 'bump');
     this.hooks.onScore?.(this.score);
   }
@@ -238,6 +245,30 @@ export class Play {
     this.hooks.haptic?.(40);
     this.hooks.onScore?.(this.score);
     this.hooks.onDunk?.(this.yard.menLeft(), t);
+  }
+
+  // A fish caught on a line: reeled in, and tossed back in the sea.
+  caught(f, t) {
+    this.effects.push({ type: 'caught', kind: f.type, r: f.r, man: t, x: f.at.x, y: f.at.y, t0: this.time });
+    this.popup(f.at.x, f.at.y + 0.8, 'Hooked!', false);
+    this.hooks.sfx?.('twang');
+    this.hooks.haptic?.(20);
+  }
+
+  // A fish ripping right through the nets.
+  tore(f) {
+    this.score += 100;
+    this.popup(f.at.x, f.at.y + 0.8, 'RIPPED! 100', false);
+    this.hooks.onScore?.(this.score);
+    this.hooks.sfx?.('bump');
+    this.hooks.haptic?.(25);
+  }
+
+  // A fish caught in the nets: it wriggles free and drops in the sea.
+  netted(f) {
+    this.effects.push({ type: 'netted', kind: f.type, r: f.r, x: f.at.x, y: f.at.y, vy: 0, t0: this.time });
+    this.popup(f.at.x, f.at.y + 0.8, 'Netted!', false);
+    this.hooks.sfx?.('stick');
   }
 
   splash(x, y, k = 1, quiet = false) {
@@ -354,6 +385,37 @@ export class Play {
       e.x -= dt * 1.2; // (off to the shore)
       return age < 3.2;
     }
+    if (e.type === 'caught') {
+      // (Reeled in to his rod's tip, then flung back over the water.)
+      const m = e.man;
+      const tip = m.alive ? m.line?.tip || m.body.getPosition() : { x: e.x, y: e.y };
+      if (age < 0.7) {
+        const k = age / 0.7;
+        e.px = e.x + (tip.x - e.x) * k;
+        e.py = e.y + (tip.y - 0.5 - e.y) * k;
+      } else {
+        e.from ??= { x: e.px, y: e.py, to: Math.max(SHORE + 1, e.px + (m.face || -1) * 2.5) };
+        const k = (age - 0.7) / 0.7;
+        e.px = e.from.x + (e.from.to - e.from.x) * k;
+        e.py = e.from.y + (WATER - e.from.y) * k + Math.sin(k * Math.PI) * 1.5;
+        if (k >= 1) {
+          this.splash(e.px, WATER, 0.6, true);
+          return false;
+        }
+      }
+      return true;
+    }
+    if (e.type === 'netted') {
+      if (age > 1.2) {
+        e.vy -= 10 * dt;
+        e.y += e.vy * dt;
+        if (e.y < WATER) {
+          this.splash(e.x, WATER, 0.6, true);
+          return false;
+        }
+      }
+      return true;
+    }
     if (e.type === 'ring') return age < 0.9;
     if (e.type === 'text') return age < 1.4;
     return false;
@@ -377,6 +439,7 @@ export class Play {
     D.seaBack(g, v);
     D.seabed(g, v, t);
     for (const p of this.L.pilings) D.piling(g, v, p);
+    for (const c of this.L.cranes) D.crane(g, v, c);
     // The docks and the fishermen.
     for (const th of this.yard.things) {
       if (!th.alive) continue;
@@ -384,6 +447,34 @@ export class Play {
       const a = th.body.getAngle();
       if (th.kind === 'piece') D.piece(g, v, th, pos, a);
       else D.fisherman(g, v, th, pos, a, t);
+    }
+    // Ropes off the cranes, nets, and the lines cast out.
+    for (const th of this.yard.things) {
+      if (th.rope && th.alive) {
+        const c = th.rope.c;
+        D.rope(g, v, { x: c.x + c.dir * c.arm, y: c.base + c.h }, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
+      }
+    }
+    for (const N of this.yard.nets) {
+      const stand = [N.a, N.b].find((q) => q.alive && Math.abs(q.body.getAngle()) < 0.35);
+      D.net(g, v, this.yard.netBox(N), { up: N.up, torn: N.torn && N.stands !== false, hoist: !!N.n.hoist, time: t, heap: stand && { x: stand.body.getPosition().x, y: stand.body.getPosition().y - stand.piece.h / 2 } });
+    }
+    for (const th of this.yard.things) if (th.alive && th.line) D.castLine(g, v, th.line, t);
+    for (const e of this.effects) {
+      if (e.type === 'caught' && e.px != null) {
+        g.strokeStyle = 'rgba(255,255,255,0.85)';
+        g.lineWidth = 1;
+        const tip = e.man.line?.tip;
+        if (tip && this.time - e.t0 < 0.7) {
+          g.beginPath();
+          g.moveTo(v.sx(tip.x), v.sy(tip.y));
+          g.lineTo(v.sx(e.px), v.sy(e.py + e.r));
+          g.stroke();
+        }
+        D.fish(g, v, e.kind, e.px, e.py, e.r, -Math.PI / 2 + Math.sin(t * 20) * 0.4, t, { mood: 'worried' });
+      } else if (e.type === 'netted') {
+        D.fish(g, v, e.kind, e.x + Math.sin(t * 25) * 0.05, e.y, e.r, Math.sin(t * 18) * 0.5, t, { mood: 'worried' });
+      }
     }
     // Swimming for it.
     for (const e of this.effects) {

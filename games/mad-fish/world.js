@@ -5,14 +5,44 @@
 // strength, and breaks -- or, a fisherman, jumps in -- when that's used up.
 // The sea holds things up by how much of them is under (wood floats, stone
 // sinks) and slows them; a fisherman in it is dunked, and a fish that comes
-// down in it swims home. No drawing here: it runs in node too (the tests,
-// and tools/mad-fish-solve.mjs).
+// down in it swims home. Some fishermen fight back: a line cast out
+// catches a fish it meets, and so do nets hung up to dry. No drawing here:
+// it runs in node too (the tests, and tools/mad-fish-solve.mjs).
 import * as PL from './lib/planck.js';
-import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH } from './model.js';
+import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD, CLIMB, BOB } from './model.js';
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
+const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
+const JIB = 0.3; // a crane's jib, thick
+const TEAR = { push: 34, speed: 18 }; // a fish hitting a net this hard (kg m/s) or fast (m/s) rips through it
+
+// A walker's route as points (his middle, a hair above each floor), and
+// how far along it each one is.
+function path(route, h) {
+  const pts = route.map(([x, base]) => ({ x, y: base + h / 2 + 0.05 }));
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  return { pts, at, len: at.at(-1) };
+}
+// Where `d` along it is (and whether that's up or down a ladder).
+function along(P, d) {
+  d = Math.max(0, Math.min(P.len, d));
+  let i = 1;
+  while (i < P.pts.length - 1 && P.at[i] < d) i++;
+  const a = P.pts[i - 1];
+  const b = P.pts[i];
+  const k = (d - P.at[i - 1]) / Math.max(1e-9, P.at[i] - P.at[i - 1]);
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, up: Math.abs(b.y - a.y) > Math.abs(b.x - a.x) };
+}
+// The nearest point of segment a-b to p: how far.
+function gap(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+  return Math.hypot(p.x - a.x - dx * k, p.y - a.y - dy * k);
+}
 
 export class Yard {
   constructor(L, hooks = {}) {
@@ -36,26 +66,51 @@ export class Yard {
       b.createFixture(new PL.Box(p.w / 2, p.h / 2), { friction: 0.8 });
       b.setUserData({ kind: 'land' });
     }
+    // Cranes: a lattice tower on its own pier, and the jib.
+    this.cranes = L.cranes.map((c) => {
+      const b = this.world.createBody({ position: new PL.Vec2(c.x, c.base + c.h) });
+      b.createFixture(new PL.Box(0.25, (c.base + c.h - SEABED) / 2, new PL.Vec2(0, -(c.base + c.h - SEABED) / 2), 0), { friction: 0.8 });
+      b.createFixture(new PL.Box(c.arm / 2 + 0.25, JIB / 2, new PL.Vec2((c.dir * c.arm) / 2, JIB / 2), 0), { friction: 0.8 });
+      b.setUserData({ kind: 'land', crane: c });
+      return { c, body: b };
+    });
     for (const p of L.pieces) {
       const m = MATS[p.mat];
-      const b = this.world.createBody({ type: 'dynamic', position: new PL.Vec2(p.x, p.y) });
+      // (A boat's hull sails where it sails: nothing pushes it about.)
+      const b = this.world.createBody({ type: p.hull ? 'kinematic' : 'dynamic', position: new PL.Vec2(p.x, p.y) });
       let shape;
       if (p.shape === 'ball') shape = new PL.Circle(p.w / 2);
       else if (p.shape === 'roof') shape = new PL.Polygon([new PL.Vec2(-p.w / 2, -p.h / 2), new PL.Vec2(p.w / 2, -p.h / 2), new PL.Vec2(0, p.h / 2)]);
+      else if (p.shape === 'hull') shape = new PL.Polygon([new PL.Vec2(-p.w / 2 + 0.55, -p.h / 2), new PL.Vec2(p.w / 2 - 0.35, -p.h / 2), new PL.Vec2(p.w / 2, p.h / 2), new PL.Vec2(-p.w / 2, p.h / 2)]);
       else shape = new PL.Box(p.w / 2, p.h / 2);
-      b.createFixture(shape, { density: m.density, friction: m.friction, restitution: m.restitution });
-      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density: m.density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * (p.deck ? DECK : 1), alive: true };
+      b.createFixture(shape, { density: m.density, friction: m.friction, restitution: m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
+      const tough = p.hull ? 3 : p.deck ? DECK : 1;
+      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density: m.density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
       b.setUserData(thing);
       this.things.push(thing);
+      // (A crate hanging off a crane, on its rope.)
+      if (p.hang != null) {
+        const cr = this.cranes[p.hang];
+        const { c } = cr;
+        this.world.createJoint(new PL.RopeJoint({ maxLength: c.rope, localAnchorA: new PL.Vec2(c.dir * c.arm, 0), localAnchorB: new PL.Vec2(0, p.h / 2) }, cr.body, b));
+        thing.rope = cr;
+      }
     }
+    this.boats = L.boats.map((d) => {
+      const hull = this.things.find((t) => t.piece?.hull && t.piece.boat === d.id);
+      return { d, hull, at: hull.body.getPosition().clone() };
+    });
+    this.nets = L.nets.map((n) => ({ n, a: this.things[n.a], b: this.things[n.b], up: true, torn: false, lift: this.lift({ n }, 0) }));
     for (const g of L.fishermen) {
       const k = FISHERMEN[g.size];
-      // (A walker walks a hair above the floor, touching nothing -- so the
-      // docks can rest -- until something hits him or his floor goes.)
+      // (A walker -- and anyone on a boat -- goes a hair above the floor,
+      // touching nothing, so the docks can rest, until something hits him
+      // or his floor goes.)
+      const glide = !!g.route || g.boat != null;
       const b = this.world.createBody({
-        type: 'dynamic', position: new PL.Vec2(g.x, g.y + (g.range ? 0.05 : 0)), angularDamping: 2,
-        fixedRotation: !!g.range, gravityScale: g.range ? 0 : 1,
+        type: 'dynamic', position: new PL.Vec2(g.x, g.y + (glide ? 0.1 : 0)), angularDamping: 2,
+        fixedRotation: glide, gravityScale: glide ? 0 : 1,
       });
       // Upright: boots flat, shoulders and head rounded off.
       const hw = k.w / 2;
@@ -63,11 +118,23 @@ export class Yard {
       const c1 = 0.05;
       const c2 = k.w * 0.3;
       const outline = [[-hw + c1, -hh], [hw - c1, -hh], [hw, -hh + c1], [hw, hh - c2], [hw - c2, hh], [-hw + c2, hh], [-hw, hh - c2], [-hw, -hh + c1]];
-      b.createFixture(new PL.Polygon(outline.map(([x, y]) => new PL.Vec2(x, y))), { density: 0.9, friction: 0.7, restitution: 0.1 });
+      b.createFixture(new PL.Polygon(outline.map(([x, y]) => new PL.Vec2(x, y))), { density: 0.9, friction: 0.7, restitution: 0.1, filterMaskBits: 0xffff & ~LADDER });
       const thing = {
-        kind: 'man', man: g, size: g.size, body: b, hp: k.hp, max: k.hp, alive: true,
-        act: g.act, face: g.face, range: g.range, dir: g.face, wait: 0, walk: 0, moving: false, panic: false, stunned: false,
+        kind: 'man', man: g, size: g.size, body: b, hp: k.hp, max: k.hp, alive: true, glide, boat: g.boat, cast: g.cast,
+        act: g.act, face: g.face, dir: g.face, wait: 0, walk: 0, moving: false, climbing: false, panic: false, stunned: false,
       };
+      if (g.route) {
+        // (Where along his route he starts.)
+        thing.path = path(g.route, k.h);
+        let best = Infinity;
+        for (let d = 0; d <= thing.path.len; d += 0.01) {
+          const q = along(thing.path, d);
+          const e = Math.hypot(q.x - g.x, q.y - g.y - 0.05);
+          if (e < best) [best, thing.d] = [e, d];
+        }
+      }
+      thing.home = { x: g.x, y: g.y + (glide ? 0.1 : 0) };
+      thing.want = { ...thing.home };
       b.setUserData(thing);
       this.things.push(thing);
     }
@@ -91,7 +158,7 @@ export class Yard {
       // (A fisherman walking about doesn't wear out the floor -- or himself.)
       const ua = contact.getFixtureA().getBody().getUserData();
       const ub = contact.getFixtureB().getBody().getUserData();
-      const strolling = (u, o) => u?.kind === 'man' && u.range && !u.stunned && o?.kind !== 'fish';
+      const strolling = (u, o) => u?.kind === 'man' && u.glide && !u.stunned && o?.kind !== 'fish';
       if (strolling(ua, ub) || strolling(ub, ua)) return;
       const n = contact.getManifold().pointCount;
       let j = 0;
@@ -111,18 +178,84 @@ export class Yard {
   }
 
   settle(secs = 2) {
-    const walkers = this.things.filter((t) => t.range).map((t) => [t, t.body.getPosition().clone()]);
+    const walkers = this.things.filter((t) => t.glide);
     for (let t = 0; t < secs; t += STEP) {
       this.tick();
-      // (Walkers wait where they are, clear of the floor.)
-      for (const [w, at] of walkers) {
-        w.body.setTransform(at, 0);
+      // (Walkers wait where they are, clear of the floor; boats wait too.)
+      for (const w of walkers) {
+        w.body.setTransform(new PL.Vec2(w.home.x, w.home.y), 0);
         w.body.setLinearVelocity(new PL.Vec2(0, 0));
       }
     }
-    for (const [w, at] of walkers) w.y0 = at.y;
-    for (const t of this.things) t.body.setAwake(false);
+    // (Floors settle a hair higher than they're built -- each stacked piece
+    // a sliver: walkers go just above where they are now.)
+    for (const w of walkers) {
+      const h = FISHERMEN[w.size].h;
+      const lift = (q) => ({ x: q.x, y: this.floorAt(q.x, q.y - h / 2 - 0.05) + h / 2 + 0.07 });
+      if (w.path) {
+        // (The top of a ladder, with no floor under it: as high as the floor
+        // it steps off onto.)
+        const old = w.path.pts;
+        const up = old.map((q) => (this.floorAt(q.x, q.y - h / 2 - 0.05, null) === null ? null : lift(q)));
+        w.path.pts = old.map((q, i) => up[i] || [up[i - 1], up[i + 1]].find((n, j) => n && Math.abs(old[i + (j ? 1 : -1)].y - q.y) < 0.01) && { x: q.x, y: [up[i - 1], up[i + 1]].find((n, j) => n && Math.abs(old[i + (j ? 1 : -1)].y - q.y) < 0.01).y } || lift(q));
+        for (let i = 1; i < w.path.pts.length; i++) {
+          const [a, b] = [w.path.pts[i - 1], w.path.pts[i]];
+          w.path.at[i] = w.path.at[i - 1] + Math.hypot(b.x - a.x, b.y - a.y);
+        }
+        w.path.len = w.path.at.at(-1);
+        const q = along(w.path, w.d);
+        w.home = { x: q.x, y: q.y };
+      } else w.home = lift({ x: w.home.x, y: w.home.y - 0.05 });
+      w.want = { ...w.home };
+      w.body.setTransform(new PL.Vec2(w.home.x, w.home.y), 0);
+    }
+    for (const t of this.things) if (t.boat == null) t.body.setAwake(false);
     this.armed = true;
+  }
+
+  // The top of the floor at x, about y (or y, if there's none there).
+  floorAt(x, y, or = y) {
+    let top = -Infinity;
+    this.world.queryAABB(new PL.AABB(new PL.Vec2(x - 0.05, y - 0.3), new PL.Vec2(x + 0.05, y + 0.25)), (f) => {
+      const u = f.getBody().getUserData();
+      if ((u?.kind === 'piece' && !u.piece.ladder) || (u?.kind === 'land' && !u.crane)) {
+        const hi = f.getAABB(0).upperBound.y;
+        if (hi > y - 0.3 && hi < y + 0.25) top = Math.max(top, hi);
+      }
+      return true;
+    });
+    return Number.isFinite(top) ? top : or;
+  }
+
+  // Where a boat is at `time` (as it sails to and fro, bobbing), and how
+  // far that is from where it started.
+  boatAt(B, time = this.time) {
+    const { d } = B;
+    // (Getting under way gently, over the first two seconds: no jolt.)
+    const tau = time < 2 ? (time * time) / 4 : time - 1;
+    return {
+      x: d.x + d.sway * Math.sin((2 * Math.PI * tau) / d.period + d.phase) - d.sway * Math.sin(d.phase),
+      y: B.at.y + 0.05 * (Math.sin((2 * Math.PI * time) / BOB + d.id * 1.7) - Math.sin(d.id * 1.7)),
+    };
+  }
+  boatOff(id, time = this.time) {
+    const B = this.boats[id];
+    if (!B?.hull.alive) return { x: 0, y: 0 };
+    const q = this.boatAt(B, time);
+    return { x: q.x - B.at.x, y: q.y - B.at.y };
+  }
+
+  // The boats, sailing: each hull moved to where it should be by the end
+  // of this step.
+  sail() {
+    for (const B of this.boats) {
+      if (!B.hull.alive) continue;
+      const b = B.hull.body;
+      const p = b.getPosition();
+      const q = this.boatAt(B);
+      b.setLinearVelocity(new PL.Vec2((q.x - p.x) / STEP, (q.y - p.y) / STEP));
+      b.setAngularVelocity(-b.getAngle() / STEP);
+    }
   }
 
   // A fish, flung from (x, y) at (vx, vy).
@@ -203,8 +336,13 @@ export class Yard {
     while (this.acc >= STEP) {
       this.acc -= STEP;
       this.time += STEP;
-      if (this.armed) this.behave();
+      if (this.armed) {
+        this.sail();
+        this.behave();
+      }
       this.tick();
+      for (const N of this.nets) N.lift = this.lift(N);
+      if (this.armed) this.catches();
       for (const t of this.things) {
         if (!t.alive) continue;
         const p = t.body.getPosition();
@@ -234,10 +372,12 @@ export class Yard {
     }
   }
 
-  // The fishermen, going about their business: a walker walks up and down
-  // (stopping a moment at each end to turn round); when a fish comes flying
-  // their way they all panic, and a walker runs for it. Once knocked (hurt,
-  // or tipped over) they stop and stay put.
+  // The fishermen, going about their business: a walker walks his route
+  // (stopping a moment at each end to turn round), up and down ladders too;
+  // on a boat, they all go where it goes. When a fish comes flying their
+  // way they panic, and a walker runs for it (or climbs). A caster goes on
+  // casting. Once knocked (hurt, tipped over, pushed, or his floor gone)
+  // they stop and stay put -- and fall like anything else.
   behave() {
     const flying = this.fish.filter((f) => f.alive);
     for (const t of this.things) {
@@ -245,13 +385,15 @@ export class Yard {
       const b = t.body;
       const p = b.getPosition();
       const knocked = t.hp < t.max || Math.abs(b.getAngle()) > 0.3
-        || (t.range && (Math.abs(p.y - t.y0) > 0.05 || !this.floorUnder(t)));
+        || (t.glide && (Math.hypot(p.x - t.want.x, p.y - t.want.y) > 0.06 || !this.footing(t)));
       if (knocked) {
         t.stunned = true;
         b.setFixedRotation(false);
         b.setGravityScale(1);
         t.panic = false;
         t.moving = false;
+        t.climbing = false;
+        t.line = null;
         continue;
       }
       const near = flying.find((f) => {
@@ -259,33 +401,158 @@ export class Yard {
         const vx = f.body.getLinearVelocity().x;
         return Math.abs(q.x - p.x) < 6 && Math.abs(q.y - p.y) < 6 && (q.x - p.x) * vx < 0;
       });
-      t.panic = !!near;
-      if (near) t.face = Math.sign(near.body.getPosition().x - p.x) || -1;
-      if (!t.range) continue;
-      const [lo, hi] = t.range;
-      let vx = 0;
-      if (near) {
-        // Run for it (away from the fish), as far as there's room.
-        const away = Math.sign(p.x - near.body.getPosition().x) || 1;
-        if ((away > 0 && p.x < hi) || (away < 0 && p.x > lo)) vx = away * FISHERMEN[t.size].speed * 2.4;
-        t.face = vx ? away : t.face;
-        t.wait = 0.6;
-      } else if (t.wait > 0) {
-        t.wait -= STEP;
+      if (t.cast) {
+        // (Casters keep their eyes on the water -- and keep casting.)
+        t.line = this.line(t);
       } else {
-        if (p.x >= hi && t.dir > 0) {
+        t.panic = !!near;
+        if (near) t.face = Math.sign(near.body.getPosition().x - p.x) || -1;
+      }
+      if (!t.glide) continue;
+      let v = 0;
+      if (t.path) {
+        const P = t.path;
+        const here = along(P, t.d);
+        const speed = here.up ? CLIMB : FISHERMEN[t.size].speed;
+        if (near && !t.cast) {
+          // Run for it: to whichever end of his route is further from the
+          // fish (up the ladder, maybe), as fast as he can.
+          const q = near.body.getPosition();
+          const ends = [along(P, 0), along(P, P.len)];
+          const to = Math.hypot(ends[1].x - q.x, ends[1].y - q.y) > Math.hypot(ends[0].x - q.x, ends[0].y - q.y) ? 1 : -1;
+          if ((to > 0 && t.d < P.len) || (to < 0 && t.d > 0)) v = to * speed * 2.4;
+          t.dir = to;
+          t.wait = 0.6;
+        } else if (t.wait > 0) {
+          t.wait -= STEP;
+        } else if (t.d >= P.len && t.dir > 0) {
           t.dir = -1;
           t.wait = 1.2;
-        } else if (p.x <= lo && t.dir < 0) {
+        } else if (t.d <= 0 && t.dir < 0) {
           t.dir = 1;
           t.wait = 1.2;
-        } else vx = t.dir * FISHERMEN[t.size].speed;
-        t.face = t.dir;
+        } else v = t.dir * speed;
+        const before = here;
+        t.d = Math.max(0, Math.min(P.len, t.d + v * STEP));
+        const next = along(P, t.d);
+        t.climbing = !!v && before.up;
+        if (Math.abs(next.x - before.x) > 1e-6) t.face = Math.sign(next.x - before.x);
+        t.want = { x: next.x, y: next.y };
+      } else t.want = { ...t.home };
+      // (On a boat: as well, where the boat's gone.)
+      if (t.boat != null) {
+        const o = this.boatOff(t.boat);
+        t.want = { x: t.want.x + o.x, y: t.want.y + o.y };
       }
-      b.setLinearVelocity(new PL.Vec2(vx, 0));
-      t.moving = vx !== 0;
-      t.walk += Math.abs(vx) * STEP;
+      b.setLinearVelocity(new PL.Vec2((t.want.x - p.x) / STEP, (t.want.y - p.y) / STEP));
+      t.moving = v !== 0;
+      t.walk += Math.abs(v) * STEP;
     }
+  }
+
+  // A caster's line, now: where it is in his cast (`stage`, and how far
+  // through, `k`), his rod's tip and the hook.
+  line(t) {
+    const { period, phase, reach } = t.cast;
+    const u = (((this.time + phase) % period) + period) % period;
+    const p = t.body.getPosition();
+    const tip = { x: p.x + t.face * (FISHERMEN[t.size].w / 2 + ROD.x), y: p.y + ROD.y };
+    const float = { x: p.x + t.face * reach, y: WATER + 0.05 };
+    if (u < CAST.wind) return { stage: 'wind', k: u / CAST.wind, tip, hook: tip };
+    if (u < CAST.wind + CAST.fly) {
+      const k = (u - CAST.wind) / CAST.fly;
+      return { stage: 'fly', k, tip, hook: { x: tip.x + (float.x - tip.x) * k, y: tip.y + (float.y - tip.y) * k + CAST.high * 4 * k * (1 - k) } };
+    }
+    if (u < period - CAST.reel) return { stage: 'out', k: 0, tip, hook: float };
+    const k = (u - (period - CAST.reel)) / CAST.reel;
+    return { stage: 'reel', k, tip, hook: { x: float.x + (tip.x - float.x) * k, y: float.y + (tip.y - float.y) * k * k } };
+  }
+
+  // A line flying out catches the fish it meets; so do nets (while both
+  // their posts stand, they're hauled up, and nothing's torn through them).
+  catches() {
+    for (const N of this.nets) {
+      const ok = (q) => q.alive && Math.abs(q.body.getAngle()) < 0.35;
+      N.stands = ok(N.a) && ok(N.b);
+      N.up = N.stands && !N.torn;
+    }
+    for (const f of this.fish) {
+      if (!f.alive) continue;
+      const q = f.body.getPosition();
+      for (const t of this.things) {
+        if (t.kind !== 'man' || !t.alive || t.stunned || t.line?.stage !== 'fly') continue;
+        if (gap(q, t.line.tip, t.line.hook) < f.r + 0.08) {
+          f.at = { x: q.x, y: q.y };
+          f.caught = t;
+          this.drop(f);
+          this.hooks.onCatch?.(f, t);
+          break;
+        }
+      }
+      if (!f.alive) continue;
+      for (const N of this.nets) {
+        if (!N.up || N.lift < 0.35) continue;
+        const box = this.netBox(N);
+        if (q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1 && q.y > box.y0 - f.r * 0.5) {
+          f.at = { x: q.x, y: q.y };
+          // Hit hard enough -- a heavy fish, or a fast one -- it rips
+          // through, and slows down doing it.
+          const v = f.body.getLinearVelocity();
+          if (f.body.getMass() * v.length() > TEAR.push || v.length() > TEAR.speed) {
+            N.torn = true;
+            N.up = false;
+            f.body.setLinearVelocity(v.mul(0.6));
+            this.hooks.onTear?.(f, N);
+            continue;
+          }
+          f.netted = N;
+          this.drop(f);
+          this.hooks.onNet?.(f, N);
+          break;
+        }
+      }
+    }
+  }
+
+  // How far a hoisted net's hauled up, 0 (down on the deck) to 1: up for
+  // 40% of the time, down 40%, and a tenth each going up and down.
+  lift(N, time = this.time) {
+    const H = N.n.hoist;
+    if (!H) return 1;
+    const u = ((((time + (H.phase || 0)) % H.period) + H.period) % H.period) / H.period;
+    const ease = (k) => k * k * (3 - 2 * k);
+    if (u < 0.4) return 1;
+    if (u < 0.5) return 1 - ease((u - 0.4) / 0.1);
+    if (u < 0.9) return 0;
+    return ease((u - 0.9) / 0.1);
+  }
+
+  // Where a net hangs: between its posts (inside them), from just under
+  // their tops down -- or lower, a hoisted net part way up.
+  netBox(N) {
+    const a = N.a.body.getPosition();
+    const b = N.b.body.getPosition();
+    const ha = N.a.piece.h / 2;
+    const hb = N.b.piece.h / 2;
+    const top = Math.min(a.y + ha, b.y + hb) - 0.15;
+    const foot = Math.max(a.y - ha, b.y - hb);
+    const y1 = foot + 0.3 + (top - foot - 0.3) * N.lift;
+    return { x0: Math.min(a.x, b.x) + 0.15, x1: Math.max(a.x, b.x) - 0.15, y0: Math.max(y1 - N.n.drop, foot + 0.05), y1, top };
+  }
+
+  // Something to stand on still: a floor under his feet, or the ladder
+  // he's on?
+  footing(t) {
+    if (this.floorUnder(t)) return true;
+    const p = t.body.getPosition();
+    const k = FISHERMEN[t.size];
+    let found = false;
+    this.world.queryAABB(new PL.AABB(new PL.Vec2(p.x - 0.1, p.y - k.h / 2 - 0.25), new PL.Vec2(p.x + 0.1, p.y + k.h / 2)), (f) => {
+      const u = f.getBody().getUserData();
+      if (u?.piece?.ladder && u.alive && Math.abs(u.body.getAngle()) < 0.3) found = true;
+      return !found;
+    });
+    return found;
   }
 
   // Something under a walker's feet still (the floor he walks on)?
@@ -296,7 +563,7 @@ export class Yard {
     let found = false;
     this.world.queryAABB(new PL.AABB(new PL.Vec2(p.x - k.w * 0.3, y - 0.15), new PL.Vec2(p.x + k.w * 0.3, y - 0.01)), (f) => {
       const u = f.getBody().getUserData();
-      if (u?.kind === 'piece' || u?.kind === 'land') found = true;
+      if ((u?.kind === 'piece' && !u.piece.ladder) || (u?.kind === 'land' && !u.crane)) found = true;
       return !found;
     });
     return found;
@@ -319,9 +586,20 @@ export class Yard {
       if (!b.isDynamic() || !b.isAwake()) continue;
       // (A fisherman walking up and down is as still as he gets.)
       const t = b.getUserData();
-      if (t?.kind === 'man' && t.range && !t.stunned) continue;
-      const v = b.getLinearVelocity();
+      if (t?.kind === 'man' && t.glide && !t.stunned) continue;
+      let v = b.getLinearVelocity();
       const y = b.getPosition().y;
+      // (On a boat: still as the boat, sailing along.)
+      const x = b.getPosition().x;
+      for (const B of this.boats) {
+        if (!B.hull.alive) continue;
+        const h = B.hull.body.getPosition();
+        if (Math.abs(x - h.x) < B.d.w / 2 + 0.3 && y > h.y && y < h.y + 6) {
+          const hv = B.hull.body.getLinearVelocity();
+          v = { x: v.x - hv.x, y: v.y - hv.y };
+          break;
+        }
+      }
       const lim = y < WATER + 0.5 ? 0.8 : 0.2;
       if (Math.hypot(v.x, v.y) > lim || Math.abs(b.getAngularVelocity()) > (y < WATER + 0.5 ? 1 : 0.4)) return false;
     }
