@@ -10,8 +10,12 @@ README says what the games are; this says how they're meant to play.
   first visit, a game when it's opened, the whole arcade once you're on its
   home screen or have installed it. A link to one game (`#/morse`) is
   shareable and downloads just that game; every level page has a link to
-  the arcade. Once you've had the whole arcade, every update downloads all
-  of it (new games too) before it offers to install.
+  the arcade. Once you've had the whole arcade, every update makes sure it
+  has all of it (new games too) before it offers to install -- but only
+  downloads what changed: `sw-manifest.js` lists a hash of each file, and a
+  file whose copy on the device still matches is copied across from the
+  old cache. (Not HTTP ETags: GitHub Pages bases them on when each file was
+  deployed, so every file looks new after every release.)
   Graphics are mostly drawn on a canvas and most sound is synthesised (Web
   Audio), which keeps the download small -- but recorded audio and images
   are fine where they make a game better (Lunar Lander's "The Eagle has

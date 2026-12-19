@@ -84,7 +84,9 @@ and features, patch for fixes), shown at the bottom of the home screen and
 recorded in `CHANGELOG.md`. Bump it, add a changelog entry and run
 `npm run build` for each release. Installed apps check for a new version when
 they come back to the foreground (and hourly), then show a prompt naming the
-new version; **Update** installs it and reloads.
+new version; **Update** installs it and reloads. An update downloads only
+the files that changed (`sw-manifest.js` has a hash of each); the rest are
+copied from the version already on the device.
 
 Other scripts:
 

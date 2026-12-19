@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.128.1
+- Updates are much quicker: only what changed in a new version is
+  downloaded, instead of the whole arcade every time. (The first update to
+  this version already works this way.)
+
 ## 1.128.0
 - New game: **Mad Fish** -- the fish are mad at the fishermen! Fling them
   from a slingshot on the beach at the docks, piers, shacks and lighthouses

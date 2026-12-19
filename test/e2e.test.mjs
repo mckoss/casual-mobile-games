@@ -392,11 +392,13 @@ test('updates: progress on the home screen only, Update installs the newest, not
   const overrides = new Map();
   const delays = new Map();
   const server = await serve(overrides, delays);
-  // "Deploy" a new version: same files, new precache manifest and worker.
+  // "Deploy" a new version: a new precache manifest and worker, and one
+  // file changed (its hash, at least: so it's downloaded, not kept).
   const deploy = (v) => {
     overrides.set('/sw-manifest.js', manifest
       .replace(/"appVersion": "[^"]+"/, `"appVersion": "${v}"`)
-      .replace(/"version": "[^"]+"/, `"version": "deploy-${v}"`));
+      .replace(/"version": "[^"]+"/, `"version": "deploy-${v}"`)
+      .replace(/"games\/tap-maze\/model\.js": "[0-9a-f]+"/, `"games/tap-maze/model.js": "${v.replace(/\D/g, '').padStart(12, '0')}"`));
     overrides.set('/sw.js', `${swSource}\n// deploy ${v}\n`);
   };
   const browser = await chromium.launch();
@@ -526,6 +528,70 @@ test('an update from the home screen downloads every game -- new ones too -- bef
       return out;
     }, files);
     assert.deepEqual(missing, [], 'every file of the new version, before Update');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('an update downloads only the files that changed: the rest are copied from the cache already on the device', { skip: !chromium, timeout: 90000 }, async () => {
+  const { readFile: rf } = await import('node:fs/promises');
+  const manifest = await rf(new URL('../sw-manifest.js', import.meta.url), 'utf8');
+  const swSource = await rf(new URL('../sw.js', import.meta.url), 'utf8');
+  const overrides = new Map();
+  // (Every request the server sees, by way of its delays.)
+  const asked = [];
+  const delays = new (class extends Map {
+    has(path) {
+      asked.push(path);
+      return super.has(path);
+    }
+  })();
+  const server = await serve(overrides, delays);
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+      }
+    });
+    // (The whole arcade cached: the marker goes in first, then the files.)
+    const all = new Function('self', `${manifest}; return self.PRECACHE;`)({}).files;
+    await waitUntil(page, async (list) => {
+      if (!(await caches.match('__arcade__'))) return false;
+      for (const f of list) if (!(await caches.match(f))) return false;
+      return true;
+    }, all, 60000);
+    // A new version: one file changed, one new, the rest the same.
+    const changed = '/* changed */ export {};';
+    const next = manifest
+      .replace(/"appVersion": "[^"]+"/, '"appVersion": "99.0.0"')
+      .replace(/"version": "[^"]+"/, '"version": "deploy-99"')
+      .replace('"files": [', '"files": [\n    "games/zzz-new/play.js",')
+      .replace(/"games\/tap-maze\/model\.js": "[0-9a-f]+"/, '"games/tap-maze/model.js": "0123456789ab"');
+    overrides.set('/sw-manifest.js', next);
+    overrides.set('/sw.js', `${swSource}\n// deploy 99\n`);
+    overrides.set('/games/zzz-new/play.js', 'export {};');
+    overrides.set('/games/tap-maze/model.js', changed);
+    asked.length = 0;
+    await page.locator('.hub-foot .version').click();
+    await page.locator('.update-bar[data-state=ready]').waitFor({ timeout: 30000 });
+    const got = asked.filter((p) => !/^\/sw(-manifest)?\.js$/.test(p)).sort();
+    assert.deepEqual(got, ['/games/tap-maze/model.js', '/games/zzz-new/play.js']);
+    // ...and the new cache has everything, the changed file as it is now.
+    const { files } = new Function('self', `${next}; return self.PRECACHE;`)({});
+    const check = await page.evaluate(async (list) => {
+      const cache = await caches.open('pocket-arcade-deploy-99');
+      const missing = [];
+      for (const f of list) if (!(await cache.match(f))) missing.push(f);
+      return { missing, model: await (await cache.match('games/tap-maze/model.js')).text(), shell: (await (await cache.match('./')).text()).includes('<html') };
+    }, files);
+    assert.deepEqual(check.missing, []);
+    assert.equal(check.model, changed);
+    assert.ok(check.shell);
   } finally {
     await browser.close();
     server.close();
