@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -189,4 +189,17 @@ test('color me: the eraser rubs colour out (a part rubbed mostly out isn\'t colo
   restore(P, s1);
   assert.deepEqual(P.paint, before);
   assert.ok(!P.parts[disc].filled);
+});
+
+test('color me: the sample -- every part in its own colour, the page left as it is', () => {
+  const n = 120;
+  const P = page(picture(n), n);
+  const paint = P.paint.slice();
+  const out = sample(P, new Uint8ClampedArray(n * n * 4));
+  const px = (x, y) => [...out.slice((y * n + x) * 4, (y * n + x) * 4 + 3)];
+  const near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 10);
+  assert.ok(near(px(60, 70), P.crayons[own(P, P.part[70 * n + 60])].rgb), 'the disc, its red');
+  assert.ok(near(px(20, 60), P.crayons[own(P, P.part[60 * n + 20])].rgb), 'round it, its blue');
+  assert.ok(px(12, 60)[0] < 60, 'the ink, black');
+  assert.deepEqual(P.paint, paint, 'your colouring untouched');
 });

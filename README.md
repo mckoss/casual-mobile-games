@@ -23,7 +23,8 @@ the whole arcade.
 - **Color Me** -- for little ones: the Chopping Game's hundred pictures as
   a coloring book; scribble with any crayon and it stays inside the lines
   (with an eraser, undo, and pinch to zoom) -- or the magic crayon, which
-  picks each part's own colour.
+  picks each part's own colour; hold the little picture to see its
+  colours on yours.
 - **Mad Fish** -- the fish are mad at the fishermen: fling them from a
   slingshot to knock down the docks and dunk every fisherman in the sea
   (they fish, drink tea, nap... and run). Thirty levels: boats, ladders,

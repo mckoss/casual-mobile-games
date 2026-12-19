@@ -3822,6 +3822,16 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.locator('[data-act=zoomout]').waitFor();
     await page.locator('[data-act=zoomout]').click();
     assert.equal(await page.evaluate(() => window.__colorme.zoom), 1);
+    // The picture in the corner held down: its own colours on the page; let
+    // go: back to yours (nothing coloured by it).
+    const ref = await page.locator('[data-act=peek]').boundingBox();
+    await page.mouse.move(ref.x + ref.width / 2, ref.y + ref.height / 2);
+    await page.mouse.down();
+    assert.equal(await page.evaluate(() => window.__colorme.peeking), true);
+    assert.ok(await page.locator('.cm-ref.on').count());
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__colorme.peeking), false);
+    assert.equal((await painted()).mine, 0);
     // The magic crayon: no crayons to pick; a finger down on a part colours
     // it its own colour.
     await page.locator('[data-act=magic]').click();

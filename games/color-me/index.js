@@ -94,7 +94,7 @@ export function mount(root, ctx, sub) {
         </header>
         <div class="cm-body">
         <div class="stage"><canvas class="board"></canvas>
-          <img class="cm-ref" src="${emojiURL(pic.emoji)}" alt="">
+          <button class="cm-ref" data-act="peek" aria-label="Hold to see the picture's own colours"><img src="${emojiURL(pic.emoji)}" alt="" draggable="false"></button>
           <button class="cm-zoomout" data-act="zoomout" aria-label="Zoom out" hidden>${ZOOMOUT}</button>
           <button class="ch-next" data-act="next" aria-label="Next picture" hidden>${NEXT}</button>
         </div>
@@ -201,6 +201,22 @@ export function mount(root, ctx, sub) {
         keep();
       }
     };
+    // Hold the picture in the corner: its colours on the page; let go: yours.
+    const peekBtn = root.querySelector('[data-act=peek]');
+    const peek = (on) => (e) => {
+      e.preventDefault();
+      if (!play?.P || play.peeking === on) return;
+      if (on) {
+        try {
+          peekBtn.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      play.peek(on);
+      peekBtn.classList.toggle('on', on);
+    };
+    peekBtn.addEventListener('pointerdown', peek(true));
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) peekBtn.addEventListener(t, peek(false));
+    peekBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     magicBtn.onclick = () => {
       ctx.sfx('tap');
       auto = !auto;

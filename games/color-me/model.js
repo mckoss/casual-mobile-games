@@ -399,6 +399,15 @@ export function grain(i) {
 // colouring goes right up to its edges -- just the lines round what's not
 // coloured yet still show -- just the box [x0, y0, x1, y1] of it into
 // `out` (or all of it).
+// The page as the picture has it: every part in its own colour (to hold
+// up against your own colouring).
+export function sample(P, out) {
+  const paint = new Int8Array(P.n * P.n).fill(-1);
+  const ks = P.parts.map((A, id) => own(P, id));
+  for (let i = 0; i < paint.length; i++) if (P.part[i] >= 0) paint[i] = ks[P.part[i]];
+  return render({ ...P, paint }, out);
+}
+
 export function render(P, out, box = [0, 0, P.n - 1, P.n - 1]) {
   const { n, line, paint, alpha, crayons: box2, part, parts, lines } = P;
   for (let y = box[1]; y <= box[3]; y++) {

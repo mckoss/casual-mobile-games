@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.135.0
+- Color Me: hold down the little picture in the corner and the drawing
+  shows the picture's own colours; let go and your colours come back.
+
 ## 1.134.0
 - Color Me: the magic crayon (the wand at the top). No crayons to pick:
   put a finger on a part and it colours in that part's own colour. The

@@ -628,6 +628,9 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   in (with anything), it's done: the picture bounces, stars everywhere, a
   cheer -- Benji's Town's "yay" -- its name said out loud, and the big
   green button for the next picture not done yet (colouring can go on).
+- **Hold the picture in the corner** and the page shows the picture's
+  own colours, every part (`sample`), in place of yours; let go and yours
+  come back -- to see what's different. Your colouring isn't touched.
 - **The magic crayon** (the wand at the top; the palette button brings
   the box back, and the choice is kept): no crayons to pick -- a finger
   down on a part colours it in the picture's own colour for it (`own`),

@@ -5,7 +5,7 @@
 // pinch to zoom in (and the brush gets finer) and move about; every
 // scribble can be undone, back to the start. (The crayons and the eraser
 // are buttons, outside: `pick(k)` picks one.)
-import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, BRUSH, ERASER } from './model.js';
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
@@ -231,6 +231,23 @@ export class Play {
     this.k = was;
   }
 
+  // Held down, the picture in the corner: the page as the picture has it,
+  // every part in its own colour, in place of yours -- let go, yours again.
+  peek(on) {
+    if (!this.P) return;
+    if (on) {
+      const n = this.P.n;
+      if (!this.peekSheet) {
+        this.peekSheet = document.createElement('canvas');
+        this.peekSheet.width = this.peekSheet.height = n;
+      }
+      const img = new ImageData(n, n);
+      sample(this.P, img.data);
+      this.peekSheet.getContext('2d').putImageData(img, 0, 0);
+    }
+    this.peeking = on;
+  }
+
   // Bring a box of the page up to date on the sheet.
   show(box) {
     render(this.P, this.out.data, box);
@@ -388,7 +405,7 @@ export class Play {
       g.rect(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m);
       g.clip();
       g.imageSmoothingQuality = 'high';
-      g.drawImage(this.sheet, this.vx + (this.vs - z) / 2, this.vy + (this.vs - z) / 2, z, z);
+      g.drawImage(this.peeking ? this.peekSheet : this.sheet, this.vx + (this.vs - z) / 2, this.vy + (this.vs - z) / 2, z, z);
       g.restore();
     }
     for (const s of this.sparks) {
