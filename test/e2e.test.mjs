@@ -28,7 +28,8 @@ function serve(overrides = new Map(), delays = new Map()) {
     if (delays.has(path)) await new Promise((r) => setTimeout(r, delays.get(path)));
     if (overrides.has(path)) {
       res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
-      return res.end(overrides.get(path));
+      const body = overrides.get(path);
+      return res.end(typeof body === 'function' ? body(new URL(req.url, 'http://x')) : body);
     }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(root, path));
@@ -585,20 +586,25 @@ test('an update downloads only the files that changed: the rest are copied from 
     }, all, 60000);
     // A new version: one file changed, one new, the rest the same.
     const changed = '/* changed */ export {};';
+    const { createHash } = await import('node:crypto');
     const next = manifest
       .replace(/"appVersion": "[^"]+"/, '"appVersion": "99.0.0"')
       .replace(/"version": "[^"]+"/, '"version": "deploy-99"')
       .replace('"files": [', '"files": [\n    "games/zzz-new/play.js",')
-      .replace(/"games\/tap-maze\/model\.js": "[0-9a-f]+"/, '"games/tap-maze/model.js": "0123456789ab"');
+      .replace(/"games\/tap-maze\/model\.js": "[0-9a-f]+"/, `"games/tap-maze/model.js": "${createHash('sha256').update(changed).digest('hex').slice(0, 12)}"`);
     overrides.set('/sw-manifest.js', next);
     overrides.set('/sw.js', `${swSource}\n// deploy 99\n`);
     overrides.set('/games/zzz-new/play.js', 'export {};');
-    overrides.set('/games/tap-maze/model.js', changed);
+    // (As just after a release: the web server's cache still has the old
+    // copy, unless it's asked for under a query it hasn't seen.)
+    const old = await rf(new URL('../games/tap-maze/model.js', import.meta.url), 'utf8');
+    overrides.set('/games/tap-maze/model.js', (url) => (url.search ? changed : old));
     asked.length = 0;
     await page.locator('.hub-foot .version').click();
     await page.locator('.update-bar[data-state=ready]').waitFor({ timeout: 30000 });
     const got = asked.filter((p) => !/^\/sw(-manifest)?\.js$/.test(p)).sort();
-    assert.deepEqual(got, ['/games/tap-maze/model.js', '/games/zzz-new/play.js']);
+    // (The changed file twice: the stale copy, then past the cache.)
+    assert.deepEqual(got, ['/games/tap-maze/model.js', '/games/tap-maze/model.js', '/games/zzz-new/play.js']);
     // ...and the new cache has everything, the changed file as it is now.
     const { files } = new Function('self', `${next}; return self.PRECACHE;`)({});
     const check = await page.evaluate(async (list) => {

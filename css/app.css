@@ -1098,9 +1098,12 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   background: #2dc653; border: 2px solid #fff;
 }
 .cm-tile:active { transform: scale(.95); }
+/* The picture over the crayons -- or, on a screen wider than it's tall
+   (a phone or an iPad on its side), the crayons in a column beside it. */
+.cm-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cm-swatches {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 10px calc(10px + var(--safe-r)) calc(12px + env(safe-area-inset-bottom)) calc(10px + var(--safe-l));
+  padding: 16px calc(10px + var(--safe-r)) calc(12px + env(safe-area-inset-bottom)) calc(10px + var(--safe-l));
   min-height: 76px;
 }
 .cm-own, .cm-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
@@ -1127,19 +1130,39 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 2px 8px rgba(120, 80, 40, .25);
   pointer-events: none;
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  .cm-screen .stage + .cm-swatches {
-    position: absolute; right: calc(8px + var(--safe-r)); top: 64px; bottom: 6px; width: 150px; padding: 4px;
-    flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 8px; min-height: 0;
+/* An iPad held upright: the same row under the picture, bigger. */
+@media (min-width: 700px) and (min-height: 700px) {
+  .cm-swatches { gap: 12px; }
+  .cm-own { gap: 12px; }
+  .cm-more { gap: 10px; padding-top: 12px; }
+  .cm-swatch { width: 56px; height: 56px; }
+  .cm-swatch.extra { width: 40px; height: 40px; }
+  .cm-swatch.eraser { width: 48px; height: 48px; }
+  .cm-swatch.eraser svg { width: 34px; height: 34px; }
+}
+@media (min-aspect-ratio: 5/4) {
+  .cm-body { flex-direction: row; }
+  .cm-swatches {
+    width: 220px; flex: none; justify-content: center; gap: 14px; min-height: 0;
+    padding: 10px calc(12px + var(--safe-r)) calc(10px + env(safe-area-inset-bottom)) 8px;
   }
+  .cm-own { gap: 12px; }
+  .cm-more { gap: 10px; padding-top: 14px; }
+  .cm-swatch { width: 56px; height: 56px; }
+  .cm-swatch.extra { width: 40px; height: 40px; }
+  .cm-swatch.eraser { width: 48px; height: 48px; }
+  .cm-swatch.eraser svg { width: 34px; height: 34px; }
+  .cm-swatch.on { transform: scale(1.2); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .cm-swatches { width: 150px; gap: 8px; padding: 4px calc(8px + var(--safe-r)) 6px 4px; }
   .cm-own { gap: 6px; }
-  .cm-more { gap: 6px; }
+  .cm-more { gap: 6px; padding-top: 8px; }
   .cm-swatch { width: 40px; height: 40px; border-width: 3px; }
   .cm-swatch.extra { width: 28px; height: 28px; }
   .cm-swatch.eraser { width: 34px; height: 34px; }
-  .cm-swatch.on { transform: scale(1.2); }
-  .cm-screen .ch-next { right: auto; left: calc(18px + var(--safe-l)); }
-  .cm-zoomout { right: auto; left: 10px; top: auto; bottom: 10px; }
+  .cm-swatch.eraser svg { width: 26px; height: 26px; }
+  .cm-zoomout { top: auto; bottom: 10px; }
 }
 
 /* Carnival Shoot-Out: the booth in 3D, with the score and the buddies left

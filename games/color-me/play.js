@@ -40,6 +40,14 @@ export class Play {
     this.doneAt = null;
     this.t = 0;
     this.resize();
+    // Sized again whenever the canvas is: the crayons only come in under it
+    // once the picture's worked out, and the iPad turns round. (Drawn at
+    // the old size the paper comes out squashed.)
+    this.ro = new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (Math.abs(r.width - this.W) > 0.5 || Math.abs(r.height - this.H) > 0.5) this.resize();
+    });
+    this.ro.observe(canvas);
     // Worked out at about the size it's shown, sharp on the screen (but no
     // more than 720 across: a page that size is quick to work out).
     const n = Math.max(256, Math.min(720, Math.round(this.size * this.dpr)));
@@ -70,6 +78,7 @@ export class Play {
   destroy() {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
     this.unbind?.();
   }
 

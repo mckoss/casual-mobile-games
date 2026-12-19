@@ -15,7 +15,12 @@ README says what the games are; this says how they're meant to play.
   downloads what changed: `sw-manifest.js` lists a hash of each file, and a
   file whose copy on the device still matches is copied across from the
   old cache. (Not HTTP ETags: GitHub Pages bases them on when each file was
-  deployed, so every file looks new after every release.)
+  deployed, so every file looks new after every release.) A downloaded
+  file is checked against that hash too: for a few minutes after a release
+  the CDN can still hand out the old copy of a file, and kept, an iPad ran
+  the new version's styles with the old version's game till the next
+  update. A file with the wrong hash is asked for again with `?v=<hash>`,
+  which no cache on the way has seen.
   Graphics are mostly drawn on a canvas and most sound is synthesised (Web
   Audio), which keeps the download small -- but recorded audio and images
   are fine where they make a game better (Lunar Lander's "The Eagle has
@@ -602,7 +607,8 @@ A page of them all to pick from -- the ones you've coloured as you
 coloured them, the rest grey -- then the picture as a real coloring-book
 page: white paper, its parts outlined in black and its little dark bits
 (eyes, nostrils) printed in black, with the picture in colour small in the
-corner to go by. Under it (down the side, on a phone held sideways) a box
+corner to go by. Under it (down the side, on a screen wider than it's
+tall: a phone or an iPad held sideways) a box
 of crayons, and any crayon goes anywhere: it's colouring, not matching.
 
 - **The crayons:** the picture's own colours first -- big, round the

@@ -21,7 +21,6 @@ const NEXT = '<svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColo
 
 export function mount(root, ctx, sub) {
   let play = null;
-  let onResize = null;
   let timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   // The pictures coloured in so far (their emoji).
@@ -45,8 +44,6 @@ export function mount(root, ctx, sub) {
     timers = [];
     play?.destroy();
     play = null;
-    if (onResize) window.removeEventListener('resize', onResize);
-    onResize = null;
   }
 
   function showGallery() {
@@ -91,12 +88,14 @@ export function mount(root, ctx, sub) {
           <button class="icon-btn" data-act="lines" aria-label="Lines round the parts" aria-pressed="true"></button>
           <button class="icon-btn" data-act="undo" aria-label="Undo" disabled>${UNDO}</button>
         </header>
+        <div class="cm-body">
         <div class="stage"><canvas class="board"></canvas>
           <img class="cm-ref" src="${emojiURL(pic.emoji)}" alt="">
           <button class="cm-zoomout" data-act="zoomout" aria-label="Zoom out" hidden>${ZOOMOUT}</button>
           <button class="ch-next" data-act="next" aria-label="Next picture" hidden>${NEXT}</button>
         </div>
         <div class="cm-swatches" role="radiogroup" aria-label="Colours"></div>
+        </div>
       </div>`;
     ctx.track('level_start', { level: n });
     const bar = root.querySelector('.cm-swatches');
@@ -179,8 +178,6 @@ export function mount(root, ctx, sub) {
     });
     // Handle for the end-to-end tests (test/e2e.test.mjs).
     window.__colorme = play;
-    onResize = () => play?.resize();
-    window.addEventListener('resize', onResize);
     root.querySelector('[data-act=back]').onclick = () => ctx.back('#/color-me');
     undoBtn.onclick = () => {
       if (play.undo()) {

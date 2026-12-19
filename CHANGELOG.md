@@ -6,6 +6,14 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.133.1
+- Color Me on an iPad: the picture isn't squashed any more, and with the
+  iPad on its side the crayons are in a column beside the picture
+  (bigger, too).
+- An update straight after a new version comes out gets all of it: an
+  iPad could end up with part of the old version (Color Me with the new
+  look but the old crayons).
+
 ## 1.133.0
 - Color Me is a real coloring book now: each picture is a white page with
   black outlines, the picture in colour small in the corner to go by, and
