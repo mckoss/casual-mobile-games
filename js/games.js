@@ -21,6 +21,14 @@ export const GAMES = [
     art: () => import('../games/chop/art.js'),
   },
   {
+    id: 'carnival',
+    title: 'Carnival Shoot-Out',
+    blurb: 'Step right up! A slingshot shooting gallery in 3D: pull back, aim and let fly with a ball buddy at the ducks, ghosts, rockets and stars riding the conveyors. With a calliope playing.',
+    color: '#e63946',
+    load: () => import('../games/carnival/index.js'),
+    art: () => import('../games/carnival/art.js'),
+  },
+  {
     id: 'car-jam',
     title: 'Car Jam',
     blurb: 'Swipe cars out of a jammed parking lot. Mind the grannies!',

@@ -6,6 +6,16 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.127.0
+- New game: **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D.
+  Rows of ducks, stars, ghosts, rockets, frogs, owls, fish and bunnies ride
+  their conveyors across the booth, alternate rows each way and some rocking
+  back and forth; ten ball buddies a round run up the counter and hop into
+  the slingshot. Pull it down, aim (the dotted arc shows the way, but not
+  quite to the end) and let go. The further back the row, the more it's
+  worth; knock down two with one buddy for a bonus, and look out for the
+  golden star. With a calliope playing.
+
 ## 1.126.0
 - Benji's Town: pinch (or －) all the way out to see the whole town any
   time -- even while the camera's following a helper at work -- and it

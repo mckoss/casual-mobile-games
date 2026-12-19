@@ -3693,3 +3693,90 @@ test('the chopping game: tap the ice away, chunk by chunk, to free the surprise 
     server.close();
   }
 });
+
+test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, knocks a figure off its conveyor, and the round ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/#/carnival`);
+    await page.locator('.lvl[data-n="1"]').click();
+    await page.waitForFunction(() => window.__carnival?.loaded?.state === 'pouch', null, { timeout: 30000 });
+    assert.equal(await page.locator('.cv-hint').isVisible(), true, 'round 1: how to shoot');
+    assert.equal(await page.evaluate(() => window.__carnival.rd.rows.length), 2);
+    // A real pull: down (and a little to the side), the arc shown while
+    // aiming -- the start of it -- and let go.
+    const box = await page.locator('canvas.cv-board').boundingBox();
+    const x0 = box.x + box.width / 2;
+    const y0 = box.y + box.height * 0.75;
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x0 - 15, y0 + 110, { steps: 6 });
+    await page.waitForTimeout(200);
+    const aiming = await page.evaluate(() => ({ dots: window.__carnival.dots.count, pull: window.__carnival.pull }));
+    assert.ok(aiming.dots >= 3, `the arc's dots (${aiming.dots})`);
+    assert.ok(aiming.pull.dy > 0.1);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__carnival.shots), 1);
+    assert.equal(await page.evaluate(() => window.__carnival.dots.count), 0, 'no arc once it’s gone');
+    assert.equal(await page.locator('.cv-hint').isVisible(), false);
+    assert.equal(await page.locator('.cv-left i.used').count(), 1);
+    // A pull too small is no shot: back it goes.
+    await page.waitForFunction(() => window.__carnival.loaded?.state === 'pouch', null, { timeout: 10000 });
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x0, y0 + 10, { steps: 2 });
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__carnival.shots), 1);
+    // Aimed at a figure (the conveyors held still): down it goes, for points.
+    const before = await page.evaluate(() => window.__carnival.score);
+    await page.evaluate(() => {
+      const P = window.__carnival;
+      P.freeze = true;
+      // (One on the nearest row, near the middle: nothing in the way.)
+      const f = P.figs.filter((g) => g.up && g.row.row === 0 && Math.abs(g.body.position.x) < 1.2)
+        .sort((g, h) => Math.abs(g.body.position.x) - Math.abs(h.body.position.x))[0];
+      const a = P.aimAt(f);
+      P.shoot(a.dx, a.dy);
+    });
+    await page.waitForFunction((n) => window.__carnival.score > n, before, { timeout: 5000 });
+    await page.evaluate(() => (window.__target = window.__carnival.figs.findIndex((g) => !g.up)));
+    const after = await page.evaluate(() => ({ score: window.__carnival.score, hud: document.querySelector('.cv-score b').textContent }));
+    assert.ok(after.score > before, 'points');
+    assert.equal(after.hud, String(after.score));
+    // It tumbles off (it's in the physics now), and comes back round later.
+    await page.waitForTimeout(600);
+    assert.ok(await page.evaluate(() => {
+      const f = window.__carnival.figs[window.__target];
+      return f.body.type === 1 && (Math.abs(f.body.position.z - f.row.z) > 0.05 || f.body.position.y < f.row.y + f.cy - 0.05);
+    }), 'knocked off');
+    // The rest of the buddies, and the round's over: stars, and round 2 open.
+    for (let k = 0; k < 8; k++) {
+      await page.waitForFunction(() => window.__carnival.loaded?.state === 'pouch', null, { timeout: 10000 });
+      await page.evaluate(() => {
+        const P = window.__carnival;
+        const f = P.figs.find((g) => g.up && Math.abs(g.body.position.x) < 1.5);
+        const a = f ? P.aimAt(f) : { dx: 0, dy: 0.15 };
+        P.shoot(a.dx, a.dy);
+      });
+    }
+    await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
+    assert.ok(await page.locator('.dialog .stars i.on').count() >= 1);
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:carnival:progress'))).unlocked, 2);
+    await page.locator('[data-act=next]').click();
+    await page.waitForFunction(() => window.__carnival?.rd.n === 2 && window.__carnival.rd.rows.length === 3, null, { timeout: 30000 });
+    // The calliope: a waltz on steam whistles, about as loud as the lift music.
+    const loud = await page.evaluate(async () => {
+      const m = await import('/js/lib/audio.js');
+      const peak = async (name) => (await m.renderMusic(name, 2)).getChannelData(0).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+      return { calliope: await peak('calliope'), muzak: await peak('muzak') };
+    });
+    assert.ok(loud.calliope > 0.05 && loud.calliope < 1 && loud.calliope < loud.muzak * 2.5, JSON.stringify(loud));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

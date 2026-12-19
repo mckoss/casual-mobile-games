@@ -1077,3 +1077,32 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .ch-next:active { transform: scale(0.94); }
 @keyframes ch-pulse { 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .ch-next { animation: none; } }
+
+/* Carnival Shoot-Out: the booth in 3D, with the score and the buddies left
+   over the top of it */
+.cv-screen { --bg: #2a1446; background: #2a1446; }
+.cv-music.off { opacity: .4; }
+.cv-hud {
+  position: absolute; left: 10px; right: 10px; top: 8px; display: flex; justify-content: space-between;
+  align-items: flex-start; pointer-events: none; color: #fff;
+}
+.cv-score { display: flex; flex-direction: column; align-items: center; background: rgba(42, 20, 70, .72);
+  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px; }
+.cv-score b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #ffd60a; }
+.cv-score b.bump { animation: cv-bump .45s ease-out; }
+.cv-score small { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
+@keyframes cv-bump { 30% { transform: scale(1.45); color: #fff; } }
+.cv-left { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 140px;
+  background: rgba(42, 20, 70, .6); border-radius: 12px; padding: 6px; }
+.cv-left i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .2); }
+.cv-left i.used { opacity: .18; }
+.cv-hint {
+  position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: rgba(255, 255, 255, .94); color: #3a0ca3; padding: 8px 16px; border-radius: 999px;
+  font-size: 16px; white-space: nowrap; pointer-events: none; animation: cv-nudge 1.4s ease-in-out infinite;
+}
+.cv-hint[hidden] { display: none; }
+@keyframes cv-nudge { 50% { transform: translate(-50%, 6px); } }
+.cv-nogl { color: #fff; text-align: center; padding: 40px 24px; }
+.cv-final { font-size: 1.4em; color: #e63946; }
+@media (prefers-reduced-motion: reduce) { .cv-hint, .cv-score b.bump { animation: none; } }

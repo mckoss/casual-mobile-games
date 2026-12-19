@@ -849,9 +849,10 @@ export function sfx(name, arg) {
 }
 
 // ------------------------------------------------------------------ music
-// Background music, synthesised like everything else. So far one tune:
+// Background music, synthesised like everything else. Two tunes so far:
 // "muzak", lift music -- a gentle bossa nova in C: electric piano chords,
-// a walking bass, a vibraphone melody and a soft shaker, round and round.
+// a walking bass, a vibraphone melody and a soft shaker, round and round --
+// and "calliope", a fairground waltz on steam whistles (below).
 
 const MUZAK = {
   bpm: 104,
@@ -968,19 +969,109 @@ function muzakStep(out, step, at, e) {
   if ([0, 3, 6].includes(inBar) && bar % 2 === 0) musicNoise(out, at, 0.04, 0.05, 1800, 'bandpass');
 }
 
+// "calliope": an oom-pah-pah waltz in C (written for the arcade) on a
+// steam calliope -- breathy, wobbly whistles a little out of true, a
+// low pipe on the one and chords on the two and three, a bass drum.
+const CALLIOPE = {
+  bpm: 168, // a brisk waltz: three to the bar, in eighths six
+  // Sixteen bars: the chord of each bar, and the low pipe's two notes.
+  chords: 'C C G G G G C C C C F F C G C C'.split(' '),
+  voicing: { C: [60, 64, 67], G: [59, 62, 65, 67], F: [60, 65, 69] },
+  bass: { C: [48, 43], G: [43, 38], F: [41, 48] },
+  // The tune: [bar, eighth in the bar, MIDI note, length in eighths].
+  melody: [
+    [0, 0, 67, 2], [0, 2, 72, 2], [0, 4, 76, 2],
+    [1, 0, 79, 4], [1, 4, 78, 2],
+    [2, 0, 77, 4], [2, 4, 74, 2],
+    [3, 0, 71, 2], [3, 2, 74, 2], [3, 4, 77, 2],
+    [4, 0, 81, 4], [4, 4, 80, 2],
+    [5, 0, 79, 4], [5, 4, 77, 2],
+    [6, 0, 76, 2], [6, 2, 79, 2], [6, 4, 76, 2],
+    [7, 0, 72, 6],
+    [8, 0, 67, 2], [8, 2, 72, 2], [8, 4, 76, 2],
+    [9, 0, 79, 2], [9, 2, 84, 4],
+    [10, 0, 81, 4], [10, 4, 77, 2],
+    [11, 0, 84, 2], [11, 2, 81, 2], [11, 4, 77, 2],
+    [12, 0, 76, 4], [12, 4, 79, 2],
+    [13, 0, 74, 2], [13, 2, 77, 2], [13, 4, 71, 2],
+    [14, 0, 72, 2], [14, 2, 76, 2], [14, 4, 79, 2],
+    [15, 0, 84, 4],
+  ],
+};
+
+// One steam whistle: a reedy square and a pure sine a hair apart, wobbling
+// (the steam pressure), with a puff of breath as it speaks.
+function whistle(out, freq, at, dur, vol) {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.025);
+  g.gain.setTargetAtTime(vol * 0.8, at + 0.03, 0.2);
+  g.gain.setTargetAtTime(0.0001, at + dur, 0.05);
+  const f = ac.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = Math.min(5000, freq * 5);
+  f.connect(g);
+  g.connect(out);
+  const lfo = ac.createOscillator();
+  const depth = ac.createGain();
+  lfo.frequency.value = 5.5 + Math.random();
+  depth.gain.value = freq * 0.009;
+  lfo.connect(depth);
+  const end = at + dur + 0.3;
+  [['square', 1, 0.35], ['sine', 1.003, 1]].forEach(([type, k, v]) => {
+    const o = ac.createOscillator();
+    const ov = ac.createGain();
+    o.type = type;
+    o.frequency.value = freq * k;
+    depth.connect(o.frequency);
+    ov.gain.value = v;
+    o.connect(ov);
+    ov.connect(f);
+    o.start(at);
+    o.stop(end);
+  });
+  lfo.start(at);
+  lfo.stop(end);
+  musicNoise(out, at, 0.08, vol * 0.25, freq * 2, 'bandpass');
+}
+
+function calliopeStep(out, step, at, e) {
+  const bar = Math.floor(step / 6) % 16;
+  const inBar = step % 6;
+  const chord = CALLIOPE.chords[bar];
+  // Oom (the low pipe, and a soft drum) ...
+  if (inBar === 0) {
+    whistle(out, hz(CALLIOPE.bass[chord][Math.floor(step / 6) % 2]), at, e * 1.6, 0.09);
+    musicVoice(out, 'sine', 70, at, 0.12, 0.25, { attack: 0.003, release: 0.15 });
+  }
+  // ... pah, pah.
+  if (inBar === 2 || inBar === 4) {
+    CALLIOPE.voicing[chord].forEach((m) => whistle(out, hz(m), at, e * 0.9, 0.022));
+  }
+  for (const [b, k, m, len] of CALLIOPE.melody) {
+    if (b === bar && k === inBar) whistle(out, hz(m), at, e * len * 0.92, 0.075);
+  }
+}
+
+const TUNES = {
+  muzak: { bpm: MUZAK.bpm, swing: 0.12, step: muzakStep },
+  calliope: { bpm: CALLIOPE.bpm, swing: 0, step: calliopeStep },
+};
+
 export function startMusic(name = 'muzak', vol = 0.5) {
   if (!ac || !getSetting('sound') || music) return;
+  const tune = TUNES[name] || TUNES.muzak;
   const out = ac.createGain();
   out.gain.setValueAtTime(0.0001, ac.currentTime);
   out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5);
   out.connect(master);
-  const e = 60 / MUZAK.bpm / 2; // an eighth note, s
-  const swing = e * 0.12; // the off-beats lean back a little
+  const e = 60 / tune.bpm / 2; // an eighth note, s
+  const swing = e * tune.swing; // the off-beats lean back a little
   let step = 0;
   let next = ac.currentTime + 0.1;
   const tick = () => {
     while (next < ac.currentTime + 0.4) {
-      muzakStep(out, step, next + (step % 2 ? swing : 0), e);
+      tune.step(out, step, next + (step % 2 ? swing : 0), e);
       step++;
       next += e;
     }
@@ -999,4 +1090,27 @@ export function stopMusic() {
   out.gain.linearRampToValueAtTime(0, t + 0.4);
   setTimeout(() => out.disconnect(), 3000);
   music = null;
+}
+
+// A few seconds of a tune played into a recording (for the tests, and for
+// hearing a change): an AudioBuffer.
+export function renderMusic(name, secs = 3, rate = 22050) {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const tune = TUNES[name];
+  const saved = [ac, master, noise];
+  const off = new Offline(1, Math.round(secs * rate), rate);
+  try {
+    ac = off;
+    master = off.createGain();
+    master.gain.value = 0.6;
+    master.connect(off.destination);
+    noise = off.createBuffer(1, rate * 2, rate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const e = 60 / tune.bpm / 2;
+    for (let step = 0, at = 0.05; at < secs; step++, at += e) tune.step(master, step, at + (step % 2 ? e * tune.swing : 0), e);
+  } finally {
+    [ac, master, noise] = saved;
+  }
+  return off.startRendering();
 }

@@ -587,6 +587,65 @@ button for the next block appear (no button before it does something).
   thirty pieces tinkling down over a second and a half, thick and fast at
   first and then fewer and quieter, each a click and its own partials.
 
+## Carnival Shoot-Out
+
+A fairground shooting gallery, but with a slingshot, in 3D -- for children
+of about five to nine. You stand at the counter of a striped booth; rows of
+figures ride their conveyors across it, each row a shelf higher and further
+back than the one before, and ten ball buddies a round take their turn.
+
+- **The buddies** are balls with faces -- big eyes, a smile, rosy cheeks, a
+  tuft of hair -- white gloves and orange shoes (`figures.js`, all three.js
+  shapes: nothing to download). They wait in line along the counter,
+  bouncing, shuffle up as the line moves on, and the next one runs up to
+  the slingshot and hops into the pouch, turning round to face you, waving.
+  In flight its arms go up and its mouth opens in an O (wheee).
+- **Shooting:** put a finger anywhere and pull down: the pouch comes back
+  toward you and down, the bands stretch, and the buddy looks where you're
+  aiming. Pull further for more power (the speed and the angle both rise:
+  the nearest row is a little pull, the back row nearly the whole way);
+  pull to one side to send it the other way. Too small a pull isn't a shot
+  -- it just goes back. (`launch` in `model.js`.)
+- **The arc** while you aim: dots along the way it'll go, shrinking with
+  distance -- but not to the end. The last couple of metres before it comes
+  down (or reaches the back), and never more than about three-quarters of
+  it, so it shows the way without giving the hit away (`shown`).
+- **The rows** (`round`): two to start, three from round 2, four from round
+  4, further back worth more (10, 20, 30, 50) and drawn bigger (so the far
+  ones aren't too small to see). Alternate rows run left-to-right and
+  right-to-left, round and round -- out from behind one side curtain, back
+  behind the other; from round 2 some rows rock back and forth instead.
+  Every round a little quicker. From round 3, one golden star worth 100.
+- **Physics** (cannon-es): a buddy is a ball that bounces off the shelves,
+  the panels and the floor, and off other buddies. The figures riding the
+  conveyors are moved by their velocity (so a hit feels which way they're
+  going); one that's hit turns into a real body and tumbles off the back of
+  its shelf, and comes back up later -- round from behind the curtain on a
+  looping row, popping back up on a rocking one. Fixed steps of 1/120 s.
+- **A hit:** the points float up off it, confetti bursts out, the booth's
+  bulbs chase round faster, a pop and a ding; the score at the top bumps.
+  Knock down more than one with the same buddy: 25 more for each after the
+  first ("combo").
+- **Stars:** one for playing a round through; two and three for about four
+  and seven hits' worth (at what its rows are worth). Every round opens the
+  next -- nothing's lost by missing. The cheer for three stars is Benji's
+  Town's "yay".
+- **The booth:** a midnight-blue back wall painted with stars and a moon,
+  red curtains at the sides, striped posts and a scalloped valance, light
+  bulbs all round that chase, and a painted panel in front of each shelf;
+  the belts move with their figures.
+- **The calliope** (`calliope` in `js/lib/audio.js`, written for the
+  arcade): an oom-pah-pah waltz in C, sixteen bars round and round, on
+  steam whistles -- each a reedy square and a pure sine a hair apart,
+  wobbling as steam pressure does, with a puff of breath as it speaks -- a
+  low pipe and a soft drum on the one, chords on the two and three. The
+  note button turns it off (and it's remembered).
+- **Kept light:** three.js and cannon-es are copied in cut down to what the
+  game uses (about 570 KB and 80 KB); shapes and materials are shared; the
+  canvas is at most twice the screen's pixels; figures behind the curtains
+  aren't drawn; and the hub's card is plain 2D, so the arcade doesn't load
+  the 3D engine until you play.
+
 ## Car Jam
 
 A top-down parking-lot puzzle. The lot is jammed full of cars and hedged in,

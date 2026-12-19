@@ -1,0 +1,112 @@
+// Carnival Shoot-Out's rules: the rounds' rows, the conveyors, the pull on
+// the slingshot as a launch, the arc shown while aiming, and the stars.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  round, figureX, figureVX, inView, launch, arc, shown, stars, par,
+  ROWS, POUCH, G, SPAN, MIN_PULL, MAX_PULL, HIDE, GOLD,
+} from '../games/carnival/model.js';
+
+test('rounds: two rows to start, then three, then four; alternate rows run opposite ways; some rock back and forth', () => {
+  assert.equal(round(1).rows.length, 2);
+  assert.equal(round(2).rows.length, 3);
+  assert.equal(round(3).rows.length, 3);
+  for (let n = 4; n <= 30; n++) assert.equal(round(n).rows.length, 4);
+  for (let n = 1; n <= 30; n++) {
+    const rd = round(n);
+    rd.rows.forEach((w, i) => {
+      assert.equal(w.dir, i % 2 ? -1 : 1, `round ${n} row ${i}: the way it runs`);
+      assert.equal(w.value, ROWS[i].value);
+      assert.ok(w.figures.length >= 3);
+    });
+    const rocking = rd.rows.filter((w) => w.mode === 'rock').length;
+    if (n === 1) assert.equal(rocking, 0, 'round 1: just the conveyors');
+    else assert.ok(rocking >= 1 && rocking < rd.rows.length, `round ${n}: some rows rock (${rocking})`);
+    // From round 3, one golden star.
+    const gold = rd.rows.flatMap((w) => w.figures).filter((f) => f.kind === 'gold');
+    assert.equal(gold.length, n >= 3 ? 1 : 0);
+    if (gold.length) assert.equal(gold[0].value, GOLD);
+  }
+  // The same round, the same figures.
+  assert.deepEqual(round(7), round(7));
+  // Quicker as the rounds go on.
+  assert.ok(round(12).rows[0].speed > round(1).rows[0].speed);
+});
+
+test('the conveyors: a looping row carries its figures round and round, each way; a rocking row swings back and forth', () => {
+  const rd = round(5);
+  for (const w of rd.rows) {
+    for (const f of w.figures) {
+      let prev = figureX(w, f, 0);
+      for (let t = 0.05; t < 30; t += 0.05) {
+        const x = figureX(w, f, t);
+        assert.ok(x >= -SPAN - 1e-9 && x <= SPAN + 1e-9, 'on the conveyor');
+        if (w.mode === 'loop') {
+          const d = x - prev;
+          // Moving its way (but for the jump round the back).
+          if (Math.abs(d) < 1) assert.ok(Math.sign(d) === w.dir, 'its way');
+          assert.equal(figureVX(w, f, t), w.dir * w.speed);
+        } else {
+          assert.ok(Math.abs(x - f.at) <= w.reach + 1e-9, 'within its swing');
+        }
+        prev = x;
+      }
+    }
+    // A looping row's figures come out from behind the curtains, and go back.
+    if (w.mode === 'loop') {
+      const f = w.figures[0];
+      const seen = [];
+      for (let t = 0; t < (2 * SPAN) / w.speed; t += 0.1) seen.push(inView(figureX(w, f, t)));
+      assert.ok(seen.includes(true) && seen.includes(false));
+    }
+  }
+});
+
+test('the slingshot: pull further for more power, to the side to aim the other way; too little a pull is no shot', () => {
+  assert.equal(launch(0, MIN_PULL * 0.5), null);
+  assert.equal(launch(0, -0.2), null, 'pulled up: no');
+  const soft = launch(0, 0.1);
+  const hard = launch(0, 0.3);
+  assert.ok(hard.power > soft.power);
+  assert.ok(Math.hypot(hard.x, hard.y, hard.z) > Math.hypot(soft.x, soft.y, soft.z));
+  assert.ok(soft.z < 0 && soft.y > 0, 'forward and up');
+  assert.ok(launch(-0.05, 0.15).x > 0, 'pulled left: off to the right');
+  assert.ok(launch(0.05, 0.15).x < 0, 'pulled right: off to the left');
+  assert.deepEqual(launch(0, MAX_PULL * 2), launch(0, MAX_PULL * 2), 'beyond the limit: as hard as it goes');
+});
+
+test('every row can be reached: from the nearest to the furthest, a pull for each', () => {
+  for (const R of ROWS) {
+    const hits = [];
+    for (let len = MIN_PULL; len <= MAX_PULL; len += 0.0025) {
+      const v = launch(0, len);
+      const t = (R.z - POUCH.z) / v.z;
+      const y = POUCH.y + v.y * t - (G * t * t) / 2;
+      if (Math.abs(y - (R.y + 0.4 * R.scale)) < 0.25 * R.scale) hits.push(len);
+    }
+    assert.ok(hits.length >= 4, `row at ${R.z}: ${hits.length} pulls hit`);
+  }
+});
+
+test('the arc shown while aiming: the start of it, never the end', () => {
+  for (const len of [0.06, 0.12, 0.2, 0.3]) {
+    const pts = arc(launch(0.02, len));
+    const part = shown(pts);
+    assert.ok(part.length >= 3 && part.length < pts.length, `pull ${len}: ${part.length} of ${pts.length}`);
+    const length = (ps) => ps.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - ps[i].x, p.y - ps[i].y, p.z - ps[i].z), 0);
+    const all = length(pts);
+    const seen = length(part);
+    assert.ok(seen <= all * 0.72 + 0.5, 'no more than about three-quarters');
+    if (all > 8) assert.ok(all - seen >= HIDE, 'the last couple of metres left out');
+  }
+});
+
+test('stars: one for the round, two and three for a good score', () => {
+  const rd = round(4);
+  const p = par(rd);
+  assert.ok(p.two < p.three);
+  assert.equal(stars(rd, 0), 1);
+  assert.equal(stars(rd, p.two - 1), 1);
+  assert.equal(stars(rd, p.two), 2);
+  assert.equal(stars(rd, p.three), 3);
+});
