@@ -5,7 +5,8 @@ export const CHANGELOG = [
     "notes": [
       "Mad Fish: the fishermen are little people now, in oilskins and big sou'westers (the captain in his coat and cap) -- and they're busy: fishing off the end of the dock, drinking tea, reading the paper, napping, sweeping, looking out through a spyglass, or walking up and down (round the tackle shop, along the wharf). See a fish coming and they panic, and the walkers run for it.",
       "Mad Fish: a story to start -- why the fish are mad -- and a button under the levels to read it again.",
-      "Mad Fish: the tall docks no longer crumble by themselves once something has bumped them, and the decking is sturdier. Level 12's fish come in a new order."
+      "Mad Fish: the tall docks no longer crumble by themselves once something has bumped them, and the decking is sturdier. Level 12's fish come in a new order.",
+      "The update bar counts the files already on your device, so it starts most of the way along instead of sitting empty."
     ]
   },
   {

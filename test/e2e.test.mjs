@@ -434,8 +434,12 @@ test('updates: progress on the home screen only, Update installs the newest, not
     delays.set('/games/tap-maze/model.js', 2500);
     await page.locator('.hub-foot .version').click();
     await page.locator('.update-bar[data-state=downloading] .progress-fill').waitFor({ timeout: 20000 });
+    await page.waitForFunction(() => / of \d+ files/.test(document.querySelector('.update-bar .dl-count')?.textContent), null, { timeout: 20000 });
     assert.match(await bar.textContent(), /Downloading update v99\.0\.0/);
     assert.match(await bar.textContent(), new RegExp(`You have v${version.replace(/\./g, '\\.')} · \\d+ of \\d+ files`));
+    // The files already on the device count: most of the way there already.
+    const [, got, of] = (await bar.textContent()).match(/(\d+) of (\d+) files/).map(Number);
+    assert.ok(got > of / 2 && got < of, `${got} of ${of}`);
     // ...but never over a game.
     await page.locator('[data-game=breakout]').click();
     await page.locator('.bo-choice').first().waitFor();
@@ -2111,8 +2115,17 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
       for (let i = 0; i < 30 && p.canZoom('out'); i++) p.zoomBy(1 / 1.4);
       const out = p.cam.k;
       p.manual = 0;
-      for (let i = 0; i < 30 * 6; i++) p.update(1 / 30);
-      return { close, out: out / p.kFit, after: p.cam.k / p.kFit, following: p.focus === h };
+      // (Followed for as long as it's at work -- its round can end, and the
+      // camera go on to someone else, still out.)
+      const busy = () => h.path.length > 0 || h.pause > 0 || !!h.deliver;
+      let following = true;
+      let most = 0;
+      for (let i = 0; i < 30 * 6; i++) {
+        p.update(1 / 30);
+        if (busy() && p.focus !== h) following = false;
+        most = Math.max(most, p.cam.k / p.kFit);
+      }
+      return { close, out: out / p.kFit, after: most, following };
     });
     assert.ok(whole.close, 'close in on the mail van at work');
     assert.ok(whole.out < 0.75, `zoomed right out: ${whole.out.toFixed(2)} of the whole town`);

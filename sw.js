@@ -29,7 +29,7 @@ self.addEventListener('install', (event) => {
     // The shell, and whichever games the last version had cached. (Say
     // which version's coming first: looking through the old cache takes a
     // moment.)
-    await report(0, CORE.length);
+    await report(0, 0);
     const games = await cachedGames();
     await precache([...CORE, ...filesOf(games)]);
     if (games === 'all') await (await caches.open(CACHE)).put(ALL, new Response('all'));
@@ -65,8 +65,10 @@ async function report(done, total) {
 async function precache(all) {
   const cache = await caches.open(CACHE);
   const list = await reuse(cache, all);
-  const total = list.length;
-  let done = 0;
+  // Files kept from the old cache count as done: the bar starts most of the
+  // way along, not stuck at nothing while the few changed files come in.
+  const total = all.length;
+  let done = total - list.length;
   await report(done, total);
   const queue = list.slice();
   const fetchNext = async () => {

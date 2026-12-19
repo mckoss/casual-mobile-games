@@ -18,6 +18,8 @@ anything taken away (not internal fixes or renames along the way).
 - Mad Fish: the tall docks no longer crumble by themselves once something
   has bumped them, and the decking is sturdier. Level 12's fish come in a
   new order.
+- The update bar counts the files already on your device, so it starts
+  most of the way along instead of sitting empty.
 
 ## 1.128.1
 - Updates are much quicker: only what changed in a new version is
