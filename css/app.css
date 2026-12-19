@@ -1078,6 +1078,49 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 @keyframes ch-pulse { 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .ch-next { animation: none; } }
 
+/* Color Me: a page of pictures to pick from, then the picture on its
+   paper, and a row of fat round swatches under it */
+.cm-screen { --bg: #ff70a6; background: #fff8ec; }
+.cm-gallery {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px;
+  padding: 12px calc(12px + var(--safe-r)) calc(16px + env(safe-area-inset-bottom)) calc(12px + var(--safe-l));
+  align-content: start;
+}
+.cm-tile {
+  aspect-ratio: 1; border: 0; border-radius: 16px; background: #fff; padding: 10px;
+  box-shadow: 0 2px 6px rgba(120, 80, 40, .15); position: relative;
+}
+.cm-tile img { width: 100%; height: 100%; filter: grayscale(1) contrast(.55) brightness(1.25); }
+.cm-tile.done img { filter: none; }
+.cm-tile.done::after {
+  content: ''; position: absolute; right: 6px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
+  background: #2dc653; border: 2px solid #fff;
+}
+.cm-tile:active { transform: scale(.95); }
+.cm-swatches {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+  padding: 10px calc(12px + var(--safe-r)) calc(14px + env(safe-area-inset-bottom)) calc(12px + var(--safe-l));
+  min-height: 76px; transition: opacity .4s;
+}
+.cm-swatches.finished { opacity: 0; pointer-events: none; }
+.cm-swatch {
+  width: 52px; height: 52px; border-radius: 50%; border: 4px solid #fff; background: var(--c);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25); display: grid; place-items: center; color: #fff;
+  transition: transform .15s;
+}
+.cm-swatch svg { width: 26px; height: 26px; opacity: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
+.cm-swatch.on { transform: scale(1.2); box-shadow: 0 0 0 3px #333, 0 4px 12px rgba(0, 0, 0, .3); }
+.cm-swatch.done svg { opacity: 1; }
+.cm-swatch.done:not(.on) { opacity: .55; }
+.cm-swatch.hint { animation: cm-wiggle .6s ease-in-out; }
+@keyframes cm-wiggle { 20%, 60% { transform: scale(1.15) rotate(-12deg); } 40%, 80% { transform: scale(1.15) rotate(12deg); } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cm-screen .stage + .cm-swatches { position: absolute; right: calc(8px + var(--safe-r)); top: 64px; bottom: 8px; flex-direction: column; flex-wrap: wrap; align-content: center; min-height: 0; padding: 4px; }
+  .cm-swatch { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .cm-swatch.hint { animation: none; } }
+
 /* Carnival Shoot-Out: the booth in 3D, with the score and the buddies left
    over the top of it */
 .cv-screen { --bg: #2a1446; background: #2a1446; }

@@ -595,6 +595,44 @@ button for the next block appear (no button before it does something).
   thirty pieces tinkling down over a second and a half, thick and fast at
   first and then fewer and quieter, each a click and its own partials.
 
+## Color Me
+
+For little ones, a coloring book of the Chopping Game's hundred pictures.
+A page of them all to pick from -- the ones done in colour, the rest still
+grey -- then the picture on a sheet of paper as a coloring-book page: its
+own light greys, with dark lines drawn round its parts. Under it (down the
+side, on a phone held sideways) a fat round swatch for each of the
+picture's colours. Pick one and swipe over the picture: wherever the colour
+under your finger is that colour, it comes back; anywhere else nothing
+happens (a soft dab of the colour shows where your finger went, and the
+swatch for what's there gives a wiggle). Colour a good part of an area and
+the rest of it fills in by itself, with a burst of little stars and a pop;
+every part of a colour done and its swatch gets a tick, and the next colour
+with something left is picked. Every area coloured in, and it's done: the
+picture bounces, stars everywhere, the swatches go, a cheer -- Benji's
+Town's "yay" -- and its name said out loud, then the big green button for
+the next picture not done yet. Nothing to read, nothing to lose.
+
+- **The colours** (`palette` in `model.js`, runs in Node): the picture's
+  pixels counted coarsely (32 steps of each of red, green and blue), then
+  the commonest colours taken that look different enough from each other
+  (`SAME`, by the "redmean" distance) -- so a flat's shading counts as the
+  same colour -- up to ten, leaving out the rare ones; a few rounds of
+  settling each on the average of what's nearest it. Darkest first.
+- **The page** (`page`): every pixel given its nearest colour; touching
+  pixels of the same colour make an area. Tiny areas -- the smooth edge
+  between two colours, a glint (`SPECK`) -- are specks: any colour fills
+  them, and they don't count. Worked out at about the size it's shown (up to
+  720 pixels across).
+- **The coloring-book page** (`grey`): each pixel half as dark as it is
+  in colour, in grey, and a line a pixel or two thick wherever two areas
+  of different colours meet.
+- **Colouring** (`paint`): the brush is a circle a twentieth of the
+  picture across, stamped along the swipe; under it, pixels of the colour
+  picked (and specks) come back. An area over `FILL` coloured fills in.
+- **Kept:** which pictures are done (and the last one picked, so the
+  page of them opens there).
+
 ## Carnival Shoot-Out
 
 A fairground shooting gallery, but with a slingshot, in 3D -- for children

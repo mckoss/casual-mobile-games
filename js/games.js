@@ -21,6 +21,14 @@ export const GAMES = [
     art: () => import('../games/chop/art.js'),
   },
   {
+    id: 'color-me',
+    title: 'Color Me',
+    blurb: 'For little ones: a hundred pictures to colour in -- a penguin, a fire engine, a cupcake, a dragon... Pick a colour and swipe it over the picture: it fills in wherever it belongs.',
+    color: '#ff70a6',
+    load: () => import('../games/color-me/index.js'),
+    art: () => import('../games/color-me/art.js'),
+  },
+  {
     id: 'mad-fish',
     title: 'Mad Fish',
     blurb: 'The fish are mad at the fishermen! Fling them from a slingshot on the beach to knock down the docks, piers and lighthouses out over the water, and dunk every fisherman in the sea.',

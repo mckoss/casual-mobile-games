@@ -3721,6 +3721,90 @@ test('the chopping game: a big surprise -- free once the ice over it is gone, th
   }
 });
 
+test('color me: pick a picture, pick a colour, swipe it on where it belongs -- all coloured in, it\'s done', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/#/color-me`);
+    await page.locator('.cm-tile').first().waitFor();
+    assert.equal(await page.locator('.cm-tile').count(), 100);
+    assert.equal(await page.locator('.cm-tile.done').count(), 0);
+    await page.locator('.cm-tile[data-k="2"]').click();
+    await page.waitForFunction(() => window.__colorme?.P);
+    const swatches = await page.evaluate(() => window.__colorme.P.left.filter((m) => m > 0).length);
+    assert.ok(swatches >= 3, `${swatches} colours`);
+    assert.equal(await page.locator('.cm-swatch').count(), swatches);
+    assert.equal(await page.locator('.cm-swatch.on').count(), 1);
+    // A swipe of the colour picked, over a part that's that colour: it
+    // colours in.
+    const box = await page.locator('canvas.board').boundingBox();
+    const spot = await page.evaluate(() => {
+      const pl = window.__colorme;
+      const P = pl.P;
+      const A = P.areas.map((a, id) => ({ a, id })).filter((q) => q.a.color === pl.k && !q.a.speck).sort((a, b) => b.a.size - a.a.size)[0];
+      let i = 0;
+      // (Its middle-most pixel, about.)
+      const cx = (A.a.x0 + A.a.x1) / 2;
+      const cy = (A.a.y0 + A.a.y1) / 2;
+      let best = Infinity;
+      for (let j = 0; j < P.n * P.n; j++) {
+        if (P.area[j] !== A.id) continue;
+        const d = (j % P.n - cx) ** 2 + (Math.floor(j / P.n) - cy) ** 2;
+        if (d < best) [best, i] = [d, j];
+      }
+      return { i, xy: pl.toScreen(i % P.n, Math.floor(i / P.n)) };
+    });
+    assert.equal(await page.evaluate(() => window.__colorme.progress()), 0);
+    await page.mouse.move(box.x + spot.xy[0] - 4, box.y + spot.xy[1]);
+    await page.mouse.down();
+    await page.mouse.move(box.x + spot.xy[0] + 4, box.y + spot.xy[1], { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await page.evaluate((i) => window.__colorme.P.shown[i], spot.i), 1);
+    assert.ok(await page.evaluate(() => window.__colorme.progress()) > 0);
+    // Another colour picked.
+    const k = await page.locator('.cm-swatch:not(.on)').first().getAttribute('data-k');
+    const other = page.locator(`.cm-swatch[data-k="${k}"]`);
+    await other.click();
+    assert.equal(await page.evaluate(() => window.__colorme.k), +k);
+    assert.equal(await other.getAttribute('aria-checked'), 'true');
+    // The rest, coloured in.
+    const next = page.locator('[data-act=next]');
+    assert.equal(await next.isVisible(), false);
+    await page.evaluate(() => {
+      const pl = window.__colorme;
+      const P = pl.P;
+      for (let id = 0; id < P.areas.length && !P.done; id++) {
+        const A = P.areas[id];
+        if (A.speck || A.filled) continue;
+        pl.pick(A.color);
+        for (let i = 0; i < P.n * P.n && !A.filled; i += 2) {
+          if (P.area[i] !== id || P.shown[i]) continue;
+          const [x, y] = pl.toScreen(i % P.n, Math.floor(i / P.n));
+          pl.swipe(x, y, x, y);
+        }
+      }
+    });
+    assert.equal(await page.evaluate(() => window.__colorme.P.done), true);
+    assert.equal(await page.evaluate(() => window.__colorme.progress()), 1);
+    await next.waitFor({ state: 'visible', timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:color-me:done'))), ['🐶']);
+    // Next: the next picture.
+    await next.click({ force: true });
+    await page.waitForFunction(() => location.hash === '#/color-me/3' && window.__colorme?.P && !window.__colorme.P.done);
+    // And back to them all: the puppy's in colour.
+    await page.locator('[data-act=back]').click();
+    await page.locator('.cm-tile[data-k="2"].done').waitFor();
+    assert.equal(await page.locator('.cm-tile.done').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('the chopping game: tap the ice away, chunk by chunk, to free the surprise -- then the next block', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

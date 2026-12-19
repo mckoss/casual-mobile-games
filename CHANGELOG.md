@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.132.0
+- New game: Color Me, for little ones -- the Chopping Game's hundred
+  pictures to colour in. Each starts as a grey coloring-book page with a
+  swatch for each of its colours: pick one and swipe it over the picture,
+  and it fills in wherever it belongs. Colour it all in, and it's done --
+  then on to the next.
+
 ## 1.131.0
 - Mad Fish: fifteen new levels, thirty in all, and the harbour comes to
   life:
