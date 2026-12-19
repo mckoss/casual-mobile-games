@@ -29,7 +29,7 @@ export function paint(canvas) {
   }
   for (const m of L.fishermen) {
     const hp = FISHERMEN[m.size].hp;
-    D.fisherman(g, v, { size: m.size, hp, max: hp }, { x: m.x - shift, y: m.y }, 0, 0);
+    D.fisherman(g, v, { size: m.size, hp, max: hp, act: m.act, face: m.face, man: m }, { x: m.x - shift, y: m.y }, 0, 2);
   }
   D.beach(g, v, 0);
   D.slingBack(g, v);

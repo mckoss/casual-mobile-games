@@ -6,6 +6,19 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.129.0
+- Mad Fish: the fishermen are little people now, in oilskins and big
+  sou'westers (the captain in his coat and cap) -- and they're busy:
+  fishing off the end of the dock, drinking tea, reading the paper,
+  napping, sweeping, looking out through a spyglass, or walking up and
+  down (round the tackle shop, along the wharf). See a fish coming and
+  they panic, and the walkers run for it.
+- Mad Fish: a story to start -- why the fish are mad -- and a button under
+  the levels to read it again.
+- Mad Fish: the tall docks no longer crumble by themselves once something
+  has bumped them, and the decking is sturdier. Level 12's fish come in a
+  new order.
+
 ## 1.128.1
 - Updates are much quicker: only what changed in a new version is
   downloaded, instead of the whole arcade every time. (The first update to

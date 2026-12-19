@@ -237,7 +237,7 @@ export class Play {
     this.hooks.sfx?.('splash');
     this.hooks.haptic?.(40);
     this.hooks.onScore?.(this.score);
-    this.hooks.onDunk?.(this.yard.menLeft());
+    this.hooks.onDunk?.(this.yard.menLeft(), t);
   }
 
   splash(x, y, k = 1, quiet = false) {
@@ -389,16 +389,7 @@ export class Play {
     for (const e of this.effects) {
       if (e.type !== 'swimmer') continue;
       const age = t - e.t0;
-      const bob = Math.sin(age * 6) * 0.08;
-      const r = FISHERMEN[e.size].r * v.s * 0.8;
-      g.fillStyle = e.size === 'captain' ? '#1d3557' : '#ffc300';
-      g.beginPath();
-      g.arc(v.sx(e.x), v.sy(WATER + bob), r, Math.PI, 0);
-      g.fill();
-      g.fillStyle = '#f1c27d';
-      g.beginPath();
-      g.arc(v.sx(e.x), v.sy(WATER + bob + 0.25), r * 0.55, 0, Math.PI * 2);
-      g.fill();
+      D.swimmer(g, v, e.size, e.x, WATER + Math.sin(age * 6) * 0.08 + 0.15, t, age);
     }
     D.beach(g, v, t);
     // The fish waiting their turn on the sand, flapping.

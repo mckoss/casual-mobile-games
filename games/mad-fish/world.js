@@ -8,10 +8,11 @@
 // down in it swims home. No drawing here: it runs in node too (the tests,
 // and tools/mad-fish-solve.mjs).
 import * as PL from './lib/planck.js';
-import { G, MATS, FISHERMEN, KINDS, SHORE, WATER, SEABED, BEACH } from './model.js';
+import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH } from './model.js';
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
+const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 
 export class Yard {
   constructor(L, hooks = {}) {
@@ -43,21 +44,55 @@ export class Yard {
       else if (p.shape === 'roof') shape = new PL.Polygon([new PL.Vec2(-p.w / 2, -p.h / 2), new PL.Vec2(p.w / 2, -p.h / 2), new PL.Vec2(0, p.h / 2)]);
       else shape = new PL.Box(p.w / 2, p.h / 2);
       b.createFixture(shape, { density: m.density, friction: m.friction, restitution: m.restitution });
-      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density: m.density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5), alive: true };
+      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density: m.density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * (p.deck ? DECK : 1), alive: true };
       thing.max = thing.hp;
       b.setUserData(thing);
       this.things.push(thing);
     }
     for (const g of L.fishermen) {
       const k = FISHERMEN[g.size];
-      const b = this.world.createBody({ type: 'dynamic', position: new PL.Vec2(g.x, g.y), angularDamping: 2 });
-      b.createFixture(new PL.Circle(k.r), { density: 0.9, friction: 0.7, restitution: 0.15 });
-      const thing = { kind: 'man', man: g, size: g.size, body: b, hp: k.hp, max: k.hp, alive: true };
+      // (A walker walks a hair above the floor, touching nothing -- so the
+      // docks can rest -- until something hits him or his floor goes.)
+      const b = this.world.createBody({
+        type: 'dynamic', position: new PL.Vec2(g.x, g.y + (g.range ? 0.05 : 0)), angularDamping: 2,
+        fixedRotation: !!g.range, gravityScale: g.range ? 0 : 1,
+      });
+      // Upright: boots flat, shoulders and head rounded off.
+      const hw = k.w / 2;
+      const hh = k.h / 2;
+      const c1 = 0.05;
+      const c2 = k.w * 0.3;
+      const outline = [[-hw + c1, -hh], [hw - c1, -hh], [hw, -hh + c1], [hw, hh - c2], [hw - c2, hh], [-hw + c2, hh], [-hw, hh - c2], [-hw, -hh + c1]];
+      b.createFixture(new PL.Polygon(outline.map(([x, y]) => new PL.Vec2(x, y))), { density: 0.9, friction: 0.7, restitution: 0.1 });
+      const thing = {
+        kind: 'man', man: g, size: g.size, body: b, hp: k.hp, max: k.hp, alive: true,
+        act: g.act, face: g.face, range: g.range, dir: g.face, wait: 0, walk: 0, moving: false, panic: false, stunned: false,
+      };
       b.setUserData(thing);
       this.things.push(thing);
     }
+    // Damage comes from knocks, not from weight: how fast the two were
+    // coming together at the contact, before the step...
+    this.world.on('pre-solve', (contact) => {
+      const wm = contact.getWorldManifold(null);
+      const a = contact.getFixtureA().getBody();
+      const b = contact.getFixtureB().getBody();
+      let k = 0;
+      for (const p of wm?.points || []) {
+        const va = a.getLinearVelocityFromWorldPoint(p);
+        const vb = b.getLinearVelocityFromWorldPoint(p);
+        k = Math.max(k, -((vb.x - va.x) * wm.normal.x + (vb.y - va.y) * wm.normal.y));
+      }
+      contact.knock = k;
+    });
+    // ...and, if that's a knock at all, how hard (the push it took).
     this.world.on('post-solve', (contact, impulse) => {
-      if (!this.armed) return;
+      if (!this.armed || !(contact.knock > KNOCK)) return;
+      // (A fisherman walking about doesn't wear out the floor -- or himself.)
+      const ua = contact.getFixtureA().getBody().getUserData();
+      const ub = contact.getFixtureB().getBody().getUserData();
+      const strolling = (u, o) => u?.kind === 'man' && u.range && !u.stunned && o?.kind !== 'fish';
+      if (strolling(ua, ub) || strolling(ub, ua)) return;
       const n = contact.getManifold().pointCount;
       let j = 0;
       for (let i = 0; i < n; i++) j += impulse.normalImpulses[i];
@@ -76,7 +111,16 @@ export class Yard {
   }
 
   settle(secs = 2) {
-    for (let t = 0; t < secs; t += STEP) this.tick();
+    const walkers = this.things.filter((t) => t.range).map((t) => [t, t.body.getPosition().clone()]);
+    for (let t = 0; t < secs; t += STEP) {
+      this.tick();
+      // (Walkers wait where they are, clear of the floor.)
+      for (const [w, at] of walkers) {
+        w.body.setTransform(at, 0);
+        w.body.setLinearVelocity(new PL.Vec2(0, 0));
+      }
+    }
+    for (const [w, at] of walkers) w.y0 = at.y;
     for (const t of this.things) t.body.setAwake(false);
     this.armed = true;
   }
@@ -159,6 +203,7 @@ export class Yard {
     while (this.acc >= STEP) {
       this.acc -= STEP;
       this.time += STEP;
+      if (this.armed) this.behave();
       this.tick();
       for (const t of this.things) {
         if (!t.alive) continue;
@@ -189,6 +234,74 @@ export class Yard {
     }
   }
 
+  // The fishermen, going about their business: a walker walks up and down
+  // (stopping a moment at each end to turn round); when a fish comes flying
+  // their way they all panic, and a walker runs for it. Once knocked (hurt,
+  // or tipped over) they stop and stay put.
+  behave() {
+    const flying = this.fish.filter((f) => f.alive);
+    for (const t of this.things) {
+      if (t.kind !== 'man' || !t.alive || t.stunned) continue;
+      const b = t.body;
+      const p = b.getPosition();
+      const knocked = t.hp < t.max || Math.abs(b.getAngle()) > 0.3
+        || (t.range && (Math.abs(p.y - t.y0) > 0.05 || !this.floorUnder(t)));
+      if (knocked) {
+        t.stunned = true;
+        b.setFixedRotation(false);
+        b.setGravityScale(1);
+        t.panic = false;
+        t.moving = false;
+        continue;
+      }
+      const near = flying.find((f) => {
+        const q = f.body.getPosition();
+        const vx = f.body.getLinearVelocity().x;
+        return Math.abs(q.x - p.x) < 6 && Math.abs(q.y - p.y) < 6 && (q.x - p.x) * vx < 0;
+      });
+      t.panic = !!near;
+      if (near) t.face = Math.sign(near.body.getPosition().x - p.x) || -1;
+      if (!t.range) continue;
+      const [lo, hi] = t.range;
+      let vx = 0;
+      if (near) {
+        // Run for it (away from the fish), as far as there's room.
+        const away = Math.sign(p.x - near.body.getPosition().x) || 1;
+        if ((away > 0 && p.x < hi) || (away < 0 && p.x > lo)) vx = away * FISHERMEN[t.size].speed * 2.4;
+        t.face = vx ? away : t.face;
+        t.wait = 0.6;
+      } else if (t.wait > 0) {
+        t.wait -= STEP;
+      } else {
+        if (p.x >= hi && t.dir > 0) {
+          t.dir = -1;
+          t.wait = 1.2;
+        } else if (p.x <= lo && t.dir < 0) {
+          t.dir = 1;
+          t.wait = 1.2;
+        } else vx = t.dir * FISHERMEN[t.size].speed;
+        t.face = t.dir;
+      }
+      b.setLinearVelocity(new PL.Vec2(vx, 0));
+      t.moving = vx !== 0;
+      t.walk += Math.abs(vx) * STEP;
+    }
+  }
+
+  // Something under a walker's feet still (the floor he walks on)?
+  floorUnder(t) {
+    const p = t.body.getPosition();
+    const k = FISHERMEN[t.size];
+    const y = p.y - k.h / 2;
+    let found = false;
+    this.world.queryAABB(new PL.AABB(new PL.Vec2(p.x - k.w * 0.3, y - 0.15), new PL.Vec2(p.x + k.w * 0.3, y - 0.01)), (f) => {
+      const u = f.getBody().getUserData();
+      if (u?.kind === 'piece' || u?.kind === 'land') found = true;
+      return !found;
+    });
+    return found;
+  }
+
   // A fish done with (it's come to rest, or home): off the field.
   drop(f) {
     if (!f.alive) return;
@@ -204,6 +317,9 @@ export class Yard {
   still() {
     for (let b = this.world.getBodyList(); b; b = b.getNext()) {
       if (!b.isDynamic() || !b.isAwake()) continue;
+      // (A fisherman walking up and down is as still as he gets.)
+      const t = b.getUserData();
+      if (t?.kind === 'man' && t.range && !t.stunned) continue;
       const v = b.getLinearVelocity();
       const y = b.getPosition().y;
       const lim = y < WATER + 0.5 ? 0.8 : 0.2;

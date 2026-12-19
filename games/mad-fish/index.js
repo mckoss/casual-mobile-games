@@ -6,7 +6,8 @@ import { level, stars, par, COUNT, LEVELS, KINDS } from './model.js';
 import { ICON, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>';
-const MAN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8" fill="#ffc300"/><circle cx="12" cy="12" r="4.6" fill="#f1c27d"/><path d="M4 9.5c2-5 14-5 16 0z" fill="#ffd60a"/></svg>';
+const MAN = '<svg viewBox="0 0 24 24"><path d="M6 24c0-6 2.5-8.5 6-8.5s6 2.5 6 8.5z" fill="#ffc300"/><circle cx="12" cy="11.5" r="4.6" fill="#f1c27d"/><circle cx="10.4" cy="11.2" r=".8" fill="#1b1b2f"/><circle cx="13.6" cy="11.2" r=".8" fill="#1b1b2f"/><path d="M7.2 9.5a4.8 4.8 0 0 1 9.6 0z" fill="#ffd60a"/><ellipse cx="12" cy="9.4" rx="8.4" ry="1.7" fill="#ffd60a" stroke="#d4a800" stroke-width=".6"/></svg>';
+const CAPTAIN = '<svg viewBox="0 0 24 24"><path d="M5 24c0-6 3-8.5 7-8.5s7 2.5 7 8.5z" fill="#1d3557"/><circle cx="12" cy="12" r="4.8" fill="#f1c27d"/><path d="M7.4 13.2c.4 4 2.4 5 4.6 5s4.2-1 4.6-5c-1.6 1.2-7.6 1.2-9.2 0z" fill="#f4f4f4"/><circle cx="10.4" cy="11.4" r=".8" fill="#1b1b2f"/><circle cx="13.6" cy="11.4" r=".8" fill="#1b1b2f"/><path d="M6.6 5.4c3.4-1.6 7.4-1.6 10.8 0l-1 3.4H7.6z" fill="#fff" stroke="#9aa" stroke-width=".4"/><rect x="7.4" y="8" width="9.2" height="1.6" fill="#1b1b2f"/><circle cx="12" cy="6.6" r=".9" fill="#ffd60a"/></svg>';
 
 // The level each kind of fish first comes in (its card shows then).
 const FIRST = {};
@@ -27,7 +28,23 @@ export function mount(root, ctx, sub) {
     ctx.stopMusic?.();
   }
 
+  // The story (why the fish are mad): the first time, before the levels;
+  // after that, from its button on the level list.
+  async function showStory() {
+    teardown();
+    const me = shown;
+    const { showStory: tell } = await import('./story.js');
+    if (me !== shown) return;
+    ctx.track('story_open', {});
+    const stop = tell(root, ctx, () => {
+      ctx.save('story', true);
+      showLevels();
+    }, { back: ICON.back });
+    cleanup.push(stop);
+  }
+
   function showLevels() {
+    if (!ctx.load('story', false)) return showStory();
     teardown();
     renderLevelSelect(root, ctx, {
       id: 'mad-fish',
@@ -38,6 +55,13 @@ export function mount(root, ctx, sub) {
       count: COUNT,
       note: (n) => LEVELS[n - 1]?.name,
     });
+    const intro = root.querySelector('.levels-intro');
+    intro?.insertAdjacentHTML('afterend', '<p class="mf-story-link"><button class="btn" data-act="story">📖 Why are the fish mad?</button></p>');
+    const btn = root.querySelector('[data-act=story]');
+    if (btn) btn.onclick = () => {
+      ctx.sfx('tap');
+      showStory();
+    };
   }
 
   async function showPlay(n) {
@@ -55,7 +79,7 @@ export function mount(root, ctx, sub) {
         <div class="stage"><canvas class="board mf-board"></canvas>
           <div class="mf-hud">
             <div class="mf-score"><b>0</b><small>points</small></div>
-            <div class="mf-men">${L.fishermen.map(() => `<i>${MAN}</i>`).join('')}</div>
+            <div class="mf-men">${L.fishermen.map((m) => `<i>${m.size === 'captain' ? CAPTAIN : MAN}</i>`).join('')}</div>
           </div>
           <div class="mf-tip" hidden></div>
         </div>
@@ -102,7 +126,7 @@ export function mount(root, ctx, sub) {
         void scoreEl.offsetWidth; // (restart the bump)
         scoreEl.classList.add('bump');
       },
-      onDunk: (left) => men.forEach((m, k) => m.classList.toggle('in', k >= left)),
+      onDunk: (left, t) => men[L.fishermen.indexOf(t.man)]?.classList.add('in'),
       onEnd: (res) => ended(n, L, res),
     });
     tip.onclick = () => (tip.hidden = true);

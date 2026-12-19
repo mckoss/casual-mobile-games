@@ -3847,7 +3847,7 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
   }
 });
 
-test('mad fish: pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
+test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -3855,6 +3855,21 @@ test('mad fish: pull the slingshot and let go -- a fish flies, a fisherman goes 
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://localhost:${server.address().port}/#/mad-fish`);
+    // The first time: why the fish are mad, a page at a time, then the levels.
+    await page.locator('.mf-story').waitFor({ timeout: 30000 });
+    assert.match(await page.locator('.mf-story-text').textContent(), /reef/);
+    for (let k = 0; k < 5; k++) {
+      assert.equal(await page.locator('.mf-dots i.on').count(), 1);
+      await page.locator('.mf-story [data-act=next]').click();
+    }
+    assert.match(await page.locator('.mf-story [data-act=next]').textContent(), /Let.s go/);
+    assert.match(await page.locator('.mf-story-text').textContent(), /your turn/);
+    await page.locator('.mf-story [data-act=next]').click();
+    await page.locator('.lvl[data-n="1"]').waitFor({ timeout: 10000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:story')), 'true');
+    // And it's there to read again.
+    await page.locator('.mf-story-link [data-act=story]').click();
+    await page.locator('.mf-story [data-act=skip]').click();
     await page.locator('.lvl[data-n="1"]').click();
     await page.waitForFunction(() => window.__madfish?.state === 'intro', null, { timeout: 30000 });
     const box = await page.locator('canvas.mf-board').boundingBox();

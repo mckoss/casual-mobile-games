@@ -81,7 +81,8 @@ export function seaBack(g, v) {
   gr.addColorStop(0, '#1fa3b5');
   gr.addColorStop(1, '#0b4f6c');
   g.fillStyle = gr;
-  g.fillRect(v.sx(SHORE - 1), top, v.W, v.H - top);
+  const x0 = Math.max(0, v.sx(SHORE - 1));
+  g.fillRect(x0, top, v.W - x0, v.H - top);
 }
 
 // Under the seabed (a phone held upright sees a long way down): layers of
@@ -356,90 +357,517 @@ export function piece(g, v, t, pos, angle) {
   g.restore();
 }
 
-// A fisherman: a deckhand in a yellow raincoat and sou'wester, or the
-// captain in a navy coat and his cap. Knocked about: dizzy.
-export function fisherman(g, v, t, pos, angle, time) {
-  const r = FISHERMEN[t.size].r * v.s;
+const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+const BEARD = [null, '#6b4226', '#b5651d', '#9e9e9e', null, '#3e2723'];
+
+function rrect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+// A fisherman: a little person in boots, a raincoat and a big sou'wester
+// (the captain in navy, with a white beard and a white cap), drawn upright
+// in his body's frame, facing `t.face`, doing what he's doing (`t.act`):
+// fishing off the end of the dock (rod, line and float), walking up and
+// down, drinking tea, reading the paper, napping, sweeping, looking out
+// through a spyglass. When a fish comes he panics (arms up, "!"); once
+// he's been knocked, he's alarmed -- or, hurt enough, dizzy.
+export function fisherman(g, v, t, pos, angle, time = 0) {
+  const k = FISHERMEN[t.size];
+  const s = v.s;
+  const H = k.h * s;
+  const W = k.w * s;
   const cap = t.size === 'captain';
+  const seed = Math.abs(Math.round((t.man?.x ?? pos.x) * 7 + (t.man?.y ?? pos.y) * 3));
+  const skin = SKIN[seed % SKIN.length];
+  const beard = cap ? '#f4f4f4' : BEARD[(seed >> 1) % BEARD.length];
   const dizzy = t.hp < t.max * 0.55;
+  const upright = Math.abs(angle) < 0.3;
+  const act = !t.stunned && !t.panic && upright ? t.act : null;
+  const alarm = t.panic || (t.stunned && !dizzy);
+  const face = t.face || -1;
+  const top = -H / 2;
+  const Y = (f) => top + f * H;
+  const coat = cap ? '#1d3557' : '#ffc300';
+  const coatDark = cap ? '#0f1c33' : '#d99a00';
+  const lw = Math.max(1, s * 0.025);
   g.save();
   g.translate(v.sx(pos.x), v.sy(pos.y));
   g.rotate(-angle);
-  // Coat (the body), face, beard.
-  g.fillStyle = cap ? '#1d3557' : '#ffc300';
-  g.beginPath();
-  g.arc(0, 0, r, 0, TAU);
-  g.fill();
-  g.strokeStyle = 'rgba(0,0,0,0.25)';
-  g.lineWidth = Math.max(1, r * 0.06);
-  g.stroke();
-  g.fillStyle = '#f1c27d';
-  g.beginPath();
-  g.arc(0, -r * 0.18, r * 0.58, 0, TAU);
-  g.fill();
-  g.fillStyle = cap ? '#f1f1f1' : '#8d5524';
-  g.beginPath();
-  g.arc(0, r * 0.08, r * 0.48, 0.15, Math.PI - 0.15);
-  g.lineTo(-r * 0.3, r * 0.05);
-  g.fill();
-  // Eyes (and brows): surprised, or dizzy spirals.
+  g.scale(face, 1);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  // (Text and letters the right way round, whichever way he faces.)
+  const unflip = (x, y, fn) => {
+    g.save();
+    g.translate(x, y);
+    g.scale(face, 1);
+    fn();
+    g.restore();
+  };
+
+  // Where his hands are, for what he's doing.
+  const stride = t.moving ? Math.sin(t.walk * 9) : 0;
+  const wig = Math.sin(time * 22 + seed) * H * 0.03;
+  const sip = act === 'tea' && (time * 0.35 + seed * 0.13) % 1 > 0.72;
+  const swish = Math.sin(time * 4 + seed) * W * 0.25;
+  let front = [W * 0.36, Y(0.62)];
+  let back = [-W * 0.36, Y(0.62)];
+  if (t.panic) {
+    front = [W * 0.55, Y(0.06) + wig];
+    back = [-W * 0.5, Y(0.08) - wig];
+  } else if (alarm) {
+    front = [W * 0.62, Y(0.44)];
+    back = [-W * 0.6, Y(0.46)];
+  } else if (t.moving) {
+    front = [W * 0.28 + stride * W * 0.22, Y(0.62)];
+    back = [-W * 0.28 - stride * W * 0.22, Y(0.62)];
+  } else if (act === 'fish') {
+    front = [W * 0.5, Y(0.5)];
+    back = [W * 0.18, Y(0.58)];
+  } else if (act === 'tea') {
+    front = sip ? [W * 0.42, Y(0.27)] : [W * 0.36, Y(0.5)];
+  } else if (act === 'read') {
+    front = [W * 0.62, Y(0.42)];
+    back = [W * 0.12, Y(0.46)];
+  } else if (act === 'sweep') {
+    front = [W * 0.3 + swish * 0.3, Y(0.6)];
+    back = [W * 0.08 + swish * 0.15, Y(0.42)];
+  } else if (act === 'spyglass') {
+    front = [W * 0.48, Y(0.22)];
+    back = [W * 0.3, Y(0.3)];
+  }
+  const shoulder = (d) => [d * W * 0.22, Y(0.37)];
+  const arm = ([hx, hy], d) => {
+    const [sx, sy] = shoulder(d);
+    g.strokeStyle = d > 0 ? coat : coatDark;
+    g.lineWidth = W * 0.2;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.lineTo(hx, hy);
+    g.stroke();
+    g.fillStyle = skin;
+    g.beginPath();
+    g.arc(hx, hy, W * 0.09, 0, TAU);
+    g.fill();
+  };
+
+  // Behind him: the far arm. Then legs and boots (striding if walking).
+  arm(back, -1);
   for (const d of [-1, 1]) {
-    const ex = d * r * 0.22;
-    const ey = -r * 0.3;
-    if (dizzy) {
-      g.strokeStyle = '#1b1b2f';
-      g.lineWidth = Math.max(1, r * 0.06);
+    const sw = stride * d * W * 0.18;
+    g.fillStyle = cap ? '#14213d' : '#2b4c7e';
+    g.fillRect(d * W * 0.15 - W * 0.11 + sw, Y(0.74), W * 0.22, Y(0.93) - Y(0.74));
+    g.fillStyle = cap ? '#111111' : '#2f3e46';
+    rrect(g, d * W * 0.15 - W * 0.12 + sw, Y(0.9), W * 0.32, H * 0.1, H * 0.035);
+    g.fill();
+  }
+  // The coat.
+  g.fillStyle = coat;
+  g.beginPath();
+  g.moveTo(-W * 0.3, Y(0.33));
+  g.quadraticCurveTo(0, Y(0.27), W * 0.3, Y(0.33));
+  g.quadraticCurveTo(W * 0.42, Y(0.36), W * 0.44, Y(0.5));
+  g.lineTo(W * 0.5, Y(0.79));
+  g.lineTo(-W * 0.5, Y(0.79));
+  g.lineTo(-W * 0.44, Y(0.5));
+  g.quadraticCurveTo(-W * 0.42, Y(0.36), -W * 0.3, Y(0.33));
+  g.fill();
+  g.strokeStyle = coatDark;
+  g.lineWidth = lw;
+  g.stroke();
+  if (cap) {
+    // Two rows of brass buttons, a white collar.
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(-W * 0.08, Y(0.31));
+    g.lineTo(W * 0.14, Y(0.31));
+    g.lineTo(W * 0.04, Y(0.4));
+    g.fill();
+    g.fillStyle = '#ffd60a';
+    for (const bx of [-W * 0.04, W * 0.18]) for (const by of [0.46, 0.57, 0.68]) {
       g.beginPath();
-      for (let k = 0; k < 14; k++) {
-        const a = k * 0.9 + time * 8 * d;
-        const rr = (k / 14) * r * 0.14;
+      g.arc(bx, Y(by), W * 0.04, 0, TAU);
+      g.fill();
+    }
+  } else {
+    // Toggles down the front, a pocket.
+    g.strokeStyle = coatDark;
+    g.beginPath();
+    g.moveTo(W * 0.1, Y(0.34));
+    g.lineTo(W * 0.12, Y(0.79));
+    g.stroke();
+    g.fillStyle = '#6b4226';
+    for (const by of [0.45, 0.56, 0.67]) g.fillRect(W * 0.13, Y(by), W * 0.12, H * 0.025);
+    g.strokeStyle = coatDark;
+    g.strokeRect(-W * 0.36, Y(0.58), W * 0.22, H * 0.1);
+  }
+
+  // The head.
+  const r = H * 0.165;
+  const hx = W * 0.04;
+  const nod = act === 'nap' ? Math.sin(time * 1.2 + seed) * 0.08 + 0.12 : 0;
+  const hy = Y(0.2) + nod * r;
+  g.fillStyle = skin;
+  g.beginPath();
+  g.arc(hx, hy, r, 0, TAU);
+  g.fill();
+  g.beginPath();
+  g.arc(hx - r * 0.62, hy + r * 0.05, r * 0.2, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(224, 122, 95, 0.35)';
+  g.beginPath();
+  g.arc(hx + r * 0.25, hy + r * 0.3, r * 0.2, 0, TAU);
+  g.fill();
+  // Eyes: open, closed (napping, or squinting down the spyglass), wide
+  // (alarmed), or spinning (dizzy).
+  const ink = '#1b1b2f';
+  for (const [ex, ey, near] of [[hx + r * 0.12, hy - r * 0.12, false], [hx + r * 0.58, hy - r * 0.14, true]]) {
+    if (dizzy) {
+      g.strokeStyle = ink;
+      g.lineWidth = Math.max(1, r * 0.1);
+      g.beginPath();
+      for (let j = 0; j < 14; j++) {
+        const a = j * 0.9 + time * 8;
+        const rr = (j / 14) * r * 0.2;
         g.lineTo(ex + Math.cos(a) * rr, ey + Math.sin(a) * rr);
       }
       g.stroke();
+    } else if (act === 'nap' || (act === 'spyglass' && !near) || (sip && !near)) {
+      g.strokeStyle = ink;
+      g.lineWidth = Math.max(1, r * 0.1);
+      g.beginPath();
+      g.arc(ex, ey, r * 0.13, 0.2, Math.PI - 0.2);
+      g.stroke();
     } else {
+      const big = alarm ? 1.35 : 1;
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.arc(ex, ey, r * 0.13, 0, TAU);
+      g.ellipse(ex, ey, r * 0.17 * big, r * 0.21 * big, 0, 0, TAU);
       g.fill();
-      g.fillStyle = '#1b1b2f';
+      g.fillStyle = ink;
       g.beginPath();
-      g.arc(ex + r * 0.03, ey, r * 0.065, 0, TAU);
+      g.arc(ex + r * 0.05, ey + (act === 'read' ? r * 0.06 : 0), r * 0.1, 0, TAU);
       g.fill();
     }
   }
-  g.fillStyle = '#e07a5f';
+  // Brows: bushy for the captain; up when he's alarmed.
+  g.strokeStyle = cap ? '#e8e8e8' : beard || '#5d4037';
+  g.lineWidth = Math.max(1, r * (cap ? 0.16 : 0.1));
+  for (const ex of [hx + r * 0.12, hx + r * 0.58]) {
+    const by = hy - r * (alarm ? 0.5 : 0.38);
+    g.beginPath();
+    g.moveTo(ex - r * 0.14, by + (alarm ? r * 0.06 : 0));
+    g.lineTo(ex + r * 0.14, by);
+    g.stroke();
+  }
+  // Beard (if he has one), nose, mouth.
+  if (beard) {
+    g.fillStyle = beard;
+    g.beginPath();
+    g.moveTo(hx - r * 0.45, hy + r * 0.05);
+    g.quadraticCurveTo(hx - r * 0.35, hy + r * (cap ? 1.45 : 1.1), hx + r * 0.35, hy + r * (cap ? 1.3 : 1.0));
+    g.quadraticCurveTo(hx + r * 0.95, hy + r * 0.8, hx + r * 0.92, hy + r * 0.2);
+    g.quadraticCurveTo(hx + r * 0.4, hy + r * 0.45, hx - r * 0.45, hy + r * 0.05);
+    g.fill();
+  }
+  g.fillStyle = '#e8967a';
   g.beginPath();
-  g.arc(0, -r * 0.13, r * 0.1, 0, TAU);
+  g.arc(hx + r * 0.85, hy + r * 0.12, r * 0.2, 0, TAU);
   g.fill();
-  // The hat.
+  if (!sip) {
+    g.fillStyle = '#6d2e2e';
+    g.strokeStyle = '#6d2e2e';
+    g.lineWidth = Math.max(1, r * 0.08);
+    g.beginPath();
+    if (alarm) {
+      g.ellipse(hx + r * 0.55, hy + r * 0.5, r * 0.13, r * 0.18, 0, 0, TAU);
+      g.fill();
+    } else if (act === 'nap') {
+      g.arc(hx + r * 0.55, hy + r * 0.5, r * 0.07, 0, TAU);
+      g.fill();
+    } else {
+      g.arc(hx + r * 0.5, hy + r * 0.35, r * 0.2, 0.4, Math.PI - 0.6);
+      g.stroke();
+    }
+  }
+
+  // The hat: a big yellow sou'wester -- wide brim, longer at the back --
+  // or the captain's white cap with its black peak and badge.
   if (cap) {
     g.fillStyle = '#ffffff';
-    g.fillRect(-r * 0.62, -r * 0.98, r * 1.24, r * 0.32);
+    g.beginPath();
+    g.moveTo(hx - r * 0.95, hy - r * 0.5);
+    g.lineTo(hx - r * 1.25, hy - r * 1.12);
+    g.quadraticCurveTo(hx, hy - r * 1.5, hx + r * 1.32, hy - r * 1.08);
+    g.lineTo(hx + r * 0.97, hy - r * 0.5);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.2)';
+    g.lineWidth = lw;
+    g.stroke();
     g.fillStyle = '#1b1b2f';
-    g.fillRect(-r * 0.66, -r * 0.7, r * 1.32, r * 0.1);
+    g.fillRect(hx - r * 0.97, hy - r * 0.74, r * 1.94, r * 0.26);
+    g.beginPath();
+    g.ellipse(hx + r * 1.0, hy - r * 0.5, r * 0.68, r * 0.14, -0.1, 0, TAU);
+    g.fill();
     g.fillStyle = '#ffd60a';
     g.beginPath();
-    g.arc(0, -r * 0.83, r * 0.09, 0, TAU);
+    g.arc(hx + r * 0.25, hy - r * 0.6, r * 0.13, 0, TAU);
     g.fill();
   } else {
     g.fillStyle = '#ffd60a';
+    // The back flap, down over his neck.
     g.beginPath();
-    g.ellipse(0, -r * 0.62, r * 0.85, r * 0.17, 0, 0, TAU);
+    g.moveTo(hx - r * 0.75, hy - r * 0.62);
+    g.quadraticCurveTo(hx - r * 1.7, hy - r * 0.4, hx - r * 1.9, hy + r * 0.45);
+    g.quadraticCurveTo(hx - r * 1.2, hy + r * 0.25, hx - r * 0.6, hy - r * 0.02);
+    g.closePath();
     g.fill();
+    // The crown.
     g.beginPath();
-    g.arc(0, -r * 0.66, r * 0.5, Math.PI, 0);
+    g.ellipse(hx - r * 0.05, hy - r * 0.55, r * 1.1, r * 1.0, 0, Math.PI, 0);
     g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.2)';
+    // The brim, wide, tipped up a little at the front.
+    g.beginPath();
+    g.ellipse(hx - r * 0.05, hy - r * 0.52, r * 2.0, r * 0.32, -0.1, 0, TAU);
+    g.fill();
+    g.strokeStyle = '#d4a800';
+    g.lineWidth = lw;
     g.stroke();
+    g.beginPath();
+    g.ellipse(hx - r * 0.05, hy - r * 0.55, r * 1.1, r * 1.0, 0, Math.PI, 0);
+    g.stroke();
+  }
+
+  // What he's holding.
+  if (act === 'fish') {
+    const [ax, ay] = back;
+    const tip = [W * 0.5 + 1.5 * s, Y(0.5) - 1.05 * s];
+    g.strokeStyle = '#7b4a1e';
+    g.lineWidth = Math.max(1.5, s * 0.045);
+    g.beginPath();
+    g.moveTo(ax - W * 0.1, ay + H * 0.04);
+    g.lineTo(tip[0], tip[1]);
+    g.stroke();
+    // The line down to his float on the water -- which bobs, and now and
+    // then dips (a bite!).
+    const wl = v.sy(WATER) - v.sy(pos.y);
+    let bob = Math.sin(time * 2 + seed) * s * 0.03;
+    if ((time + seed) % 6 < 0.7) bob += s * 0.09;
+    const fy = wl + bob;
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(tip[0], tip[1]);
+    g.quadraticCurveTo(tip[0] + s * 0.05, (tip[1] + fy) / 2, tip[0], fy - s * 0.07);
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(tip[0], fy, s * 0.07, 0, Math.PI);
+    g.fill();
+    g.fillStyle = '#e63946';
+    g.beginPath();
+    g.arc(tip[0], fy, s * 0.07, Math.PI, 0);
+    g.fill();
+  } else if (act === 'sweep') {
+    const foot = [W * 0.65 + swish, Y(1)];
+    g.strokeStyle = '#a1662f';
+    g.lineWidth = Math.max(1.5, s * 0.04);
+    g.beginPath();
+    g.moveTo(-W * 0.05 + swish * 0.1, Y(0.32));
+    g.lineTo(foot[0], foot[1] - H * 0.08);
+    g.stroke();
+    g.fillStyle = '#e9c46a';
+    g.beginPath();
+    g.moveTo(foot[0] - W * 0.12, foot[1] - H * 0.1);
+    g.lineTo(foot[0] + W * 0.12, foot[1] - H * 0.06);
+    g.lineTo(foot[0] + W * 0.22, foot[1]);
+    g.lineTo(foot[0] - W * 0.22, foot[1]);
+    g.closePath();
+    g.fill();
+  } else if (act === 'spyglass') {
+    const ey = hy - r * 0.14;
+    const sway = Math.sin(time * 0.7 + seed) * s * 0.04;
+    g.fillStyle = '#c9a227';
+    g.strokeStyle = '#7a5c12';
+    g.lineWidth = lw;
+    const segs = [[hx + r * 0.45, r * 0.13, 0.2], [hx + r * 0.45 + 0.2 * s, r * 0.16, 0.2], [hx + r * 0.45 + 0.4 * s, r * 0.2, 0.18]];
+    for (const [x0, rr, len] of segs) {
+      g.beginPath();
+      g.rect(x0, ey - rr + sway * ((x0 - hx) / s), len * s, rr * 2);
+      g.fill();
+      g.stroke();
+    }
+  } else if (act === 'tea') {
+    const [mx, my] = front;
+    g.fillStyle = '#ffffff';
+    g.fillRect(mx - W * 0.06, my - H * 0.1, W * 0.2, H * 0.11);
+    g.fillStyle = '#457b9d';
+    g.fillRect(mx - W * 0.06, my - H * 0.07, W * 0.2, H * 0.025);
+    if (!sip) {
+      // Steam.
+      g.strokeStyle = 'rgba(255,255,255,0.8)';
+      g.lineWidth = Math.max(1, s * 0.02);
+      for (let j = 0; j < 2; j++) {
+        const ph = (time * 0.8 + j * 0.5) % 1;
+        const sx0 = mx + W * (0.0 + j * 0.08);
+        g.beginPath();
+        g.moveTo(sx0, my - H * 0.12 - ph * H * 0.15);
+        g.quadraticCurveTo(sx0 + W * 0.08, my - H * 0.17 - ph * H * 0.15, sx0, my - H * 0.22 - ph * H * 0.15);
+        g.stroke();
+      }
+    }
+  }
+
+  // The near arm, over all that.
+  arm(front, 1);
+  if (act === 'read') {
+    // The paper, held up (and lowered now and then for a look round).
+    const peek = (time * 0.25 + seed * 0.21) % 1 > 0.8 ? H * 0.07 : 0;
+    const px = W * 0.08;
+    const py = Y(0.3) + peek;
+    const pw = W * 0.72;
+    const ph = H * 0.32;
+    g.fillStyle = '#f5f1e6';
+    g.fillRect(px, py, pw, ph);
+    g.strokeStyle = 'rgba(0,0,0,0.25)';
+    g.lineWidth = 1;
+    g.strokeRect(px, py, pw, ph);
+    g.beginPath();
+    g.moveTo(px + pw / 2, py);
+    g.lineTo(px + pw / 2, py + ph);
+    g.stroke();
+    g.fillStyle = 'rgba(40,40,40,0.55)';
+    g.fillRect(px + pw * 0.08, py + ph * 0.1, pw * 0.34, ph * 0.12);
+    for (let j = 0; j < 4; j++) {
+      g.fillRect(px + pw * 0.08, py + ph * (0.32 + j * 0.15), pw * 0.34, Math.max(1, ph * 0.04));
+      g.fillRect(px + pw * 0.58, py + ph * (0.12 + j * 0.18), pw * 0.34, Math.max(1, ph * 0.04));
+    }
+    g.fillStyle = skin;
+    for (const [qx, qy] of [[px + pw, py + ph * 0.4], [px, py + ph * 0.45]]) {
+      g.beginPath();
+      g.arc(qx, qy, W * 0.09, 0, TAU);
+      g.fill();
+    }
+  }
+
+  // Napping: zeds drifting up. Panicking: "!". Dizzy: stars round his head.
+  if (act === 'nap') {
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = Math.max(1.5, s * 0.03);
+    for (let j = 0; j < 3; j++) {
+      const ph = (time * 0.4 + j / 3) % 1;
+      const zs = r * (0.35 + ph * 0.4);
+      unflip(face * (hx + r * (0.6 + ph * 1.2)), hy - r * (1.2 + ph * 2.2), () => {
+        g.globalAlpha = 1 - ph;
+        g.beginPath();
+        g.moveTo(-zs / 2, -zs / 2);
+        g.lineTo(zs / 2, -zs / 2);
+        g.lineTo(-zs / 2, zs / 2);
+        g.lineTo(zs / 2, zs / 2);
+        g.stroke();
+        g.globalAlpha = 1;
+      });
+    }
+  }
+  if (t.panic) {
+    unflip(face * hx, hy - r * 2.1 + Math.sin(time * 14) * r * 0.1, () => {
+      g.fillStyle = '#e63946';
+      g.beginPath();
+      g.moveTo(-r * 0.16, -r * 0.6);
+      g.lineTo(r * 0.16, -r * 0.6);
+      g.lineTo(r * 0.07, r * 0.15);
+      g.lineTo(-r * 0.07, r * 0.15);
+      g.fill();
+      g.beginPath();
+      g.arc(0, r * 0.38, r * 0.12, 0, TAU);
+      g.fill();
+    });
+    // Sweat.
+    g.fillStyle = '#9ad1ff';
+    g.beginPath();
+    g.arc(hx - r * 0.9, hy - r * 0.1 + ((time * 2) % 1) * r * 0.6, r * 0.12, 0, TAU);
+    g.fill();
+  }
+  if (dizzy && !t.panic) {
+    g.fillStyle = '#ffd60a';
+    for (let j = 0; j < 3; j++) {
+      const a = time * 4 + (j * TAU) / 3;
+      const sx0 = hx + Math.cos(a) * r * 1.3;
+      const sy0 = hy - r * 1.1 + Math.sin(a) * r * 0.35;
+      g.beginPath();
+      for (let q = 0; q < 10; q++) {
+        const aa = -Math.PI / 2 + (q * Math.PI) / 5;
+        const rr = (q % 2 ? 0.07 : 0.17) * r * 1.4;
+        g.lineTo(sx0 + Math.cos(aa) * rr, sy0 + Math.sin(aa) * rr);
+      }
+      g.fill();
+    }
   }
   g.restore();
 }
 
-// ------------------------------------------------------------ the fish
+// A fisherman who's gone in: his head (and hat) bobbing in the waves, an
+// arm waving -- swimming for the shore.
+export function swimmer(g, v, size, x, y, time, age) {
+  const k = FISHERMEN[size];
+  const r = k.h * 0.2 * v.s;
+  const cap = size === 'captain';
+  const cx = v.sx(x);
+  const cy = v.sy(y);
+  g.save();
+  g.lineCap = 'round';
+  // The waving arm.
+  const wave = Math.sin(age * 10) * r * 0.5;
+  g.strokeStyle = cap ? '#1d3557' : '#ffc300';
+  g.lineWidth = r * 0.45;
+  g.beginPath();
+  g.moveTo(cx + r * 0.8, cy + r * 0.6);
+  g.lineTo(cx + r * 1.4 + wave, cy - r * 1.2);
+  g.stroke();
+  g.fillStyle = '#f1c27d';
+  g.beginPath();
+  g.arc(cx + r * 1.4 + wave, cy - r * 1.2, r * 0.28, 0, TAU);
+  g.fill();
+  g.beginPath();
+  g.arc(cx, cy, r, 0, TAU);
+  g.fill();
+  g.fillStyle = '#1b1b2f';
+  for (const d of [-0.3, 0.3]) {
+    g.beginPath();
+    g.arc(cx + d * r, cy - r * 0.1, r * 0.12, 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = '#6d2e2e';
+  g.beginPath();
+  g.ellipse(cx, cy + r * 0.45, r * 0.15, r * 0.2, 0, 0, TAU);
+  g.fill();
+  if (cap) {
+    g.fillStyle = '#ffffff';
+    g.fillRect(cx - r * 1.0, cy - r * 1.2, r * 2.0, r * 0.55);
+    g.fillStyle = '#1b1b2f';
+    g.fillRect(cx - r * 1.0, cy - r * 0.75, r * 2.0, r * 0.2);
+  } else {
+    g.fillStyle = '#ffd60a';
+    g.beginPath();
+    g.ellipse(cx, cy - r * 0.45, r * 1.02, r * 0.92, 0, Math.PI, 0);
+    g.fill();
+    g.beginPath();
+    g.ellipse(cx, cy - r * 0.42, r * 1.8, r * 0.3, Math.sin(age * 5) * 0.15, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+}
 
 // A fish, `r` metres round, at (x, y), facing `dir` (radians; 0 = right).
 // `puffed` for a pufferfish blown up; `mood` 'mad' (brows down) or 'wee'.
-export function fish(g, v, kind, x, y, r, dir = 0, time = 0, { puffed = false, flip = false } = {}) {
+export function fish(g, v, kind, x, y, r, dir = 0, time = 0, { puffed = false, flip = false, mood = 'mad' } = {}) {
   const K = KINDS[kind];
   const [c1, c2] = K.colors;
   const R = r * v.s;
@@ -552,14 +980,29 @@ export function fish(g, v, kind, x, y, r, dir = 0, time = 0, { puffed = false, f
   g.strokeStyle = '#1b1b2f';
   g.lineWidth = Math.max(1.5, R * 0.13);
   g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(R * 0.15, -R * 0.62);
-  g.lineTo(R * 0.72, -R * 0.4);
-  g.stroke();
+  // (In the story, before they got mad: happy, or worried.)
+  if (mood !== 'happy') {
+    g.beginPath();
+    if (mood === 'worried') {
+      g.moveTo(R * 0.15, -R * 0.45);
+      g.lineTo(R * 0.68, -R * 0.66);
+    } else {
+      g.moveTo(R * 0.15, -R * 0.62);
+      g.lineTo(R * 0.72, -R * 0.4);
+    }
+    g.stroke();
+  }
   g.lineWidth = Math.max(1, R * 0.08);
   g.beginPath();
-  g.moveTo(R * 0.62, R * 0.32);
-  g.quadraticCurveTo(R * 0.82, R * 0.22, R * 0.93, R * 0.36);
+  if (mood === 'happy') {
+    g.moveTo(R * 0.6, R * 0.25);
+    g.quadraticCurveTo(R * 0.8, R * 0.48, R * 0.95, R * 0.22);
+  } else if (mood === 'worried') {
+    g.arc(R * 0.8, R * 0.33, R * 0.08, 0, TAU);
+  } else {
+    g.moveTo(R * 0.62, R * 0.32);
+    g.quadraticCurveTo(R * 0.82, R * 0.22, R * 0.93, R * 0.36);
+  }
   g.stroke();
   if (kind === 'dive') {
     g.fillStyle = '#ffffff';

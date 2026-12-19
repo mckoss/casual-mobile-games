@@ -657,6 +657,11 @@ fish waiting their turn behind it, and out over the water the fishermen's
 docks, piers, shacks and lighthouses -- knock them down and dunk every
 fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
 
+- **The story** (`story.js`): the first time in, six picture pages tell why
+  the fish are mad -- the reef they lived on, the fishermen building their
+  docks over it, the old boots and tin cans and the foghorn, Granny Puff
+  scooped up in a net, Bop's slingshot -- before the levels (tap or Next;
+  Skip), and a button under the levels to read it again.
 - **The fish** are round, each with its own colours and a trick -- a tap
   while it flies (`power` in `world.js`), once:
   - *Bop*, a clownfish (orange and white stripes): no trick, the one you
@@ -687,11 +692,26 @@ fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
   hut, stone roofs, the boathouse and the lighthouse, to harbour steps,
   the warehouse, watchtowers, the fish market and the whole harbour:
   taller and busier as they go, two docks at different heights, more
-  fishermen, a captain (big, navy, a white beard, tougher).
+  fishermen, a captain (big, navy, a white beard, tougher). The decking
+  is tougher than the rest (`DECK`): the dock is the floor.
+- **The fishermen** are little people (`fisherman` in `draw.js`): boots
+  and legs, a yellow oilskin (a captain's is a navy coat with brass buttons
+  and a cap), a face, and a big sou'wester. Each is doing something
+  (`ACTS`): fishing off the end of a dock (rod, line and a float that bobs
+  and dips), walking up and down, drinking tea, reading the paper, napping
+  (Zs), sweeping or looking out through a spyglass. Walkers (from level 4:
+  round the tackle shop, along the wharf...) walk their beat and turn at
+  the ends; they glide just off the floor, so they don't push the dock
+  around or keep it awake. When a fish comes at them every fisherman
+  panics (a "!") and a walker runs for it, fast, the other way, as far as
+  his beat goes. Hit, tipped or with nothing under him, he stops walking
+  and falls like anything else.
 - **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily)
   and stone (sinks, heavy, hard to break). Every piece and fisherman has
   hit points -- scaled by size -- that a hard knock takes away (the push of
-  a contact over a threshold); at none, a piece breaks into splinters for
+  a contact over a threshold, when the two were coming together fast
+  enough: weight just resting doesn't count, so a tall stack doesn't crush
+  itself); at none, a piece breaks into splinters for
   points. A fisherman is in when he's in the water past the shore (or he's
   knocked out). Fishermen get dizzy-eyed when they're hurt.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),

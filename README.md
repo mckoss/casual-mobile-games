@@ -21,7 +21,8 @@ the whole arcade.
 - **The Chopping Game** -- for little ones: something's frozen in a block of
   ice; tap to chop the ice away, chunk by chunk, and out comes the surprise.
 - **Mad Fish** -- the fish are mad at the fishermen: fling them from a
-  slingshot to knock down the docks and dunk every fisherman in the sea.
+  slingshot to knock down the docks and dunk every fisherman in the sea
+  (they fish, drink tea, nap... and run).
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
   aim and let fly with a ball buddy at the figures riding the conveyors.
 - **Car Jam** -- swipe cars out of a jammed parking lot; mind the grannies.
@@ -121,7 +122,7 @@ games/jigsaw/               Jigsaw: puzzle.js (grid, piece shapes), play.js, sam
 games/benji/                Benji's Town: town.js (the town, routes, the things to do and their jobs), clock.js (the time of day, the sky), streets.js (sidewalks, crosswalks, lights), traffic.js (lanes, stopping, crossing), steer.js (driving yourself: the way ahead, which way to turn) -- all run in Node; iso.js (the 3D: from above, and from the driver's seat), draw.js, play.js
 games/chop/                 The Chopping Game: model.js (the block, its chunks, the surprises; runs in Node), play.js (view)
 games/carnival/             Carnival Shoot-Out: model.js (rounds, conveyors, the launch and its arc, stars; runs in Node), figures.js (the buddies and figures, in three.js shapes), play.js (the booth in 3D, the physics), lib/ (three.js and cannon-es, cut down by tools/build-libs.mjs)
-games/mad-fish/             Mad Fish: model.js (the fish, the levels and their docks, the launch, stars; runs in Node), world.js (the physics: the sea, damage, the tricks; runs in Node), draw.js (the pictures), play.js (camera, aiming, the shots), lib/ (planck.js, cut down by tools/build-libs.mjs)
+games/mad-fish/             Mad Fish: model.js (the fish, the levels and their docks and fishermen, the launch, stars; runs in Node), story.js (why the fish are mad), world.js (the physics: the sea, damage, the tricks, walking fishermen; runs in Node), draw.js (the pictures), play.js (camera, aiming, the shots), lib/ (planck.js, cut down by tools/build-libs.mjs)
 js/lib/photos.js            the player's photos, stored on the device (IndexedDB)
 js/lib/orientation.js       orientation lock with fallback
 js/lib/campaign.js          shared level select, progress and dialogs
