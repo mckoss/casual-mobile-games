@@ -3721,7 +3721,7 @@ test('the chopping game: a big surprise -- free once the ice over it is gone, th
   }
 });
 
-test('color me: pick a picture, pick a colour, swipe it on where it belongs -- all coloured in, it\'s done', { skip: !chromium, timeout: 60000 }, async () => {
+test('color me: a coloring-book page -- scribble inside the lines with any crayon, rub out, undo; every part coloured in, it\'s done', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -3734,69 +3734,107 @@ test('color me: pick a picture, pick a colour, swipe it on where it belongs -- a
     assert.equal(await page.locator('.cm-tile.done').count(), 0);
     await page.locator('.cm-tile[data-k="2"]').click();
     await page.waitForFunction(() => window.__colorme?.P);
-    const swatches = await page.evaluate(() => window.__colorme.P.left.filter((m) => m > 0).length);
-    assert.ok(swatches >= 3, `${swatches} colours`);
-    assert.equal(await page.locator('.cm-swatch').count(), swatches);
-    assert.equal(await page.locator('.cm-swatch.on').count(), 1);
-    // A swipe of the colour picked, over a part that's that colour: it
-    // colours in.
+    // The crayons: the picture's own, big, then a few more, small; the eraser.
+    const { own, more } = await page.evaluate(() => ({ own: window.__colorme.P.crayons.filter((c) => c.own).length, more: window.__colorme.P.crayons.filter((c) => !c.own).length }));
+    assert.ok(own >= 3 && more >= 1 && more <= 4, `${own} + ${more}`);
+    assert.equal(await page.locator('.cm-own .cm-swatch').count(), own);
+    assert.equal(await page.locator('.cm-more .cm-swatch.extra').count(), more);
+    assert.equal(await page.locator('.cm-swatch.eraser').count(), 1);
+    assert.equal(await page.locator('.cm-swatch.on').count(), 1, 'one picked');
+    assert.equal(await page.locator('[data-act=undo]').isDisabled(), true);
+    // A scribble with one of the others, over the biggest part's middle and
+    // well past it: just that part gets coloured.
+    await page.locator('.cm-more .cm-swatch').first().click();
     const box = await page.locator('canvas.board').boundingBox();
     const spot = await page.evaluate(() => {
       const pl = window.__colorme;
       const P = pl.P;
-      const A = P.areas.map((a, id) => ({ a, id })).filter((q) => q.a.color === pl.k && !q.a.speck).sort((a, b) => b.a.size - a.a.size)[0];
-      let i = 0;
-      // (Its middle-most pixel, about.)
-      const cx = (A.a.x0 + A.a.x1) / 2;
-      const cy = (A.a.y0 + A.a.y1) / 2;
+      let id = -1;
+      P.parts.forEach((A, i) => { if (!A.ink && (id < 0 || A.size > P.parts[id].size)) id = i; });
+      const A = P.parts[id];
+      const cx = (A.x0 + A.x1) / 2;
+      const cy = (A.y0 + A.y1) / 2;
       let best = Infinity;
+      let at = 0;
       for (let j = 0; j < P.n * P.n; j++) {
-        if (P.area[j] !== A.id) continue;
+        if (P.part[j] !== id || P.line[j]) continue;
         const d = (j % P.n - cx) ** 2 + (Math.floor(j / P.n) - cy) ** 2;
-        if (d < best) [best, i] = [d, j];
+        if (d < best) [best, at] = [d, j];
       }
-      return { i, xy: pl.toScreen(i % P.n, Math.floor(i / P.n)) };
+      return { id, xy: pl.toScreen(at % P.n, Math.floor(at / P.n)) };
     });
-    assert.equal(await page.evaluate(() => window.__colorme.progress()), 0);
-    await page.mouse.move(box.x + spot.xy[0] - 4, box.y + spot.xy[1]);
+    await page.mouse.move(box.x + spot.xy[0], box.y + spot.xy[1]);
     await page.mouse.down();
-    await page.mouse.move(box.x + spot.xy[0] + 4, box.y + spot.xy[1], { steps: 4 });
+    await page.mouse.move(box.x + spot.xy[0] + 30, box.y + spot.xy[1] + 10, { steps: 4 });
+    await page.mouse.move(box.x + box.width - 2, box.y + spot.xy[1] + 10, { steps: 8 });
     await page.mouse.up();
-    assert.equal(await page.evaluate((i) => window.__colorme.P.shown[i], spot.i), 1);
-    assert.ok(await page.evaluate(() => window.__colorme.progress()) > 0);
-    // Another colour picked.
-    const k = await page.locator('.cm-swatch:not(.on)').first().getAttribute('data-k');
-    const other = page.locator(`.cm-swatch[data-k="${k}"]`);
-    await other.click();
-    assert.equal(await page.evaluate(() => window.__colorme.k), +k);
-    assert.equal(await other.getAttribute('aria-checked'), 'true');
-    // The rest, coloured in.
+    const painted = () => page.evaluate((id) => {
+      const P = window.__colorme.P;
+      let mine = 0;
+      let other = 0;
+      for (let i = 0; i < P.n * P.n; i++) if (P.paint[i] >= 0) (P.part[i] === id ? mine++ : other++);
+      return { mine, other };
+    }, spot.id);
+    const p1 = await painted();
+    assert.ok(p1.mine > 0 && p1.other === 0, JSON.stringify(p1));
+    assert.equal(await page.locator('[data-act=undo]').isDisabled(), false);
+    // Rubbed out a bit, then undone, and undone again: nothing.
+    await page.locator('.cm-swatch.eraser').click();
+    await page.mouse.move(box.x + spot.xy[0], box.y + spot.xy[1]);
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.ok((await painted()).mine < p1.mine, 'rubbed out');
+    await page.locator('[data-act=undo]').click();
+    assert.equal((await painted()).mine, p1.mine);
+    await page.locator('[data-act=undo]').click();
+    assert.equal((await painted()).mine, 0);
+    assert.equal(await page.locator('[data-act=undo]').isDisabled(), true);
+    // The lines off (and kept off).
+    await page.locator('[data-act=lines]').click();
+    assert.equal(await page.locator('[data-act=lines]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => window.__colorme.P.lines), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:color-me:lines')), 'false');
+    // Two fingers spread apart: zoomed in -- and no colour put on by them.
+    await page.evaluate(({ x, y }) => {
+      const c = document.querySelector('canvas.board');
+      const r = c.getBoundingClientRect();
+      const ev = (type, id, dx) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x + dx, clientY: r.top + y, bubbles: true, cancelable: true, pointerType: 'touch' }));
+      ev('pointerdown', 11, -20);
+      ev('pointerdown', 12, 20);
+      for (let k = 1; k <= 10; k++) {
+        ev('pointermove', 11, -20 - k * 8);
+        ev('pointermove', 12, 20 + k * 8);
+      }
+      ev('pointerup', 11, -100);
+      ev('pointerup', 12, 100);
+    }, { x: spot.xy[0], y: spot.xy[1] });
+    assert.ok(await page.evaluate(() => window.__colorme.zoom) > 2.5);
+    assert.equal((await painted()).mine, 0);
+    assert.equal(await page.locator('[data-act=undo]').isDisabled(), true);
+    // And out.
+    await page.evaluate(() => window.__colorme.view(3));
+    await page.locator('[data-act=zoomout]').waitFor();
+    await page.locator('[data-act=zoomout]').click();
+    assert.equal(await page.evaluate(() => window.__colorme.zoom), 1);
+    // Every part coloured in (any crayon): done.
     const next = page.locator('[data-act=next]');
     assert.equal(await next.isVisible(), false);
     await page.evaluate(() => {
       const pl = window.__colorme;
-      const P = pl.P;
-      for (let id = 0; id < P.areas.length && !P.done; id++) {
-        const A = P.areas[id];
-        if (A.speck || A.filled) continue;
-        pl.pick(A.color);
-        for (let i = 0; i < P.n * P.n && !A.filled; i += 2) {
-          if (P.area[i] !== id || P.shown[i]) continue;
-          const [x, y] = pl.toScreen(i % P.n, Math.floor(i / P.n));
-          pl.swipe(x, y, x, y);
-        }
-      }
+      pl.P.parts.forEach((A, id) => { if (!A.ink && !A.filled) pl.colorIn(id, id % pl.P.crayons.length); });
     });
     assert.equal(await page.evaluate(() => window.__colorme.P.done), true);
     assert.equal(await page.evaluate(() => window.__colorme.progress()), 1);
     await next.waitFor({ state: 'visible', timeout: 5000 });
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:color-me:done'))), ['🐶']);
+    assert.match(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:color-me:art:🐶'))), /^data:image\/png/);
     // Next: the next picture.
     await next.click({ force: true });
     await page.waitForFunction(() => location.hash === '#/color-me/3' && window.__colorme?.P && !window.__colorme.P.done);
-    // And back to them all: the puppy's in colour.
+    // And back to them all: the puppy, as it was coloured.
     await page.locator('[data-act=back]').click();
     await page.locator('.cm-tile[data-k="2"].done').waitFor();
+    assert.match(await page.locator('.cm-tile[data-k="2"] img').getAttribute('src'), /^data:image\/png/);
     assert.equal(await page.locator('.cm-tile.done').count(), 1);
     assert.deepEqual(errors, []);
   } finally {

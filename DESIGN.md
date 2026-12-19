@@ -598,40 +598,52 @@ button for the next block appear (no button before it does something).
 ## Color Me
 
 For little ones, a coloring book of the Chopping Game's hundred pictures.
-A page of them all to pick from -- the ones done in colour, the rest still
-grey -- then the picture on a sheet of paper as a coloring-book page: its
-own light greys, with dark lines drawn round its parts. Under it (down the
-side, on a phone held sideways) a fat round swatch for each of the
-picture's colours. Pick one and swipe over the picture: wherever the colour
-under your finger is that colour, it comes back; anywhere else nothing
-happens (a soft dab of the colour shows where your finger went, and the
-swatch for what's there gives a wiggle). Colour a good part of an area and
-the rest of it fills in by itself, with a burst of little stars and a pop;
-every part of a colour done and its swatch gets a tick, and the next colour
-with something left is picked. Every area coloured in, and it's done: the
-picture bounces, stars everywhere, the swatches go, a cheer -- Benji's
-Town's "yay" -- and its name said out loud, then the big green button for
-the next picture not done yet. Nothing to read, nothing to lose.
+A page of them all to pick from -- the ones you've coloured as you
+coloured them, the rest grey -- then the picture as a real coloring-book
+page: white paper, its parts outlined in black and its little dark bits
+(eyes, nostrils) printed in black, with the picture in colour small in the
+corner to go by. Under it (down the side, on a phone held sideways) a box
+of crayons, and any crayon goes anywhere: it's colouring, not matching.
 
-- **The colours** (`palette` in `model.js`, runs in Node): the picture's
-  pixels counted coarsely (32 steps of each of red, green and blue), then
-  the commonest colours taken that look different enough from each other
-  (`SAME`, by the "redmean" distance) -- so a flat's shading counts as the
-  same colour -- up to ten, leaving out the rare ones; a few rounds of
-  settling each on the average of what's nearest it. Darkest first.
+- **The crayons:** the picture's own colours first -- big, round the
+  rainbow -- then, after a dashed line and smaller, a few others (`EXTRA`,
+  four at most: the basic colours least like any of its own), and the
+  eraser. The one picked stays picked till another's tapped.
+- **Scribbling** (`scribble`, `finish` in `model.js`): a finger down picks
+  the part it's in, and the colour goes on there and nowhere else -- inside
+  the lines -- wherever the finger goes, till it's lifted (a new part, a
+  new touch). Lifted with a good part of it coloured (`FILL`, under half),
+  the rest of it fills in with the colour there's most of, with a pop and
+  a burst of stars; scribbled over again, it changes. The eraser rubs out;
+  rubbed mostly out, a part isn't coloured in any more. Every part coloured
+  in (with anything), it's done: the picture bounces, stars everywhere, a
+  cheer -- Benji's Town's "yay" -- its name said out loud, and the big
+  green button for the next picture not done yet (colouring can go on).
+- **Undo** (the arrow at the top): every scribble, back to the start (the
+  last sixty) -- a part as it was before it (`snapshot`, `restore`).
+- **Zoom:** two fingers pinch to zoom in (up to five times) and move
+  about, for the little bits, and the brush gets finer as you go in; a
+  mouse wheel zooms too, and a button zooms back out. A second finger
+  landing just after the first doesn't leave a scribble.
+- **The lines** (the star at the top) can be hidden: the colouring then
+  goes right up to its edges, and only the parts not coloured yet keep
+  theirs.
+- **The colours** (`palette`): the picture's pixels counted coarsely (32
+  steps of each of red, green and blue), then the commonest colours taken
+  that look different enough from each other (`SAME`, by the "redmean"
+  distance) -- so a flat's shading counts as the same colour -- up to ten,
+  leaving out the rare ones; a few rounds of settling each on the average
+  of what's nearest it.
 - **The page** (`page`): every pixel given its nearest colour; touching
-  pixels of the same colour make an area. Tiny areas -- the smooth edge
-  between two colours, a glint (`SPECK`) -- are specks: any colour fills
-  them, and they don't count. Worked out at about the size it's shown (up to
-  720 pixels across).
-- **The coloring-book page** (`grey`): each pixel half as dark as it is
-  in colour, in grey, and a line a pixel or two thick wherever two areas
-  of different colours meet.
-- **Colouring** (`paint`): the brush is a circle a twentieth of the
-  picture across, stamped along the swipe; under it, pixels of the colour
-  picked (and specks) come back. An area over `FILL` coloured fills in.
-- **Kept:** which pictures are done (and the last one picked, so the
-  page of them opens there).
+  pixels of the same colour make a part. Tiny parts -- the smooth edge
+  between two colours, a glint (`SPECK`) -- join the part they share the
+  most edge with. Small dark parts (`INK`) are printed in black, not
+  coloured. Lines a pixel or two thick round the outside and between
+  parts. Worked out at about the size it's shown (up to 720 pixels across);
+  the colouring has a little grain to it, like crayon on paper.
+- **Kept:** which pictures are done, each as it was coloured (a small
+  picture, for the page of them all), the last one picked, and the lines
+  on or off.
 
 ## Carnival Shoot-Out
 

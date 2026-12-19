@@ -1,15 +1,17 @@
-// Color Me: the Chopping Game's hundred pictures, to colour in. Each starts
-// as a coloring-book page -- the picture in light greys, with the edges
-// between its colours drawn in -- and under it a swatch for each of the
-// picture's own colours. Pick one and swipe over the picture: wherever the
-// colour under your finger is that one, it comes back; anything else stays
-// grey. Colour most of an area and the rest of it fills in by itself; every
-// area coloured and the picture's done. (No DOM: tested in Node.)
+// Color Me: the Chopping Game's hundred pictures, to colour in. Each is a
+// coloring-book page -- white, with its parts outlined in black (and its
+// little dark bits, eyes and the like, printed in black) -- the picture in
+// colour small in the corner to go by, and a box of crayons: the picture's
+// own colours and a few more. Pick one and scribble: the colour goes on
+// inside the lines of the part you started in. Scribble over most of a part
+// and the rest fills in; any colour anywhere, and colour over it again if
+// you like. Every part coloured, and it's done. (No DOM: tested in Node.)
 //
 // A picture comes in as n x n pixels, RGBA. Its colours are found by
 // counting (coarsely), then taking the commonest ones that look different
 // enough from each other; every pixel then gets the nearest, and pixels of
-// the same colour that touch make an area.
+// the same colour that touch make a part. Specks -- the smooth edge between
+// two colours, a glint -- join the part next to them.
 
 import { SURPRISES } from '../chop/model.js';
 
@@ -19,16 +21,24 @@ export const MAX_COLORS = 10;
 // Colours closer than this (redmean distance, 0-765) count as the same one:
 // the shading in a picture's posterized flats, not a colour of its own.
 export const SAME = 58;
-// Colours with less of the picture than this don't get a swatch: they go to
-// the nearest one that does.
+// Colours with less of the picture than this don't count as one of its
+// colours: they go to the nearest one that does.
 export const RARE = 0.004;
-// An area smaller than this (a share of the picture) is a speck -- the
-// soft edge between two colours, a glint -- and any colour fills it.
+// A part smaller than this (a share of the picture) is a speck.
 export const SPECK = 0.0012;
-// Colour this much of an area, and the rest fills in.
-export const FILL = 0.55;
+// A part darker than INK and smaller than INK_SIZE (a share) is printed in
+// black: eyes, nostrils, the thin dark lines in a picture.
+export const INK = 55;
+export const INK_SIZE = 0.02;
+// Scribble over this much of a part, and the rest fills in.
+export const FILL = 0.4;
 // The brush: its radius, a share of the picture's width.
 export const BRUSH = 0.05;
+// A few more crayons than the picture's own: from these (the ones it
+// hasn't got), EXTRA of them.
+export const BASICS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#8d5524', '#212121', '#ffffff', '#81d4fa', '#9e9e9e'];
+export const EXTRA = 4;
+export const ERASER = -1;
 
 // How different two colours look: the "redmean" weighted distance.
 export function distance(a, b) {
@@ -40,7 +50,8 @@ export function distance(a, b) {
 }
 
 const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
 
 // The picture's colours: [{ rgb, hex }], darkest first.
 export function palette(rgba) {
@@ -94,9 +105,44 @@ function nearest(centres, c) {
   return best;
 }
 
-// A page to colour in, from the picture's n x n RGBA pixels: its colours,
-// which colour each pixel is (-1: not part of the picture), its areas, and
-// what's been coloured so far.
+// Where a colour goes in a box of crayons: round the rainbow, then the
+// browns, greys, black and white.
+function order(c) {
+  const [r, g, b] = c.map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const sat = max ? (max - min) / max : 0;
+  const l = lum(c) / 255;
+  if (sat < 0.18 || max < 0.15) return 10 - l; // greys: light to dark, black last but one...
+  let h = 0;
+  if (max === r) h = ((g - b) / (max - min) + 6) % 6;
+  else if (max === g) h = (b - r) / (max - min) + 2;
+  else h = (r - g) / (max - min) + 4;
+  if (h > 5.85) h -= 6; // (reds just short of the way round: still red)
+  // (Browns -- dark, dull oranges -- after the rainbow.)
+  if (h < 1.2 && max < 0.65) return 7 + h / 10;
+  return h;
+}
+
+// The box of crayons for a picture: its own colours, round the rainbow
+// (own: true); then a few more (EXTRA, own: false) -- of the basic ones
+// it hasn't got, those least like any of its own -- for colouring it some
+// other way. [{ rgb, hex, own }]
+export function crayons(colors) {
+  const rainbow = (list) => list.map((c) => ({ ...c, o: order(c.rgb) })).sort((a, b) => a.o - b.o).map(({ o, ...c }) => c);
+  const own = rainbow(colors.map((c) => ({ rgb: c.rgb, hex: c.hex, own: true })));
+  const unlike = (c) => Math.min(...own.map((q) => distance(q.rgb, c)));
+  const more = BASICS.map((h) => ({ rgb: rgb(h), hex: h, own: false }))
+    .filter((c) => unlike(c.rgb) > SAME * 1.4)
+    .sort((a, b) => unlike(b.rgb) - unlike(a.rgb))
+    .slice(0, EXTRA);
+  return [...own, ...rainbow(more)];
+}
+
+// A page to colour in, from the picture's n x n RGBA pixels: its parts
+// (part[i]: which pixel's in which, -1 for none), which of them are printed
+// in ink, its lines, and the box of crayons; and what's been coloured so far
+// (paint[i]: which crayon, -1 for none).
 export function page(rgba, n) {
   const colors = palette(rgba);
   const centres = colors.map((c) => c.rgb);
@@ -109,150 +155,261 @@ export function page(rgba, n) {
     if (k === undefined) memo.set(key, (k = nearest(centres, [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]])));
     label[i] = k;
   }
-  // The areas: touching pixels of the same colour.
-  const area = new Int32Array(n * n).fill(-1);
-  const areas = [];
+  // The parts: touching pixels of the same colour.
+  const part = new Int32Array(n * n).fill(-1);
+  let parts = [];
   const stack = [];
+  const near4 = (j) => {
+    const x = j % n;
+    return [x > 0 ? j - 1 : -1, x < n - 1 ? j + 1 : -1, j >= n ? j - n : -1, j < n * n - n ? j + n : -1];
+  };
   let solid = 0;
   for (let i = 0; i < n * n; i++) {
-    if (label[i] < 0 || area[i] >= 0) continue;
-    const id = areas.length;
-    const A = { color: label[i], size: 0, done: 0, filled: false, x0: n, y0: n, x1: 0, y1: 0 };
-    areas.push(A);
-    area[i] = id;
+    if (label[i] < 0 || part[i] >= 0) continue;
+    const id = parts.length;
+    const A = { color: label[i], size: 0 };
+    parts.push(A);
+    part[i] = id;
     stack.push(i);
     while (stack.length) {
       const j = stack.pop();
-      const x = j % n;
-      const y = (j - x) / n;
       A.size++;
-      if (x < A.x0) A.x0 = x;
-      if (x > A.x1) A.x1 = x;
-      if (y < A.y0) A.y0 = y;
-      if (y > A.y1) A.y1 = y;
-      for (const k of [x > 0 ? j - 1 : -1, x < n - 1 ? j + 1 : -1, y > 0 ? j - n : -1, y < n - 1 ? j + n : -1]) {
-        if (k >= 0 && area[k] < 0 && label[k] === A.color) {
-          area[k] = id;
+      for (const k of near4(j)) {
+        if (k >= 0 && part[k] < 0 && label[k] === A.color) {
+          part[k] = id;
           stack.push(k);
         }
       }
     }
     solid += A.size;
   }
+  // Specks join the part they share the most edge with (a few rounds, for
+  // specks next to specks).
   const speck = Math.max(4, solid * SPECK);
-  for (const A of areas) A.speck = A.size < speck;
-  // How much of each colour there is to do (not counting specks).
-  const left = colors.map(() => 0);
-  for (const A of areas) if (!A.speck) left[A.color]++;
-  return { n, colors, label, area, areas, left, shown: new Uint8Array(n * n), solid, done: false };
-}
-
-// A coloring-book page: each pixel light grey for how light it is, and the
-// edges between areas (not specks) darker -- the lines to colour inside.
-export function grey(P, rgba) {
-  const { n, label, area, areas } = P;
-  const out = new Uint8ClampedArray(n * n * 4);
-  const big = (i) => label[i] >= 0 && !areas[area[i]].speck;
-  // (Lines about a 250th of the picture thick: a pixel or two.)
-  const w = Math.max(1, Math.round(n / 250));
+  for (let round = 0; round < 4; round++) {
+    const touch = parts.map(() => new Map());
+    let any = false;
+    for (let i = 0; i < n * n; i++) {
+      const a = part[i];
+      if (a < 0 || parts[a].size >= speck) continue;
+      any = true;
+      for (const k of near4(i)) {
+        const b = k >= 0 ? part[k] : -1;
+        if (b >= 0 && b !== a) touch[a].set(b, (touch[a].get(b) || 0) + (parts[b].size >= speck ? 10 : 1));
+      }
+    }
+    if (!any) break;
+    const into = parts.map((A, a) => (A.size < speck && touch[a].size ? [...touch[a].entries()].sort((x, y) => y[1] - x[1])[0][0] : a));
+    // (Follow the joins to their end.)
+    const root = (a) => {
+      for (let k = 0; k < 8 && into[a] !== a; k++) a = into[a];
+      return a;
+    };
+    for (let i = 0; i < n * n; i++) if (part[i] >= 0) part[i] = root(part[i]);
+    for (let a = 0; a < parts.length; a++) if (root(a) !== a) parts[root(a)].size += parts[a].size;
+  }
+  // Number the parts that are left 0, 1, 2...
+  const renum = new Int32Array(parts.length).fill(-1);
+  const kept = [];
   for (let i = 0; i < n * n; i++) {
-    const a = rgba[i * 4 + 3];
-    if (!a) continue;
-    const l = lum([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]);
-    let v = 255 - (255 - l) * 0.5;
-    if (big(i)) {
-      const x = i % n;
-      const me = label[i];
-      for (let d = 1; d <= w; d++) {
-        if ((x >= d && big(i - d) && label[i - d] !== me) || (i >= n * d && big(i - n * d) && label[i - n * d] !== me)) {
-          v = 70;
+    const a = part[i];
+    if (a < 0) continue;
+    if (renum[a] < 0) {
+      renum[a] = kept.length;
+      kept.push({ color: parts[a].color, size: 0, x0: n, y0: n, x1: 0, y1: 0, filled: false, ink: false });
+    }
+    const A = kept[renum[a]];
+    part[i] = renum[a];
+    const x = i % n;
+    const y = (i - x) / n;
+    A.size++;
+    if (x < A.x0) A.x0 = x;
+    if (x > A.x1) A.x1 = x;
+    if (y < A.y0) A.y0 = y;
+    if (y > A.y1) A.y1 = y;
+  }
+  parts = kept;
+  for (const A of parts) A.ink = lum(colors[A.color].rgb) < INK && A.size < solid * INK_SIZE;
+  // The lines: round the outside, and wherever two parts meet (a pixel or
+  // two thick, for the size).
+  const line = new Uint8Array(n * n);
+  const w = Math.max(1, Math.round(n / 220));
+  for (let i = 0; i < n * n; i++) {
+    const a = part[i];
+    if (a < 0) continue;
+    if (parts[a].ink) {
+      line[i] = 1;
+      continue;
+    }
+    const x = i % n;
+    const y = (i - x) / n;
+    for (let d = 1; d <= w && !line[i]; d++) {
+      for (const [dx, dy] of [[-d, 0], [d, 0], [0, -d], [0, d]]) {
+        const xx = x + dx;
+        const yy = y + dy;
+        const b = xx < 0 || yy < 0 || xx >= n || yy >= n ? -1 : part[yy * n + xx];
+        // (Between two parts: just on one side of it, so it's not twice as
+        // thick; round the outside: on the inside.)
+        if (b < 0 ? true : b !== a && (dx < 0 || dy < 0)) {
+          line[i] = 1;
           break;
         }
       }
     }
-    out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = v;
-    out[i * 4 + 3] = a;
   }
-  return out;
+  const paint = new Int8Array(n * n).fill(-1);
+  const left = parts.filter((A) => !A.ink).length;
+  const alpha = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i++) alpha[i] = rgba[i * 4 + 3];
+  return { n, colors, crayons: crayons(colors), part, parts, line, paint, alpha, left, done: false, lines: true };
 }
 
-// Swipe colour `k` over a circle at (cx, cy), radius r (pixels): every
-// pixel under it of that colour (or in a speck) comes back. Returns what
-// changed -- { box: [x0, y0, x1, y1] | null, filled: areas filled in,
-// finished: colours just done, done: the whole picture's done, wrong: the
-// colour that's under the brush instead, if none of k is }.
-export function paint(P, k, cx, cy, r) {
-  const { n, label, area, areas, shown } = P;
-  const res = { box: null, filled: [], finished: [], done: false, wrong: null };
-  if (P.done) return res;
-  const x0 = Math.max(0, Math.floor(cx - r));
-  const x1 = Math.min(n - 1, Math.ceil(cx + r));
-  const y0 = Math.max(0, Math.floor(cy - r));
-  const y1 = Math.min(n - 1, Math.ceil(cy + r));
-  const touched = new Set();
-  const other = new Map();
-  let hit = false;
-  const grow = (a, b, c, d) => {
-    if (!res.box) res.box = [a, b, c, d];
-    else res.box = [Math.min(res.box[0], a), Math.min(res.box[1], b), Math.max(res.box[2], c), Math.max(res.box[3], d)];
-  };
+// The part at pixel (x, y), or -1 (outside the picture, or printed in ink).
+export function partAt(P, x, y) {
+  const xi = Math.round(x);
+  const yi = Math.round(y);
+  if (xi < 0 || yi < 0 || xi >= P.n || yi >= P.n) return -1;
+  const a = P.part[yi * P.n + xi];
+  return a >= 0 && !P.parts[a].ink ? a : -1;
+}
+
+// Colour with crayon k (or rub out, k = ERASER) in a circle at (cx, cy),
+// radius r -- inside part `id` only. Returns the box of pixels changed (or
+// null).
+export function scribble(P, id, k, cx, cy, r) {
+  const { n, part, paint } = P;
+  const A = P.parts[id];
+  if (!A || A.ink) return null;
+  const x0 = Math.max(A.x0, Math.floor(cx - r));
+  const x1 = Math.min(A.x1, Math.ceil(cx + r));
+  const y0 = Math.max(A.y0, Math.floor(cy - r));
+  const y1 = Math.min(A.y1, Math.ceil(cy + r));
+  let box = null;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
       const i = y * n + x;
-      const c = label[i];
-      if (c < 0) continue;
-      const A = areas[area[i]];
-      if (c !== k && !A.speck) {
-        if (!A.filled) other.set(c, (other.get(c) || 0) + 1);
-        continue;
+      if (part[i] !== id || paint[i] === k) continue;
+      paint[i] = k;
+      if (!box) box = [x, y, x, y];
+      else {
+        if (x < box[0]) box[0] = x;
+        if (y < box[1]) box[1] = y;
+        if (x > box[2]) box[2] = x;
+        if (y > box[3]) box[3] = y;
       }
-      if (c === k) hit = true;
-      if (shown[i]) continue;
-      shown[i] = 1;
-      A.done++;
-      touched.add(area[i]);
-      grow(x, y, x, y);
     }
   }
-  if (!hit && other.size) res.wrong = [...other.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  for (const id of touched) {
-    const A = areas[id];
-    if (A.filled || A.done < A.size * FILL) continue;
-    fill(P, id);
-    res.filled.push(id);
-    grow(A.x0, A.y0, A.x1, A.y1);
-    if (!A.speck && --P.left[A.color] === 0) res.finished.push(A.color);
+  return box;
+}
+
+// Once a scribble's done (the finger lifted): has the part enough colour
+// on it to fill in? It fills with the colour there's most of (the rest of
+// it -- what's coloured stays as it is). Rubbed out to less than that, it's
+// not coloured in any more (and doesn't fill in again till it's coloured:
+// `fill` false, after the eraser). Returns { filled, emptied, done } --
+// done: that was the last part to colour.
+export function finish(P, id, fill = true) {
+  const A = P.parts[id];
+  const res = { filled: false, emptied: false, done: false };
+  if (!A || A.ink) return res;
+  const { n, part, paint } = P;
+  const count = new Map();
+  let got = 0;
+  for (let y = A.y0; y <= A.y1; y++) {
+    for (let x = A.x0; x <= A.x1; x++) {
+      const i = y * n + x;
+      if (part[i] !== id || paint[i] < 0) continue;
+      got++;
+      count.set(paint[i], (count.get(paint[i]) || 0) + 1);
+    }
   }
-  if (P.left.every((m) => m === 0)) {
-    // Every area coloured: the rest (specks and all) comes too.
-    P.done = res.done = true;
-    for (let id = 0; id < areas.length; id++) if (!areas[id].filled) fill(P, id);
-    res.box = [0, 0, n - 1, n - 1];
+  if (A.filled) {
+    if (got >= A.size * FILL) return res;
+    A.filled = false;
+    P.left++;
+    res.emptied = true;
+    return res;
   }
+  if (!fill || got < A.size * FILL) return res;
+  const k = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  for (let y = A.y0; y <= A.y1; y++) {
+    for (let x = A.x0; x <= A.x1; x++) {
+      const i = y * n + x;
+      if (part[i] === id && paint[i] < 0) paint[i] = k;
+    }
+  }
+  A.filled = true;
+  A.with = k;
+  P.left--;
+  res.filled = true;
+  res.done = P.left === 0 && !P.done;
+  if (res.done) P.done = true;
   return res;
 }
 
-function fill(P, id) {
-  const A = P.areas[id];
-  A.filled = true;
-  for (let y = A.y0; y <= A.y1; y++) {
-    for (let x = A.x0; x <= A.x1; x++) {
-      const i = y * P.n + x;
-      if (P.area[i] === id) P.shown[i] = 1;
-    }
-  }
-  A.done = A.size;
+// Undo: a part as it is before a scribble -- its pixels' colours, and
+// whether it's coloured in -- and back to that.
+export function snapshot(P, id) {
+  const A = P.parts[id];
+  const w = A.x1 - A.x0 + 1;
+  const data = new Int8Array(w * (A.y1 - A.y0 + 1));
+  for (let y = A.y0; y <= A.y1; y++) data.set(P.paint.subarray(y * P.n + A.x0, y * P.n + A.x0 + w), (y - A.y0) * w);
+  return { id, data, filled: A.filled, with: A.with, left: P.left, done: P.done };
 }
 
-// How much is coloured in, 0 to 1 (of the areas that count).
+export function restore(P, snap) {
+  const A = P.parts[snap.id];
+  const w = A.x1 - A.x0 + 1;
+  for (let y = A.y0; y <= A.y1; y++) P.paint.set(snap.data.subarray((y - A.y0) * w, (y - A.y0 + 1) * w), y * P.n + A.x0);
+  A.filled = snap.filled;
+  A.with = snap.with;
+  P.left = snap.left;
+  P.done = snap.done;
+  return [A.x0, A.y0, A.x1, A.y1];
+}
+
+// How much is coloured in, 0 to 1 (by parts).
 export function progress(P) {
-  let all = 0;
-  let got = 0;
-  for (const A of P.areas) {
-    if (A.speck) continue;
-    all += A.size;
-    got += A.filled ? A.size : A.done;
+  const all = P.parts.filter((A) => !A.ink).length;
+  return all ? (all - P.left) / all : 1;
+}
+
+// A little grain, as crayon on paper: a pixel's shade, by where it is.
+export function grain(i) {
+  let h = (i * 2654435761) >>> 0;
+  h ^= h >>> 15;
+  return ((h & 255) / 255 - 0.5) * 18;
+}
+
+// The page as it is, RGBA: white paper, the lines and ink black, and the
+// colouring (a little grainy). With the lines hidden (P.lines false), the
+// colouring goes right up to its edges -- just the lines round what's not
+// coloured yet still show -- just the box [x0, y0, x1, y1] of it into
+// `out` (or all of it).
+export function render(P, out, box = [0, 0, P.n - 1, P.n - 1]) {
+  const { n, line, paint, alpha, crayons: box2, part, parts, lines } = P;
+  for (let y = box[1]; y <= box[3]; y++) {
+    for (let x = box[0]; x <= box[2]; x++) {
+      const i = y * n + x;
+      const j = i * 4;
+      if (!alpha[i]) {
+        out[j + 3] = 0;
+        continue;
+      }
+      if (line[i] && (lines || paint[i] < 0 || parts[part[i]].ink)) {
+        out[j] = out[j + 1] = out[j + 2] = 34;
+      } else if (paint[i] >= 0) {
+        const c = box2[paint[i]].rgb;
+        const g = grain(i);
+        out[j] = c[0] + g;
+        out[j + 1] = c[1] + g;
+        out[j + 2] = c[2] + g;
+      } else {
+        out[j] = out[j + 1] = out[j + 2] = 255;
+      }
+      out[j + 3] = alpha[i];
+    }
   }
-  return all ? got / all : 1;
+  return out;
 }

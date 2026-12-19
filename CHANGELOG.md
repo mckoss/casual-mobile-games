@@ -6,6 +6,18 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.133.0
+- Color Me is a real coloring book now: each picture is a white page with
+  black outlines, the picture in colour small in the corner to go by, and
+  any crayon goes anywhere. Your colouring stays inside the lines of the
+  part you start in, and fills the rest of it in once it's mostly done.
+- The crayons: the picture's own colours, big, then a few others, smaller
+  -- and an eraser.
+- Undo, as many times as you like; pinch to zoom in for the little bits
+  (the brush gets finer); and a button to hide the outlines.
+- The page of pictures shows the ones you've done the way you coloured
+  them.
+
 ## 1.132.0
 - New game: Color Me, for little ones -- the Chopping Game's hundred
   pictures to colour in. Each starts as a grey coloring-book page with a

@@ -1,17 +1,23 @@
 // Color Me: the Chopping Game's hundred pictures to colour in. A page of
-// them all to pick from (the ones done in colour, the rest still grey);
-// then the picture, a swatch for each of its colours under it, and a swipe
-// of the colour picked fills it in wherever it belongs. Every part coloured
-// in, it's done: a cheer, its name, and the button for the next one.
-import { PICTURES } from './model.js';
+// them all to pick from (the ones you've done as you coloured them, the
+// rest grey); then the picture as a coloring-book page, the real thing in
+// colour small in the corner to go by, and a box of crayons under it. Pick
+// one and scribble: it goes on inside the lines. Every part coloured in,
+// it's done: a cheer, its name, and the button for the next one.
+import { PICTURES, ERASER } from './model.js';
 import { Play } from './play.js';
 import { emojiURL } from '../benji/emoji.js';
 import { ICON } from '../../js/lib/campaign.js';
 
 // The cheer: Benji's Town's "yay" (as in the Chopping Game).
 const YAY = new URL('../benji/sounds/yay.mp3', import.meta.url).href;
+const UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></svg>';
+// (Lines round the parts: a shape drawn round, or just filled.)
+const LINES = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+const NOLINES = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="currentColor" opacity=".55"/></svg>';
+const ERASE = '<svg viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><rect x="4" y="8" width="16" height="8" rx="2" fill="#f48fb1"/><rect x="4" y="8" width="6" height="8" rx="2" fill="#fff"/><rect x="4" y="8" width="16" height="8" rx="2" fill="none" stroke="#7a4b5a" stroke-width="1.4"/></g></svg>';
+const ZOOMOUT = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7.5 10.5h6M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const NEXT = '<svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColor"/></svg>';
-const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function mount(root, ctx, sub) {
   let play = null;
@@ -53,8 +59,11 @@ export function mount(root, ctx, sub) {
           <span class="pill">${done.size} / ${PICTURES.length}</span>
         </header>
         <div class="cm-gallery">
-          ${PICTURES.map((p, k) => `<button class="cm-tile${done.has(p.emoji) ? ' done' : ''}" data-k="${k + 1}" aria-label="${p.name.replace(/^(A|An|Some) /, '')}">
-            <img src="${emojiURL(p.emoji)}" alt="" loading="lazy" decoding="async"></button>`).join('')}
+          ${PICTURES.map((p, k) => {
+            const art = done.has(p.emoji) && ctx.load(`art:${p.emoji}`, null);
+            return `<button class="cm-tile${art ? ' done' : ''}" data-k="${k + 1}" aria-label="${p.name.replace(/^(A|An|Some) /, '')}">
+            <img src="${art || emojiURL(p.emoji)}" alt="" loading="lazy" decoding="async"></button>`;
+          }).join('')}
         </div>
       </div>`;
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
@@ -79,15 +88,27 @@ export function mount(root, ctx, sub) {
         <header class="bar">
           <button class="icon-btn" data-act="back" aria-label="All the pictures">${ICON.back}</button>
           <h2>Color Me</h2>
-          <span class="pill">${n} / ${PICTURES.length}</span>
+          <button class="icon-btn" data-act="lines" aria-label="Lines round the parts" aria-pressed="true"></button>
+          <button class="icon-btn" data-act="undo" aria-label="Undo" disabled>${UNDO}</button>
         </header>
         <div class="stage"><canvas class="board"></canvas>
+          <img class="cm-ref" src="${emojiURL(pic.emoji)}" alt="">
+          <button class="cm-zoomout" data-act="zoomout" aria-label="Zoom out" hidden>${ZOOMOUT}</button>
           <button class="ch-next" data-act="next" aria-label="Next picture" hidden>${NEXT}</button>
         </div>
         <div class="cm-swatches" role="radiogroup" aria-label="Colours"></div>
       </div>`;
     ctx.track('level_start', { level: n });
     const bar = root.querySelector('.cm-swatches');
+    const undoBtn = root.querySelector('[data-act=undo]');
+    const linesBtn = root.querySelector('[data-act=lines]');
+    const zoomBtn = root.querySelector('[data-act=zoomout]');
+    let lines = ctx.load('lines', true);
+    const showLines = () => {
+      linesBtn.innerHTML = lines ? LINES : NOLINES;
+      linesBtn.setAttribute('aria-pressed', String(lines));
+    };
+    showLines();
     const next = root.querySelector('[data-act=next]');
     let swatches = [];
     const pick = (k) => {
@@ -97,12 +118,24 @@ export function mount(root, ctx, sub) {
         s.el.setAttribute('aria-checked', String(s.k === k));
       }
     };
-    let hinted = 0;
+    // Keep the picture as it's been coloured (once it's done), for the page
+    // of them all.
+    const keep = () => {
+      if (!play?.P?.done) return;
+      const art = play.thumbnail();
+      if (art) ctx.save(`art:${pic.emoji}`, art);
+    };
     play = new Play(root.querySelector('canvas'), pic, {
+      lines,
       onReady: (P) => {
-        // A swatch for each of its colours with something to colour.
-        swatches = P.colors.map((c, k) => ({ k, c })).filter((s) => P.left[s.k] > 0);
-        bar.innerHTML = swatches.map((s) => `<button class="cm-swatch" role="radio" data-k="${s.k}" style="--c:${s.c.hex}" aria-label="Colour ${s.k + 1}">${CHECK}</button>`).join('');
+        // The picture's own colours, big; a few others, smaller, after a
+        // gap; and the eraser.
+        swatches = [...P.crayons.map((c, k) => ({ k, c })), { k: ERASER }];
+        const button = (s) => (s.k === ERASER
+          ? `<button class="cm-swatch eraser" role="radio" data-k="${s.k}" aria-label="Eraser">${ERASE}</button>`
+          : `<button class="cm-swatch${s.c.own ? '' : ' extra'}" role="radio" data-k="${s.k}" style="--c:${s.c.hex}" aria-label="Crayon ${s.k + 1}"></button>`);
+        bar.innerHTML = `<span class="cm-own">${swatches.filter((s) => s.c?.own).map(button).join('')}</span>
+          <span class="cm-more">${swatches.filter((s) => !s.c?.own).map(button).join('')}</span>`;
         for (const s of swatches) {
           s.el = bar.querySelector(`[data-k="${s.k}"]`);
           s.el.onclick = () => {
@@ -110,41 +143,24 @@ export function mount(root, ctx, sub) {
             pick(s.k);
           };
         }
-        // Start on the colour there's most of.
-        const most = swatches.reduce((b, s) => (P.left[s.k] > P.left[b.k] ? s : b), swatches[0]);
-        if (most) pick(most.k);
+        pick(0);
       },
       onFill: () => {
         ctx.sfx('pop');
         ctx.haptic?.(10);
       },
-      onFinish: (k) => {
-        const s = swatches.find((q) => q.k === k);
-        s?.el.classList.add('done');
-        if (play.P.done) return;
-        ctx.sfx('star');
-        // On to a colour that's still got something to colour.
-        if (play.k === k) {
-          const rest = swatches.find((q) => play.P.left[q.k] > 0);
-          if (rest) pick(rest.k);
-        }
+      onStroke: () => keep(),
+      onUndos: (m) => {
+        undoBtn.disabled = m === 0;
       },
-      // Swiping where that colour isn't: the swatch for what's there
-      // wiggles (now and then -- not every move).
-      onWrong: (k) => {
-        if (play.t - hinted < 1.2) return;
-        hinted = play.t;
-        const el = swatches.find((q) => q.k === k)?.el;
-        if (!el) return;
-        el.classList.remove('hint');
-        void el.offsetWidth;
-        el.classList.add('hint');
+      onZoom: (z) => {
+        zoomBtn.hidden = z <= 1.01;
       },
       onDone: () => {
         ctx.track('level_complete', { level: n, stars: 3 });
         done.add(pic.emoji);
         ctx.save('done', [...done]);
-        bar.classList.add('finished');
+        keep();
         const name = () => say(`${pic.name}!`);
         if (!ctx.getSetting('sound') || !ctx.loadClip) later(350, name);
         else {
@@ -166,6 +182,23 @@ export function mount(root, ctx, sub) {
     onResize = () => play?.resize();
     window.addEventListener('resize', onResize);
     root.querySelector('[data-act=back]').onclick = () => ctx.back('#/color-me');
+    undoBtn.onclick = () => {
+      if (play.undo()) {
+        ctx.sfx('tap');
+        keep();
+      }
+    };
+    linesBtn.onclick = () => {
+      ctx.sfx('tap');
+      lines = !lines;
+      ctx.save('lines', lines);
+      showLines();
+      play.setLines(lines);
+    };
+    zoomBtn.onclick = () => {
+      ctx.sfx('tap');
+      play.view(1);
+    };
     next.onclick = () => {
       ctx.sfx('tap');
       // The next one not done yet (or just the next).

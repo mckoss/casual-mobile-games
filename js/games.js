@@ -23,7 +23,7 @@ export const GAMES = [
   {
     id: 'color-me',
     title: 'Color Me',
-    blurb: 'For little ones: a hundred pictures to colour in -- a penguin, a fire engine, a cupcake, a dragon... Pick a colour and swipe it over the picture: it fills in wherever it belongs.',
+    blurb: 'For little ones: a coloring book of a hundred pictures -- a penguin, a fire engine, a cupcake, a dragon... Pick a crayon and scribble: it stays inside the lines.',
     color: '#ff70a6',
     load: () => import('../games/color-me/index.js'),
     art: () => import('../games/color-me/art.js'),

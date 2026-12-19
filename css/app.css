@@ -1099,27 +1099,48 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 }
 .cm-tile:active { transform: scale(.95); }
 .cm-swatches {
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
-  padding: 10px calc(12px + var(--safe-r)) calc(14px + env(safe-area-inset-bottom)) calc(12px + var(--safe-l));
-  min-height: 76px; transition: opacity .4s;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px calc(10px + var(--safe-r)) calc(12px + env(safe-area-inset-bottom)) calc(10px + var(--safe-l));
+  min-height: 76px;
 }
-.cm-swatches.finished { opacity: 0; pointer-events: none; }
+.cm-own, .cm-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+/* (The others: smaller, and set apart by a line.) */
+.cm-more { padding-top: 8px; border-top: 2px dashed rgba(120, 80, 40, .35); }
 .cm-swatch {
-  width: 52px; height: 52px; border-radius: 50%; border: 4px solid #fff; background: var(--c);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .25); display: grid; place-items: center; color: #fff;
-  transition: transform .15s;
+  width: 46px; height: 46px; border-radius: 50%; border: 4px solid #fff; background: var(--c); padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25); transition: transform .15s; display: grid; place-items: center;
 }
-.cm-swatch svg { width: 26px; height: 26px; opacity: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); }
-.cm-swatch.on { transform: scale(1.2); box-shadow: 0 0 0 3px #333, 0 4px 12px rgba(0, 0, 0, .3); }
-.cm-swatch.done svg { opacity: 1; }
-.cm-swatch.done:not(.on) { opacity: .55; }
-.cm-swatch.hint { animation: cm-wiggle .6s ease-in-out; }
-@keyframes cm-wiggle { 20%, 60% { transform: scale(1.15) rotate(-12deg); } 40%, 80% { transform: scale(1.15) rotate(12deg); } }
+.cm-swatch.extra { width: 32px; height: 32px; border-width: 3px; }
+.cm-swatch.eraser { width: 40px; height: 40px; background: #fff; }
+.cm-swatch.eraser svg { width: 30px; height: 30px; }
+.cm-swatch.on { transform: scale(1.25) translateY(-4px); box-shadow: 0 0 0 3px #333, 0 6px 14px rgba(0, 0, 0, .3); }
+.cm-screen .icon-btn[disabled] { opacity: .4; }
+.cm-zoomout {
+  position: absolute; right: 10px; top: 10px; width: 48px; height: 48px; border-radius: 50%; border: 0;
+  background: #fff; color: #333; box-shadow: 0 2px 8px rgba(120, 80, 40, .3); display: grid; place-items: center;
+}
+.cm-zoomout[hidden] { display: none; }
+.cm-zoomout svg { width: 26px; height: 26px; }
+/* The real picture, small, in the corner: to go by */
+.cm-ref {
+  position: absolute; left: 10px; top: 10px; width: 22%; max-width: 110px; aspect-ratio: 1;
+  background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 2px 8px rgba(120, 80, 40, .25);
+  pointer-events: none;
+}
 @media (orientation: landscape) and (max-height: 500px) {
-  .cm-screen .stage + .cm-swatches { position: absolute; right: calc(8px + var(--safe-r)); top: 64px; bottom: 8px; flex-direction: column; flex-wrap: wrap; align-content: center; min-height: 0; padding: 4px; }
-  .cm-swatch { width: 44px; height: 44px; }
+  .cm-screen .stage + .cm-swatches {
+    position: absolute; right: calc(8px + var(--safe-r)); top: 64px; bottom: 6px; width: 150px; padding: 4px;
+    flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 8px; min-height: 0;
+  }
+  .cm-own { gap: 6px; }
+  .cm-more { gap: 6px; }
+  .cm-swatch { width: 40px; height: 40px; border-width: 3px; }
+  .cm-swatch.extra { width: 28px; height: 28px; }
+  .cm-swatch.eraser { width: 34px; height: 34px; }
+  .cm-swatch.on { transform: scale(1.2); }
+  .cm-screen .ch-next { right: auto; left: calc(18px + var(--safe-l)); }
+  .cm-zoomout { right: auto; left: 10px; top: auto; bottom: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .cm-swatch.hint { animation: none; } }
 
 /* Carnival Shoot-Out: the booth in 3D, with the score and the buddies left
    over the top of it */
