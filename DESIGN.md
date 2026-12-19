@@ -618,13 +618,21 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
 - **Scribbling** (`scribble`, `finish` in `model.js`): a finger down picks
   the part it's in, and the colour goes on there and nowhere else -- inside
   the lines -- wherever the finger goes, till it's lifted (a new part, a
-  new touch). Lifted with a good part of it coloured (`FILL`, under half),
-  the rest of it fills in with the colour there's most of, with a pop and
-  a burst of stars; scribbled over again, it changes. The eraser rubs out;
-  rubbed mostly out, a part isn't coloured in any more. Every part coloured
+  new touch). It's the child who colours a part in: only once it's nearly
+  all coloured (`FILL`, nine tenths) do the last little bits a finger
+  missed fill in, with the colour there's most of, a pop and a burst of
+  stars. (It was under half, and filled in a part a child had only just
+  started on.) Scribbled over again, it changes. The eraser rubs out;
+  rubbed mostly out (`EMPTY`, under half), a part isn't coloured in any
+  more. Every part coloured
   in (with anything), it's done: the picture bounces, stars everywhere, a
   cheer -- Benji's Town's "yay" -- its name said out loud, and the big
   green button for the next picture not done yet (colouring can go on).
+- **The magic crayon** (the wand at the top; the palette button brings
+  the box back, and the choice is kept): no crayons to pick -- a finger
+  down on a part colours it in the picture's own colour for it (`own`),
+  each part picked separately. Still the child's scribbling that colours
+  it in.
 - **Undo** (the arrow at the top): every scribble, back to the start (the
   last sixty) -- a part as it was before it (`snapshot`, `restore`).
 - **Zoom:** two fingers pinch to zoom in (up to five times) and move

@@ -1106,6 +1106,7 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   padding: 16px calc(10px + var(--safe-r)) calc(12px + env(safe-area-inset-bottom)) calc(10px + var(--safe-l));
   min-height: 76px;
 }
+.cm-swatches[hidden] { display: none; }
 .cm-own, .cm-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 /* (The others: smaller, and set apart by a line.) */
 .cm-more { padding-top: 8px; border-top: 2px dashed rgba(120, 80, 40, .35); }

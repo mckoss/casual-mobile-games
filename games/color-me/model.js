@@ -30,8 +30,11 @@ export const SPECK = 0.0012;
 // black: eyes, nostrils, the thin dark lines in a picture.
 export const INK = 55;
 export const INK_SIZE = 0.02;
-// Scribble over this much of a part, and the rest fills in.
-export const FILL = 0.4;
+// Scribble over this much of a part, and the rest fills in: just the
+// last little bits a finger would miss (it's the child who colours).
+export const FILL = 0.9;
+// A part coloured in stays coloured in till it's rubbed out to under this.
+export const EMPTY = 0.5;
 // The brush: its radius, a share of the picture's width.
 export const BRUSH = 0.05;
 // A few more crayons than the picture's own: from these (the ones it
@@ -325,7 +328,7 @@ export function finish(P, id, fill = true) {
     }
   }
   if (A.filled) {
-    if (got >= A.size * FILL) return res;
+    if (got >= A.size * EMPTY) return res;
     A.filled = false;
     P.left++;
     res.emptied = true;
@@ -346,6 +349,15 @@ export function finish(P, id, fill = true) {
   res.done = P.left === 0 && !P.done;
   if (res.done) P.done = true;
   return res;
+}
+
+// The crayon of the picture's own colour for part `id` (for the magic
+// crayon, which picks it by itself), or -1 for none.
+export function own(P, id) {
+  const A = P.parts[id];
+  if (!A || A.ink) return -1;
+  const hex = P.colors[A.color]?.hex;
+  return P.crayons.findIndex((c) => c.own && c.hex === hex);
 }
 
 // Undo: a part as it is before a scribble -- its pixels' colours, and

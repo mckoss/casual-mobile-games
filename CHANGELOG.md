@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.134.0
+- Color Me: the magic crayon (the wand at the top). No crayons to pick:
+  put a finger on a part and it colours in that part's own colour. The
+  palette button brings the box of crayons back.
+- Color Me doesn't fill in a part for you as soon as you've started on
+  it: you colour it in, and only the last little bits you missed fill in.
+
 ## 1.133.1
 - Color Me on an iPad: the picture isn't squashed any more, and with the
   iPad on its side the crayons are in a column beside the picture

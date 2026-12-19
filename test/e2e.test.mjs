@@ -3822,6 +3822,37 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.locator('[data-act=zoomout]').waitFor();
     await page.locator('[data-act=zoomout]').click();
     assert.equal(await page.evaluate(() => window.__colorme.zoom), 1);
+    // The magic crayon: no crayons to pick; a finger down on a part colours
+    // it its own colour.
+    await page.locator('[data-act=magic]').click();
+    assert.equal(await page.locator('[data-act=magic]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.cm-swatches').isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:color-me:auto')), 'true');
+    const box2 = await page.locator('canvas.board').boundingBox();
+    const at = await page.evaluate((id) => window.__colorme.toScreen(...(() => {
+      const P = window.__colorme.P;
+      for (let j = 0; j < P.n * P.n; j++) if (P.part[j] === id && !P.line[j] && P.part[j + 3] === id && P.part[j + 3 * P.n] === id && P.part[j - 3] === id) return [j % P.n, Math.floor(j / P.n)];
+      return [0, 0];
+    })()), spot.id);
+    await page.mouse.move(box2.x + at[0], box2.y + at[1] + 2);
+    await page.mouse.down();
+    await page.mouse.move(box2.x + at[0] + 3, box2.y + at[1] + 3, { steps: 2 });
+    await page.mouse.up();
+    const magic = await page.evaluate((id) => {
+      const P = window.__colorme.P;
+      const want = P.crayons.findIndex((c) => c.own && c.hex === P.colors[P.parts[id].color].hex);
+      const got = new Set();
+      for (let i = 0; i < P.n * P.n; i++) if (P.paint[i] >= 0) got.add(P.paint[i]);
+      return { want, got: [...got] };
+    }, spot.id);
+    assert.ok(magic.want >= 0);
+    assert.deepEqual(magic.got, [magic.want]);
+    await page.locator('[data-act=undo]').click();
+    assert.equal((await painted()).mine, 0);
+    // ...and back to the box.
+    await page.locator('[data-act=magic]').click();
+    assert.equal(await page.locator('.cm-swatches').isVisible(), true);
+    assert.equal(await page.locator('.cm-swatch.on').count(), 1);
     // Every part coloured in (any crayon): done.
     const next = page.locator('[data-act=next]');
     assert.equal(await next.isVisible(), false);

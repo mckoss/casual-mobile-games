@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, SAME, FILL, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -102,8 +102,12 @@ test('color me: scribbling stays inside the lines; mostly coloured, a part fills
   assert.ok(box);
   for (let i = 0; i < n * n; i++) if (P.paint[i] >= 0) assert.equal(P.part[i], disc);
   assert.deepEqual(finish(P, disc), { filled: false, emptied: false, done: false }, 'not enough yet');
-  // Mostly crayon 3, a bit of crayon 5: filled with 3, the 5 left as it is.
+  // Half of it: still not.
   for (let y = 30; y <= 95; y += r) for (let x = 30; x <= 60; x += r) scribble(P, disc, 3, x, y, r);
+  assert.equal(finish(P, disc).filled, false, 'half is not enough');
+  // Nearly all of it, crayon 3, a bit of crayon 5: the gaps fill with 3,
+  // the 5 left as it is.
+  for (let y = 30; y <= 95; y += r) for (let x = 30; x <= 95; x += r) if (Math.hypot(x - 80, y - 70) > 2 * r) scribble(P, disc, 3, x, y, r);
   scribble(P, disc, 5, 80, 70, r);
   assert.equal(finish(P, disc).filled, true);
   const A = P.parts[disc];
@@ -127,7 +131,13 @@ test('color me: scribbling stays inside the lines; mostly coloured, a part fills
   assert.ok(P.done);
   assert.equal(progress(P), 1);
   for (let i = 0; i < n * n; i++) if (P.part[i] >= 0 && !P.parts[P.part[i]].ink) assert.ok(P.paint[i] >= 0);
-  assert.ok(FILL < 0.5, 'a scribble over less than half will do');
+  assert.ok(FILL >= 0.85 && EMPTY < FILL, 'only the last little bits fill in by themselves');
+  // The magic crayon: each part's own colour.
+  const Q = page(picture(n), n);
+  const red = own(Q, Q.part[70 * n + 60]);
+  assert.ok(Q.crayons[red].own && distance(Q.crayons[red].rgb, [220, 30, 30]) < SAME, Q.crayons[red].hex);
+  assert.ok(distance(Q.crayons[own(Q, Q.part[60 * n + 20])].rgb, [46, 95, 224]) < SAME);
+  assert.equal(own(Q, Q.part[60 * n + 12]), -1, 'not the ink');
 });
 
 test('color me: the page drawn -- white paper, black lines, crayon (a little grainy), see-through round it', () => {

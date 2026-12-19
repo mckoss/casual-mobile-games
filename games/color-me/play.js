@@ -5,7 +5,7 @@
 // pinch to zoom in (and the brush gets finer) and move about; every
 // scribble can be undone, back to the start. (The crayons and the eraser
 // are buttons, outside: `pick(k)` picks one.)
-import { page, partAt, scribble, finish, progress, render, snapshot, restore, BRUSH, ERASER } from './model.js';
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
@@ -36,6 +36,9 @@ export class Play {
     this.zoom = 1;
     this.undos = [];
     this.lines = hooks.lines ?? true;
+    // The magic crayon: no picking -- a finger down on a part colours it in
+    // its own colour.
+    this.auto = hooks.auto ?? false;
     this.sparks = [];
     this.doneAt = null;
     this.t = 0;
@@ -165,6 +168,10 @@ export class Play {
         id = partAt(this.P, x + dx, y + dy);
         if (id >= 0) break;
       }
+    }
+    if (this.auto && id >= 0) {
+      const k = own(this.P, id);
+      if (k >= 0) this.k = k;
     }
     return id;
   }

@@ -17,6 +17,9 @@ const LINES = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1
 const NOLINES = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="currentColor" opacity=".55"/></svg>';
 const ERASE = '<svg viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><rect x="4" y="8" width="16" height="8" rx="2" fill="#f48fb1"/><rect x="4" y="8" width="6" height="8" rx="2" fill="#fff"/><rect x="4" y="8" width="16" height="8" rx="2" fill="none" stroke="#7a4b5a" stroke-width="1.4"/></g></svg>';
 const ZOOMOUT = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M7.5 10.5h6M15.5 15.5l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+// (The crayon box, or the magic crayon: a wand with a sparkle.)
+const BOX = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2s-.8-1.5-.8-2.4c0-1 .8-1.6 1.8-1.6h2A4 4 0 0 0 21 11c0-4.4-4-8-9-8z" fill="currentColor"/><circle cx="7.5" cy="11" r="1.6" fill="#e53935"/><circle cx="10" cy="7" r="1.6" fill="#fdd835"/><circle cx="14.5" cy="7" r="1.6" fill="#43a047"/><circle cx="17" cy="10.5" r="1.6" fill="#1e88e5"/></svg>';
+const MAGIC = '<svg viewBox="0 0 24 24"><path d="M4 20L15 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M17 2l1.2 2.8L21 6l-2.8 1.2L17 10l-1.2-2.8L13 6l2.8-1.2z" fill="#ffd23f"/><circle cx="20" cy="13" r="1.3" fill="#ffd23f"/><circle cx="10.5" cy="4.5" r="1.1" fill="#ffd23f"/></svg>';
 const NEXT = '<svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColor"/></svg>';
 
 export function mount(root, ctx, sub) {
@@ -85,6 +88,7 @@ export function mount(root, ctx, sub) {
         <header class="bar">
           <button class="icon-btn" data-act="back" aria-label="All the pictures">${ICON.back}</button>
           <h2>Color Me</h2>
+          <button class="icon-btn" data-act="magic" aria-label="Magic crayon" aria-pressed="false"></button>
           <button class="icon-btn" data-act="lines" aria-label="Lines round the parts" aria-pressed="true"></button>
           <button class="icon-btn" data-act="undo" aria-label="Undo" disabled>${UNDO}</button>
         </header>
@@ -108,6 +112,16 @@ export function mount(root, ctx, sub) {
       linesBtn.setAttribute('aria-pressed', String(lines));
     };
     showLines();
+    // The magic crayon (no box of crayons: each part its own colour) or the
+    // box. The button shows the one you've got.
+    const magicBtn = root.querySelector('[data-act=magic]');
+    let auto = ctx.load('auto', false);
+    const showMagic = () => {
+      magicBtn.innerHTML = auto ? MAGIC : BOX;
+      magicBtn.setAttribute('aria-pressed', String(auto));
+      magicBtn.setAttribute('aria-label', auto ? 'Magic crayon (on): tap for the box of crayons' : 'Box of crayons: tap for the magic crayon');
+      bar.hidden = auto;
+    };
     const next = root.querySelector('[data-act=next]');
     let swatches = [];
     const pick = (k) => {
@@ -124,8 +138,10 @@ export function mount(root, ctx, sub) {
       const art = play.thumbnail();
       if (art) ctx.save(`art:${pic.emoji}`, art);
     };
+    showMagic();
     play = new Play(root.querySelector('canvas'), pic, {
       lines,
+      auto,
       onReady: (P) => {
         // The picture's own colours, big; a few others, smaller, after a
         // gap; and the eraser.
@@ -184,6 +200,15 @@ export function mount(root, ctx, sub) {
         ctx.sfx('tap');
         keep();
       }
+    };
+    magicBtn.onclick = () => {
+      ctx.sfx('tap');
+      auto = !auto;
+      ctx.save('auto', auto);
+      play.auto = auto;
+      showMagic();
+      // (Back to the box: the crayon last used, picked.)
+      if (!auto && swatches.length) pick(play.k);
     };
     linesBtn.onclick = () => {
       ctx.sfx('tap');
