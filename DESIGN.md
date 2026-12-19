@@ -646,6 +646,75 @@ back than the one before, and ten ball buddies a round take their turn.
   aren't drawn; and the hub's card is plain 2D, so the arcade doesn't load
   the 3D engine until you play.
 
+## Mad Fish
+
+The fish are mad at the fishermen. A slingshot on the beach, a queue of
+fish waiting their turn behind it, and out over the water the fishermen's
+docks, piers, shacks and lighthouses -- knock them down and dunk every
+fisherman in the sea. Fifteen levels, in 2D (Canvas), with real physics.
+
+- **The fish** are round, each with its own colours and a trick -- a tap
+  while it flies (`power` in `world.js`), once:
+  - *Bop*, a clownfish (orange and white stripes): no trick, the one you
+    start with.
+  - *School*, a little blue-and-red neon tetra: splits into five, fanned out
+    round the way it's going -- for spreading the damage.
+  - *Zip*, a royal gramma (purple to yellow): darts off at twice the speed
+    -- for punching through.
+  - *Puff*, a pufferfish: puffs up spiky and twice the size -- for shoving
+    a whole storey off its dock.
+  - *Dive*, a big dark anglerfish with a glowing lure: turns heavy as stone
+    and dives straight down -- for stone roofs.
+  Each new fish comes with a card saying what it does, until you've used
+  its trick. They're all a little mad: a cross brow, a scowl. Fish that come
+  down in the sea swim home.
+- **Shooting:** put a finger down anywhere and pull back (`launch` in
+  `model.js`): the further, the faster, up to a full pull at about 40% of
+  the screen's narrow way; the pouch and the fish come back with it. A pull
+  too small isn't a shot. While aiming, dots show the first part of the
+  arc (`shown`: under half of it), not where it comes down. Two fingers
+  pinch to zoom and pan.
+- **The docks** are built by the level (`LEVELS`), from a few builders:
+  a dock (pilings driven into the seabed that never move, and wooden planks
+  across them), posts, planks, crates, barrels, roofs, a shack (two walls,
+  a plank, a fisherman inside, maybe a roof), a lighthouse (stone storeys up
+  to a glass lamp room with the keeper, and a roof). From a low jetty with
+  one fisherman, through the tackle shop, the long wharf, the captain's
+  hut, stone roofs, the boathouse and the lighthouse, to harbour steps,
+  the warehouse, watchtowers, the fish market and the whole harbour:
+  taller and busier as they go, two docks at different heights, more
+  fishermen, a captain (big, navy, a white beard, tougher).
+- **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily)
+  and stone (sinks, heavy, hard to break). Every piece and fisherman has
+  hit points -- scaled by size -- that a hard knock takes away (the push of
+  a contact over a threshold); at none, a piece breaks into splinters for
+  points. A fisherman is in when he's in the water past the shore (or he's
+  knocked out). Fishermen get dizzy-eyed when they're hurt.
+- **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
+  fixed steps of 1/60 s. The sea holds things up by how much of them is
+  under (and slows them), so wood bobs and stone sinks. Each level settles
+  for two seconds before you see it, with no damage, and then sleeps --
+  every level stands by itself (a test checks).
+- **The camera:** at the start a look along the docks, then the whole level
+  while aiming; following the fish in closer while it flies. On a phone
+  held upright the waterline comes up and the sea and the sand under it
+  fill the bottom.
+- **The shot ends** when everything's still (or after ten seconds); the
+  level's won when every fisherman's in, and every fish left over hops up
+  for 1,000. Stars: one for winning, two and three for the fishermen and a
+  third, then half, of the docks' worth (three needs a fish to spare).
+- **Checked:** `tools/mad-fish-solve.mjs` plays every level greedily (the
+  best of a spread of angles and pulls for each fish, the trick near the
+  fishermen) to check each can be won with the fish it gives, and how
+  easily. Tuned so no level falls to most first shots.
+- **The hornpipe** (`hornpipe` in `js/lib/audio.js`, written for the
+  arcade): a sea dance in G, sixteen bars of quavers with a little swing,
+  on a squeezebox (two reeds a hair apart, through a soft filter), a tuba
+  on the one and three and a tambourine. The note button turns it off.
+- **Kept light:** planck.js is copied in cut down to what the game uses
+  (about 200 KB) by `tools/build-libs.mjs`; the hub's card is drawn with
+  the game's own pictures, without the physics.
+
 ## Car Jam
 
 A top-down parking-lot puzzle. The lot is jammed full of cars and hedged in,

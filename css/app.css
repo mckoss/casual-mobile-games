@@ -1106,3 +1106,32 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .cv-nogl { color: #fff; text-align: center; padding: 40px 24px; }
 .cv-final { font-size: 1.4em; color: #e63946; }
 @media (prefers-reduced-motion: reduce) { .cv-hint, .cv-score b.bump { animation: none; } }
+
+/* Mad Fish: the beach and the docks, side on, with the score and the
+   fishermen still dry over the top */
+.mf-screen { --bg: #0b4f6c; background: #5ec2e8; }
+.mf-music.off { opacity: .4; }
+.mf-hud {
+  position: absolute; left: 10px; right: 10px; top: 8px; display: flex; justify-content: space-between;
+  align-items: flex-start; pointer-events: none; color: #fff;
+}
+.mf-score { display: flex; flex-direction: column; align-items: center; background: rgba(11, 79, 108, .75);
+  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px; }
+.mf-score b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #ffd60a; }
+.mf-score b.bump { animation: cv-bump .45s ease-out; }
+.mf-score small { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
+.mf-men { display: flex; gap: 2px; background: rgba(11, 79, 108, .6); border-radius: 12px; padding: 4px 6px; }
+.mf-men i { width: 24px; height: 24px; display: block; transition: opacity .3s, transform .3s; }
+.mf-men i svg { width: 100%; height: 100%; display: block; }
+.mf-men i.in { opacity: .25; transform: translateY(4px); }
+.mf-tip {
+  position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 420px;
+  background: rgba(255, 255, 255, .95); color: #0d3b66; padding: 10px 14px; border-radius: 14px;
+  font-size: 15px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+}
+/* A phone on its side: up top between the score and the fishermen, clear of the docks. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mf-tip { top: 8px; bottom: auto; max-width: min(420px, calc(100% - 300px)); font-size: 14px; padding: 8px 12px; }
+}
+.mf-tip[hidden] { display: none; }
+.mf-final { font-size: 1.4em; color: #1fa3b5; }

@@ -849,10 +849,11 @@ export function sfx(name, arg) {
 }
 
 // ------------------------------------------------------------------ music
-// Background music, synthesised like everything else. Two tunes so far:
+// Background music, synthesised like everything else. Three tunes so far:
 // "muzak", lift music -- a gentle bossa nova in C: electric piano chords,
 // a walking bass, a vibraphone melody and a soft shaker, round and round --
-// and "calliope", a fairground waltz on steam whistles (below).
+// "calliope", a fairground waltz on steam whistles, and "hornpipe", a sea
+// shanty on a squeezebox (below).
 
 const MUZAK = {
   bpm: 104,
@@ -1053,9 +1054,86 @@ function calliopeStep(out, step, at, e) {
   }
 }
 
+// "hornpipe" (Mad Fish): a jaunty sea-shanty-ish tune in G, written for the
+// arcade -- a squeezebox (two reedy voices a shade apart, with a bellows
+// wobble) on the tune, a tuba on the one and three, the squeezebox's
+// chords on the off-beats, and a tambourine shake.
+const HORNPIPE = {
+  bpm: 132,
+  // Sixteen bars of 4/4 in eighths: the chord of each bar.
+  chords: 'G G C G G G D D G G C C G D G G'.split(' '),
+  voicing: { G: [55, 59, 62], C: [55, 60, 64], D: [54, 57, 62] },
+  bass: { G: [43, 38], C: [36, 43], D: [38, 45] },
+  // The tune: [bar, eighth in the bar, MIDI note, length in eighths].
+  melody: [
+    [0, 0, 67, 1], [0, 1, 71, 1], [0, 2, 74, 2], [0, 4, 71, 1], [0, 5, 74, 1], [0, 6, 79, 2],
+    [1, 0, 78, 1], [1, 1, 76, 1], [1, 2, 74, 2], [1, 4, 71, 2], [1, 6, 67, 2],
+    [2, 0, 72, 1], [2, 1, 76, 1], [2, 2, 79, 2], [2, 4, 76, 1], [2, 5, 72, 1], [2, 6, 76, 2],
+    [3, 0, 74, 3], [3, 3, 72, 1], [3, 4, 71, 2], [3, 6, 69, 2],
+    [4, 0, 67, 1], [4, 1, 71, 1], [4, 2, 74, 2], [4, 4, 71, 1], [4, 5, 74, 1], [4, 6, 79, 2],
+    [5, 0, 81, 2], [5, 2, 79, 1], [5, 3, 78, 1], [5, 4, 79, 2], [5, 6, 74, 2],
+    [6, 0, 76, 1], [6, 1, 74, 1], [6, 2, 72, 1], [6, 3, 71, 1], [6, 4, 69, 2], [6, 6, 66, 2],
+    [7, 0, 69, 4], [7, 4, 62, 2], [7, 6, 66, 2],
+    [8, 0, 67, 2], [8, 2, 74, 1], [8, 3, 74, 1], [8, 4, 74, 2], [8, 6, 71, 2],
+    [9, 0, 72, 1], [9, 1, 71, 1], [9, 2, 69, 2], [9, 4, 67, 2], [9, 6, 71, 2],
+    [10, 0, 72, 2], [10, 2, 79, 1], [10, 3, 79, 1], [10, 4, 79, 2], [10, 6, 76, 2],
+    [11, 0, 77, 1], [11, 1, 76, 1], [11, 2, 74, 2], [11, 4, 72, 2], [11, 6, 76, 2],
+    [12, 0, 74, 1], [12, 1, 76, 1], [12, 2, 74, 1], [12, 3, 71, 1], [12, 4, 67, 2], [12, 6, 71, 2],
+    [13, 0, 69, 1], [13, 1, 71, 1], [13, 2, 72, 2], [13, 4, 66, 2], [13, 6, 69, 2],
+    [14, 0, 67, 2], [14, 2, 71, 2], [14, 4, 74, 2], [14, 6, 78, 2],
+    [15, 0, 79, 4],
+  ],
+};
+
+// A squeezebox note: two reedy voices a shade apart, the bellows wobbling.
+function reed(out, freq, at, dur, vol) {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.02);
+  g.gain.setTargetAtTime(vol * 0.85, at + 0.03, 0.15);
+  g.gain.setTargetAtTime(0.0001, at + dur, 0.04);
+  const f = ac.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = Math.min(4000, freq * 3);
+  f.Q.value = 0.7;
+  f.connect(g);
+  g.connect(out);
+  const end = at + dur + 0.25;
+  for (const [type, k] of [['sawtooth', 1], ['square', 1.006]]) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.value = freq * k;
+    const ov = ac.createGain();
+    ov.gain.value = type === 'square' ? 0.5 : 0.7;
+    o.connect(ov);
+    ov.connect(f);
+    o.start(at);
+    o.stop(end);
+  }
+}
+
+function hornpipeStep(out, step, at, e) {
+  const bar = Math.floor(step / 8) % 16;
+  const inBar = step % 8;
+  const chord = HORNPIPE.chords[bar];
+  // Tuba on the one and three ...
+  if (inBar === 0 || inBar === 4) {
+    musicVoice(out, 'triangle', hz(HORNPIPE.bass[chord][inBar / 4]), at, e * 1.5, 0.24, { attack: 0.01, release: 0.12, cutoff: 500 });
+  }
+  // ... the squeezebox's chords on the off-beats.
+  if (inBar === 2 || inBar === 6) HORNPIPE.voicing[chord].forEach((m) => reed(out, hz(m), at, e * 0.8, 0.012));
+  for (const [b, k, m, len] of HORNPIPE.melody) {
+    if (b === bar && k === inBar) reed(out, hz(m), at, e * len * 0.9, 0.05);
+  }
+  // Tambourine.
+  musicNoise(out, at, 0.05, inBar % 2 ? 0.012 : 0.028, 7000);
+  if (inBar === 2 || inBar === 6) musicNoise(out, at, 0.12, 0.03, 5500);
+}
+
 const TUNES = {
   muzak: { bpm: MUZAK.bpm, swing: 0.12, step: muzakStep },
   calliope: { bpm: CALLIOPE.bpm, swing: 0, step: calliopeStep },
+  hornpipe: { bpm: HORNPIPE.bpm, swing: 0.18, step: hornpipeStep },
 };
 
 export function startMusic(name = 'muzak', vol = 0.5) {

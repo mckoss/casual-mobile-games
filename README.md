@@ -20,6 +20,8 @@ the whole arcade.
   or be the driver (or walk the dog), from the driver's seat.
 - **The Chopping Game** -- for little ones: something's frozen in a block of
   ice; tap to chop the ice away, chunk by chunk, and out comes the surprise.
+- **Mad Fish** -- the fish are mad at the fishermen: fling them from a
+  slingshot to knock down the docks and dunk every fisherman in the sea.
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
   aim and let fly with a ball buddy at the figures riding the conveyors.
 - **Car Jam** -- swipe cars out of a jammed parking lot; mind the grannies.
@@ -116,13 +118,14 @@ games/crystal-cave/         Crystal Cave: engine.js (the roof, the shot, the kin
 games/jigsaw/               Jigsaw: puzzle.js (grid, piece shapes), play.js, samples.js
 games/benji/                Benji's Town: town.js (the town, routes, the things to do and their jobs), clock.js (the time of day, the sky), streets.js (sidewalks, crosswalks, lights), traffic.js (lanes, stopping, crossing), steer.js (driving yourself: the way ahead, which way to turn) -- all run in Node; iso.js (the 3D: from above, and from the driver's seat), draw.js, play.js
 games/chop/                 The Chopping Game: model.js (the block, its chunks, the surprises; runs in Node), play.js (view)
-games/carnival/             Carnival Shoot-Out: model.js (rounds, conveyors, the launch and its arc, stars; runs in Node), figures.js (the buddies and figures, in three.js shapes), play.js (the booth in 3D, the physics), lib/ (three.js and cannon-es, cut down by tools/build-carnival-lib.mjs)
+games/carnival/             Carnival Shoot-Out: model.js (rounds, conveyors, the launch and its arc, stars; runs in Node), figures.js (the buddies and figures, in three.js shapes), play.js (the booth in 3D, the physics), lib/ (three.js and cannon-es, cut down by tools/build-libs.mjs)
+games/mad-fish/             Mad Fish: model.js (the fish, the levels and their docks, the launch, stars; runs in Node), world.js (the physics: the sea, damage, the tricks; runs in Node), draw.js (the pictures), play.js (camera, aiming, the shots), lib/ (planck.js, cut down by tools/build-libs.mjs)
 js/lib/photos.js            the player's photos, stored on the device (IndexedDB)
 js/lib/orientation.js       orientation lock with fallback
 js/lib/campaign.js          shared level select, progress and dialogs
 js/lib/level-source.js      builds levels in a worker, prefetches and caches
 sw.js, sw-manifest.js       offline support
-tools/                      icon and service-worker generators; tangram-figures.mjs (designs, checks and writes the Tangram figures)
+tools/                      icon and service-worker generators; tangram-figures.mjs (designs, checks and writes the Tangram figures); build-libs.mjs (cuts three.js, cannon-es and planck.js down for the games that use them); mad-fish-solve.mjs (checks every Mad Fish level can be won)
 test/                       node:test unit + Playwright end-to-end tests
 ```
 
@@ -187,7 +190,9 @@ relying on the device's emoji font, which some browsers (a car's) lack.
 Carnival Shoot-Out draws with [three.js](https://threejs.org/) and its
 physics are [cannon-es](https://github.com/pmndrs/cannon-es), both MIT
 licence, copied into `games/carnival/lib/` (cut down to what it uses) by
-`tools/build-carnival-lib.mjs`, so it plays offline.
+`tools/build-libs.mjs`, so it plays offline. Mad Fish's physics are
+[planck.js](https://github.com/piqnt/planck.js) (MIT licence), copied into
+`games/mad-fish/lib/` the same way.
 Its cheer (`games/benji/sounds/yay.mp3`) is the one from
 [mckoss/letter-tracer](https://github.com/mckoss/letter-tracer), supplied by
 the project owner.

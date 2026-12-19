@@ -21,6 +21,14 @@ export const GAMES = [
     art: () => import('../games/chop/art.js'),
   },
   {
+    id: 'mad-fish',
+    title: 'Mad Fish',
+    blurb: 'The fish are mad at the fishermen! Fling them from a slingshot on the beach to knock down the docks, piers and lighthouses out over the water, and dunk every fisherman in the sea.',
+    color: '#1fa3b5',
+    load: () => import('../games/mad-fish/index.js'),
+    art: () => import('../games/mad-fish/art.js'),
+  },
+  {
     id: 'carnival',
     title: 'Carnival Shoot-Out',
     blurb: 'Step right up! A slingshot shooting gallery in 3D: pull back, aim and let fly with a ball buddy at the ducks, ghosts, rockets and stars riding the conveyors. With a calliope playing.',

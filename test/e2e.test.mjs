@@ -3780,3 +3780,81 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
     server.close();
   }
 });
+
+test('mad fish: pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish`);
+    await page.locator('.lvl[data-n="1"]').click();
+    await page.waitForFunction(() => window.__madfish?.state === 'intro', null, { timeout: 30000 });
+    const box = await page.locator('canvas.mf-board').boundingBox();
+    // A tap skips the look along the docks; the first fish hops in.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
+    assert.equal(await page.locator('.mf-tip').isVisible(), true, 'level 1: how to shoot');
+    assert.equal(await page.locator('.mf-men i').count(), 1);
+    // A real pull, back and a little down (a gentle one: it lands on the
+    // beach), and let go.
+    const x0 = box.x + box.width * 0.3;
+    const y0 = box.y + box.height * 0.5;
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x0 - 45, y0 + 12, { steps: 5 });
+    const pull = await page.evaluate(() => window.__madfish.pull);
+    assert.ok(pull.p > 0.2 && pull.p < 0.5, JSON.stringify(pull));
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'fly');
+    assert.equal(await page.locator('.mf-tip').isVisible(), false);
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => window.__madfish.yard.menLeft()), 1, 'nobody wet yet');
+    // Aimed at the fisherman: in he goes, for points, and that's the level --
+    // with a fish to spare.
+    await page.evaluate(() => {
+      const P = window.__madfish;
+      const m = P.yard.things.find((t) => t.kind === 'man' && t.alive).body.getPosition();
+      const a = P.aimAt(m.x, m.y);
+      P.shoot(a.dx, a.dy, a.p);
+    });
+    await page.waitForFunction(() => window.__madfish.yard.menLeft() === 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('.mf-men i.in'), null, { timeout: 5000 });
+    await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
+    const end = await page.evaluate(() => ({ score: window.__madfish.score, hud: document.querySelector('.mf-score b').textContent }));
+    assert.ok(end.score >= 500 + 1000, JSON.stringify(end));
+    assert.equal(end.hud, String(end.score));
+    assert.ok(await page.locator('.dialog .stars i.on').count() >= 1);
+    assert.match(await page.locator('.dialog').textContent(), /1 fish to spare/);
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:progress'))).unlocked, 2);
+    await page.locator('[data-act=next]').click();
+    await page.waitForFunction(() => window.__madfish?.L.n === 2, null, { timeout: 30000 });
+    // Level 4: a new fish (and what it does); a tap in the air and the
+    // school's five.
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:mad-fish:progress', JSON.stringify({ unlocked: 4, stars: {} })));
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish/4`);
+    await page.reload();
+    await page.waitForFunction(() => window.__madfish?.L.n === 4, null, { timeout: 30000 });
+    await page.evaluate(() => window.__madfish.skipIntro());
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded?.kind === 'school', null, { timeout: 10000 });
+    assert.match(await page.locator('.mf-tip').textContent(), /New fish: School/);
+    await page.evaluate(() => window.__madfish.shoot(-0.8, 0.6, 0.8));
+    await page.waitForTimeout(300);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(await page.evaluate(() => window.__madfish.flying.length), 5);
+    assert.equal(await page.locator('.mf-tip').isVisible(), false);
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:seen'))).school, true);
+    // The hornpipe: a squeezebox and a tuba, about as loud as the lift music.
+    const loud = await page.evaluate(async () => {
+      const m = await import('/js/lib/audio.js');
+      const peak = async (name) => (await m.renderMusic(name, 2)).getChannelData(0).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
+      return { hornpipe: await peak('hornpipe'), muzak: await peak('muzak') };
+    });
+    assert.ok(loud.hornpipe > 0.05 && loud.hornpipe < 1 && loud.hornpipe < loud.muzak * 2.5, JSON.stringify(loud));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});

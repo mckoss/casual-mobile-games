@@ -6,6 +6,17 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.128.0
+- New game: **Mad Fish** -- the fish are mad at the fishermen! Fling them
+  from a slingshot on the beach at the docks, piers, shacks and lighthouses
+  out over the water, knock them down and dunk every fisherman in the sea.
+  Fifteen levels, from a little jetty to the whole harbour, taller and
+  trickier as they go -- wood floats, glass breaks, stone sinks. Five
+  fish, each with a trick (tap while it flies): a clownfish, a neon tetra
+  that turns into a school, a royal gramma that darts, a pufferfish that
+  puffs up and an anglerfish that dives like a stone. With a hornpipe on
+  the squeezebox.
+
 ## 1.127.0
 - New game: **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D.
   Rows of ducks, stars, ghosts, rockets, frogs, owls, fish and bunnies ride
