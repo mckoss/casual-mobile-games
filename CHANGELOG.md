@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.130.0
+- The Chopping Game: a hundred surprises frozen in the ice now, not twenty
+  -- a bear, a fire engine, a strawberry, a kite, a giraffe, a castle, a
+  peacock, a flying saucer... and a dragon at the end.
+
 ## 1.129.0
 - Mad Fish: the fishermen are little people now, in oilskins and big
   sou'westers (the captain in his coat and cap) -- and they're busy:

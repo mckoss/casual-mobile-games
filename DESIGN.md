@@ -576,9 +576,13 @@ button for the next block appear (no button before it does something).
   5 × 6); from the third block some ice is thicker, a deeper blue, and
   takes two chops (from the seventh, a few take three). A chop that doesn't
   break a chunk cracks it, so each chop shows.
-- **Surprises:** twenty, in turn (a penguin, a puppy, a present, a unicorn
-  ...), drawn from Benji's Town's emoji pictures so they look the same on
-  every device. The ones found so far line the top of the screen, and the
+- **Surprises:** a hundred, in turn (a penguin, a puppy, a present, a
+  unicorn ... then animals, things that go, things to eat and things to
+  play with taking turns, to a dragon at 100; then round again), drawn
+  from Benji's Town's emoji pictures (Google's Noto Emoji) so they look the
+  same on every device. Chosen for bold, flat colours -- a few with a
+  touch of shading at most (a test keeps it so) -- each one plain to a
+  little one, and none twice (no bunny's face as well as a bunny). The ones found so far line the top of the screen, and the
   game goes on from the last block (no levels to choose).
 - **The sound of it** (`iceChop` in `js/lib/audio.js`) is built in layers,
   as an axe into ice is: the steel edge striking (a tick of noise a few

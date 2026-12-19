@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { level, chop, chunkAt, free, left, area, centroid, sizeOf, needs, inBox, inside, SIZE, SURPRISES, W, H } from '../games/chop/model.js';
 
 test('chop: each block is cut into chunks that fill it, with no gaps and no overlaps', () => {
@@ -41,6 +42,25 @@ test('chop: one chop a chunk to begin with, thicker ice (two or three) later, an
   assert.deepEqual(level(7), level(7));
   assert.equal(level(1).surprise, SURPRISES[0]);
   assert.equal(level(SURPRISES.length + 1).surprise, SURPRISES[0]);
+});
+
+test('chop: a hundred surprises, all different, each with its picture (flat colours: no gradients but a touch)', () => {
+  assert.equal(SURPRISES.length, 100);
+  assert.equal(new Set(SURPRISES.map((s) => s.emoji)).size, 100);
+  assert.equal(new Set(SURPRISES.map((s) => s.name)).size, 100);
+  let shaded = 0;
+  for (const s of SURPRISES) {
+    assert.match(s.name, /^(A|An|Some) [a-z]/, s.name);
+    const file = `${[...s.emoji].filter((c) => c !== '\ufe0f').map((c) => c.codePointAt(0).toString(16)).join('-')}.svg`;
+    const url = new URL(`../games/benji/emoji/${file}`, import.meta.url);
+    assert.ok(existsSync(url), `${s.name}: ${file}`);
+    if (/Gradient /.test(readFileSync(url, 'utf8'))) shaded++;
+  }
+  assert.ok(shaded <= 20, `${shaded} shaded`);
+  // (Animals, things that go, to eat and to play with, in turn: never the
+  // same picture twice in a row, round the end and back to the start too.)
+  assert.notEqual(level(100).surprise, level(101).surprise);
+  assert.equal(level(100).surprise, SURPRISES[99]);
 });
 
 test('chop: tap every chunk (and again, for thick ice) and the surprise is free', () => {
