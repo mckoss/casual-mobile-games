@@ -3859,6 +3859,17 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     assert.deepEqual(magic.got, [magic.want]);
     await page.locator('[data-act=undo]').click();
     assert.equal((await painted()).mine, 0);
+    // Start again: a clean page; undo, and it's back.
+    await page.mouse.move(box2.x + at[0], box2.y + at[1] + 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.ok((await painted()).mine > 0);
+    await page.locator('[data-act=clear]').click();
+    assert.equal((await painted()).mine, 0);
+    await page.locator('[data-act=undo]').click();
+    assert.ok((await painted()).mine > 0);
+    await page.locator('[data-act=undo]').click();
+    assert.equal((await painted()).mine, 0);
     // ...and back to the box.
     await page.locator('[data-act=magic]').click();
     assert.equal(await page.locator('.cm-swatches').isVisible(), true);
@@ -3872,6 +3883,8 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     });
     assert.equal(await page.evaluate(() => window.__colorme.P.done), true);
     assert.equal(await page.evaluate(() => window.__colorme.progress()), 1);
+    const sig = () => page.evaluate(() => window.__colorme.P.paint.reduce((h, k, i) => (h * 31 + k + 2 + (i & 7)) >>> 0, 7));
+    const coloured = await sig();
     await next.waitFor({ state: 'visible', timeout: 5000 });
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:color-me:done'))), ['🐶']);
     assert.match(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:color-me:art:🐶'))), /^data:image\/png/);
@@ -3883,6 +3896,34 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.locator('.cm-tile[data-k="2"].done').waitFor();
     assert.match(await page.locator('.cm-tile[data-k="2"] img').getAttribute('src'), /^data:image\/png/);
     assert.equal(await page.locator('.cm-tile.done').count(), 1);
+    // Back into it: just as it was left, every bit (and no cheering again).
+    await page.locator('.cm-tile[data-k="2"]').click();
+    await page.waitForFunction(() => location.hash === '#/color-me/2' && window.__colorme?.P);
+    assert.equal(await sig(), coloured);
+    assert.equal(await page.evaluate(() => window.__colorme.P.done), true);
+    assert.equal(await page.evaluate(() => window.__colorme.doneAt), -10);
+    assert.equal(await next.isVisible(), true);
+    // Half coloured and left: half coloured when it's opened again.
+    await page.locator('[data-act=clear]').click();
+    const part = await page.evaluate(() => {
+      const pl = window.__colorme;
+      const id = pl.P.parts.findIndex((A) => !A.ink && !A.paper);
+      pl.colorIn(id, 1);
+      pl.hooks.onStroke();
+      return id;
+    });
+    const half = await sig();
+    await page.locator('[data-act=back]').click();
+    await page.locator('.cm-tile[data-k="2"].started').waitFor();
+    await page.locator('.cm-tile[data-k="2"]').click();
+    await page.waitForFunction(() => location.hash === '#/color-me/2' && window.__colorme?.P);
+    assert.equal(await sig(), half);
+    assert.equal(await page.evaluate((id) => window.__colorme.P.parts[id].filled, part), true);
+    // Started again with nothing on it: nothing kept.
+    await page.locator('[data-act=clear]').click();
+    await page.locator('[data-act=back]').click();
+    await page.locator('.cm-tile[data-k="2"]:not(.started)').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:color-me:art:🐶')), 'null');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

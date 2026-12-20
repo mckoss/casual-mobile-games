@@ -6,6 +6,19 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.136.0
+- Color Me keeps every picture as you left it: open it again and carry on
+  where you stopped, your colours and all. The page of pictures shows the
+  ones you've started, as you coloured them.
+- Start again: the curly arrow at the top clears the picture (undo brings
+  it back).
+- Pictures finish when they look finished: white bits (like a
+  butterfly's spots) don't need colouring, and the colour hidden under
+  the outlines and right up against them doesn't count. A part or two
+  missed near the end twinkles to show where.
+- The button that hides the outlines is a bean shape with a bold outline
+  (outlines on) or a dashed one (off), not a star.
+
 ## 1.135.0
 - Color Me: hold down the little picture in the corner and the drawing
   shows the picture's own colours; let go and your colours come back.

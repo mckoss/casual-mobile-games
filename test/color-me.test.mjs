@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -202,4 +202,75 @@ test('color me: the sample -- every part in its own colour, the page left as it 
   assert.ok(near(px(20, 60), P.crayons[own(P, P.part[60 * n + 20])].rgb), 'round it, its blue');
   assert.ok(px(12, 60)[0] < 60, 'the ink, black');
   assert.deepEqual(P.paint, paint, 'your colouring untouched');
+});
+
+test('color me: what counts is the colour you can see -- a little part coloured all but under its line is coloured in', () => {
+  const n = 120;
+  const P = page(picture(n), n);
+  const dot = P.part[54 * n + 60];
+  let lined = 0;
+  for (let i = 0; i < n * n; i++) {
+    if (P.part[i] !== dot) continue;
+    if (P.line[i]) lined++;
+    else P.paint[i] = 0;
+  }
+  assert.ok(lined > 0);
+  assert.equal(finish(P, dot).filled, true);
+  for (let i = 0; i < n * n; i++) if (P.part[i] === dot) assert.equal(P.paint[i], 0, 'under the line too');
+});
+
+test('color me: a white part is the paper -- nothing to colour', () => {
+  const n = 120;
+  const px = new Uint8ClampedArray(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const x = i % n;
+    const y = Math.floor(i / n);
+    const c = Math.hypot(x - 60, y - 60) < 25 ? [250, 250, 248] : [40, 90, 220];
+    px.set([...c, 255], i * 4);
+  }
+  const P = page(px, n);
+  const white = P.parts[P.part[60 * n + 60]];
+  assert.ok(white.paper && !P.parts[P.part[5 * n + 5]].paper);
+  assert.equal(P.left, 1);
+  const blue = P.part[5 * n + 5];
+  for (let i = 0; i < n * n; i++) if (P.part[i] === blue) P.paint[i] = own(P, blue);
+  assert.deepEqual(finish(P, blue), { filled: true, emptied: false, done: true });
+  assert.equal(progress(P), 1);
+});
+
+test('color me: start again -- a clean page, and undo brings it all back', () => {
+  const n = 120;
+  const P = page(picture(n), n);
+  const disc = P.part[70 * n + 60];
+  for (let i = 0; i < n * n; i++) if (P.part[i] === disc) P.paint[i] = 2;
+  finish(P, disc);
+  const was = P.paint.slice();
+  const snap = snapshot(P);
+  clear(P);
+  assert.ok(P.paint.every((k) => k === -1));
+  assert.equal(P.left, 3);
+  assert.equal(P.parts[disc].filled, false);
+  assert.deepEqual(restore(P, snap), [0, 0, n - 1, n - 1]);
+  assert.deepEqual(P.paint, was);
+  assert.equal(P.left, 2);
+  assert.ok(P.parts[disc].filled);
+});
+
+test('color me: a colouring kept and brought back, just as it was -- on the same page only', () => {
+  const n = 120;
+  const P = page(picture(n), n);
+  const disc = P.part[70 * n + 60];
+  for (let i = 0; i < n * n; i++) if (P.part[i] === disc) P.paint[i] = 2;
+  scribble(P, P.part[60 * n + 20], 5, 20, 60, 6);
+  finish(P, disc);
+  const s = pack(P);
+  assert.ok(s.vals.length < 2000, `${s.vals.length} runs`);
+  const Q = page(picture(n), n);
+  assert.equal(unpack(Q, structuredClone(s)), true);
+  assert.deepEqual(Q.paint, P.paint);
+  assert.equal(Q.left, P.left);
+  assert.ok(Q.parts[disc].filled && Q.parts[disc].with === 2);
+  // Worked out another size: not.
+  assert.equal(unpack(page(picture(100), 100), s), false);
+  assert.equal(unpack(Q, null), false);
 });

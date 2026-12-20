@@ -5,7 +5,7 @@
 // pinch to zoom in (and the brush gets finer) and move about; every
 // scribble can be undone, back to the start. (The crayons and the eraser
 // are buttons, outside: `pick(k)` picks one.)
-import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, BRUSH, ERASER } from './model.js';
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
@@ -42,6 +42,8 @@ export class Play {
     this.sparks = [];
     this.doneAt = null;
     this.t = 0;
+    this.touched = 0;
+    this.hinted = 0;
     this.resize();
     // Sized again whenever the canvas is: the crayons only come in under it
     // once the picture's worked out, and the iPad turns round. (Drawn at
@@ -53,10 +55,16 @@ export class Play {
     this.ro.observe(canvas);
     // Worked out at about the size it's shown, sharp on the screen (but no
     // more than 720 across: a page that size is quick to work out).
-    const n = Math.max(256, Math.min(720, Math.round(this.size * this.dpr)));
-    this.ready = pixels(pic.emoji, n).then((rgba) => {
+    // (Or the size it was when it was coloured before, to carry on.)
+    let n = Math.max(256, Math.min(720, Math.round(this.size * this.dpr)));
+    this.ready = Promise.resolve(hooks.saved).then((rec) => {
+      if (rec?.n >= 64 && rec.n <= 1024) n = rec.n;
+      return pixels(pic.emoji, n).then((rgba) => [rgba, rec]);
+    }).then(([rgba, rec]) => {
       if (this.dead) return;
       const P = page(rgba, n);
+      // (As it was left; done already, no cheering again.)
+      if (unpack(P, rec) && P.done) this.doneAt = -10;
       P.lines = this.lines;
       this.out = new ImageData(n, n);
       render(P, this.out.data);
@@ -145,6 +153,15 @@ export class Play {
     this.undos.push(snapshot(this.P, id));
     if (this.undos.length > UNDOS) this.undos.shift();
     this.hooks.onUndos?.(this.undos.length);
+  }
+
+  // Start again: a clean page (and undo brings it all back).
+  clear() {
+    if (!this.P) return;
+    this.keep();
+    clear(this.P);
+    this.show([0, 0, this.P.n - 1, this.P.n - 1]);
+    this.doneAt = null;
   }
 
   // Back a scribble.
@@ -293,6 +310,7 @@ export class Play {
     };
     const down = (e) => {
       e.preventDefault();
+      this.touched = this.t;
       try {
         c.setPointerCapture(e.pointerId);
       } catch {
@@ -372,6 +390,44 @@ export class Play {
       s.vy += 260 * dt;
     }
     this.sparks = this.sparks.filter((s) => s.t < s.life);
+    // Nearly done, but a part or two missed (a little one, often): left a
+    // while, they twinkle.
+    const P = this.P;
+    if (P && !P.done && P.left > 0 && P.left <= 3 && this.t - this.touched > 5 && this.t - this.hinted > 2.5) {
+      this.hinted = this.t;
+      P.parts.forEach((A, id) => {
+        if (A.ink || A.paper || A.filled) return;
+        // (Where it's still white: a few of those spots.)
+        const gaps = [];
+        for (let y = A.y0; y <= A.y1; y++) {
+          for (let x = A.x0; x <= A.x1; x++) {
+            const i = y * P.n + x;
+            if (P.part[i] === id && P.core[i] && P.paint[i] < 0) gaps.push([x + 0.5, y + 0.5]);
+          }
+        }
+        if (!gaps.length) gaps.push((A.spot ??= this.spot(id)));
+        for (let k = 0; k < 3; k++) this.burst(...this.toScreen(...gaps[Math.floor(Math.random() * gaps.length)]), '#ffd23f', 2);
+      });
+    }
+  }
+
+  // A point well inside part id (the one of it nearest the middle of its box).
+  spot(id) {
+    const { P } = this;
+    const A = P.parts[id];
+    const cx = (A.x0 + A.x1) / 2;
+    const cy = (A.y0 + A.y1) / 2;
+    let best = Infinity;
+    let at = [cx, cy];
+    for (let y = A.y0; y <= A.y1; y++) {
+      for (let x = A.x0; x <= A.x1; x++) {
+        const i = y * P.n + x;
+        if (P.part[i] !== id || P.line[i]) continue;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d < best) [best, at] = [d, [x + 0.5, y + 0.5]];
+      }
+    }
+    return at;
   }
 
   draw() {

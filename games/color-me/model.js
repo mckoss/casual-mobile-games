@@ -32,9 +32,11 @@ export const INK = 55;
 export const INK_SIZE = 0.02;
 // Scribble over this much of a part, and the rest fills in: just the
 // last little bits a finger would miss (it's the child who colours).
-export const FILL = 0.9;
+export const FILL = 0.85;
 // A part coloured in stays coloured in till it's rubbed out to under this.
 export const EMPTY = 0.5;
+// (A little part -- hardly any inside -- needs less: one dab nearly does it.)
+export const FILL_SMALL = 0.6;
 // The brush: its radius, a share of the picture's width.
 export const BRUSH = 0.05;
 // A few more crayons than the picture's own: from these (the ones it
@@ -260,11 +262,48 @@ export function page(rgba, n) {
       }
     }
   }
+  // A white part is the paper: it's fine left as it is (coloured white, it
+  // wouldn't look any different -- the magic crayon's would be invisible).
+  for (const A of parts) {
+    const c = colors[A.color].rgb;
+    A.paper = !A.ink && lum(c) > 225 && Math.max(...c) - Math.min(...c) < 40;
+  }
+  // What counts when a part's coloured in: its inside, a little way in from
+  // its lines -- a child's scribble doesn't go right up to them (nor should
+  // it have to: the last bits fill in). A part too small for much inside:
+  // all of it that shows.
+  const core = new Uint8Array(n * n);
+  const far = Math.max(2, Math.round(n / 100));
+  const dist = new Int32Array(n * n).fill(far);
+  const queue = [];
+  for (let i = 0; i < n * n; i++) {
+    if (line[i] || part[i] < 0) {
+      dist[i] = 0;
+      queue.push(i);
+    }
+  }
+  for (let h = 0; h < queue.length; h++) {
+    const i = queue[h];
+    if (dist[i] + 1 >= far) continue;
+    const x = i % n;
+    for (const j of [x > 0 ? i - 1 : -1, x < n - 1 ? i + 1 : -1, i - n, i + n]) {
+      if (j < 0 || j >= n * n || dist[j] <= dist[i] + 1) continue;
+      dist[j] = dist[i] + 1;
+      queue.push(j);
+    }
+  }
+  const inside = new Int32Array(parts.length);
+  for (let i = 0; i < n * n; i++) if (part[i] >= 0 && dist[i] >= far) inside[part[i]]++;
+  parts.forEach((A, a) => (A.small = inside[a] < 40));
+  for (let i = 0; i < n * n; i++) {
+    const a = part[i];
+    if (a >= 0 && !line[i] && (dist[i] >= far || parts[a].small)) core[i] = 1;
+  }
   const paint = new Int8Array(n * n).fill(-1);
-  const left = parts.filter((A) => !A.ink).length;
+  const left = parts.filter((A) => !A.ink && !A.paper).length;
   const alpha = new Uint8Array(n * n);
   for (let i = 0; i < n * n; i++) alpha[i] = rgba[i * 4 + 3];
-  return { n, colors, crayons: crayons(colors), part, parts, line, paint, alpha, left, done: false, lines: true };
+  return { n, colors, crayons: crayons(colors), part, parts, line, core, paint, alpha, left, done: false, lines: true };
 }
 
 // The part at pixel (x, y), or -1 (outside the picture, or printed in ink).
@@ -315,26 +354,37 @@ export function scribble(P, id, k, cx, cy, r) {
 export function finish(P, id, fill = true) {
   const A = P.parts[id];
   const res = { filled: false, emptied: false, done: false };
-  if (!A || A.ink) return res;
-  const { n, part, paint } = P;
+  if (!A || A.ink || A.paper) return res;
+  const { n, part, paint, core } = P;
   const count = new Map();
+  // (Counting just its inside, `core`: under a line colour can't be seen --
+  // a small part is half line -- and next to one a child's scribble
+  // doesn't quite reach.)
   let got = 0;
+  let all = 0;
+  let any = 0;
   for (let y = A.y0; y <= A.y1; y++) {
     for (let x = A.x0; x <= A.x1; x++) {
       const i = y * n + x;
-      if (part[i] !== id || paint[i] < 0) continue;
-      got++;
-      count.set(paint[i], (count.get(paint[i]) || 0) + 1);
+      if (part[i] !== id) continue;
+      if (paint[i] >= 0) {
+        any++;
+        count.set(paint[i], (count.get(paint[i]) || 0) + 1);
+      }
+      if (!core[i]) continue;
+      all++;
+      if (paint[i] >= 0) got++;
     }
   }
+  if (!all) [got, all] = [any, A.size];
   if (A.filled) {
-    if (got >= A.size * EMPTY) return res;
+    if (got >= all * EMPTY) return res;
     A.filled = false;
     P.left++;
     res.emptied = true;
     return res;
   }
-  if (!fill || got < A.size * FILL) return res;
+  if (!fill || got < all * (A.small ? FILL_SMALL : FILL)) return res;
   const k = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
   for (let y = A.y0; y <= A.y1; y++) {
     for (let x = A.x0; x <= A.x1; x++) {
@@ -363,6 +413,8 @@ export function own(P, id) {
 // Undo: a part as it is before a scribble -- its pixels' colours, and
 // whether it's coloured in -- and back to that.
 export function snapshot(P, id) {
+  // (No part: the whole page.)
+  if (id === undefined) return { paint: P.paint.slice(), parts: P.parts.map((A) => [A.filled, A.with]), left: P.left, done: P.done };
   const A = P.parts[id];
   const w = A.x1 - A.x0 + 1;
   const data = new Int8Array(w * (A.y1 - A.y0 + 1));
@@ -371,6 +423,13 @@ export function snapshot(P, id) {
 }
 
 export function restore(P, snap) {
+  if (snap.id === undefined) {
+    P.paint.set(snap.paint);
+    P.parts.forEach((A, k) => ([A.filled, A.with] = snap.parts[k]));
+    P.left = snap.left;
+    P.done = snap.done;
+    return [0, 0, P.n - 1, P.n - 1];
+  }
   const A = P.parts[snap.id];
   const w = A.x1 - A.x0 + 1;
   for (let y = A.y0; y <= A.y1; y++) P.paint.set(snap.data.subarray((y - A.y0) * w, (y - A.y0 + 1) * w), y * P.n + A.x0);
@@ -381,9 +440,56 @@ export function restore(P, snap) {
   return [A.x0, A.y0, A.x1, A.y1];
 }
 
+// A page's colouring, to keep (run-length: a page is long runs of one
+// colour), and back. It goes back only on the same page worked out the same
+// size -- the parts are numbered the same then.
+export function pack(P) {
+  const { paint } = P;
+  const vals = [];
+  const lens = [];
+  let v = paint[0];
+  let len = 0;
+  for (let i = 0; i < paint.length; i++) {
+    if (paint[i] === v) len++;
+    else {
+      vals.push(v);
+      lens.push(len);
+      v = paint[i];
+      len = 1;
+    }
+  }
+  vals.push(v);
+  lens.push(len);
+  return { n: P.n, vals: Int8Array.from(vals), lens: Uint32Array.from(lens), parts: P.parts.map((A) => [A.filled, A.with]), crayons: P.crayons.length, left: P.left, done: P.done };
+}
+
+export function unpack(P, s) {
+  if (!s || s.n !== P.n || s.parts?.length !== P.parts.length || s.crayons !== P.crayons.length) return false;
+  let i = 0;
+  for (let k = 0; k < s.lens.length; k++) i += s.lens[k];
+  if (i !== P.n * P.n) return false;
+  i = 0;
+  for (let k = 0; k < s.vals.length; k++) {
+    P.paint.fill(s.vals[k], i, i + s.lens[k]);
+    i += s.lens[k];
+  }
+  P.parts.forEach((A, k) => ([A.filled, A.with] = s.parts[k]));
+  P.left = s.left;
+  P.done = s.done;
+  return true;
+}
+
+// Start again: a clean page.
+export function clear(P) {
+  P.paint.fill(-1);
+  for (const A of P.parts) A.filled = false;
+  P.left = P.parts.filter((A) => !A.ink && !A.paper).length;
+  P.done = false;
+}
+
 // How much is coloured in, 0 to 1 (by parts).
 export function progress(P) {
-  const all = P.parts.filter((A) => !A.ink).length;
+  const all = P.parts.filter((A) => !A.ink && !A.paper).length;
   return all ? (all - P.left) / all : 1;
 }
 

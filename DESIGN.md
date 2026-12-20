@@ -619,10 +619,20 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   the part it's in, and the colour goes on there and nowhere else -- inside
   the lines -- wherever the finger goes, till it's lifted (a new part, a
   new touch). It's the child who colours a part in: only once it's nearly
-  all coloured (`FILL`, nine tenths) do the last little bits a finger
-  missed fill in, with the colour there's most of, a pop and a burst of
-  stars. (It was under half, and filled in a part a child had only just
-  started on.) Scribbled over again, it changes. The eraser rubs out;
+  all coloured (`FILL`, 85%) do the last little bits a finger missed fill
+  in, with the colour there's most of, a pop and a burst of stars. (It was
+  under half, and filled in a part a child had only just started on.)
+  What's counted is a part's inside (`core`): not under its line (colour
+  doesn't show there -- a little part is half line) nor the strip along
+  it a scribble doesn't quite reach. A part with hardly any inside counts
+  all of it that shows, and needs less (`FILL_SMALL`, 60%: one dab nearly
+  does it). A white part is the paper (`paper`): nothing to colour (the
+  magic crayon's white would be invisible -- a butterfly with twenty white
+  spots never finished). Checked by colouring every picture as a child
+  might -- dabs a little way in from the lines -- and with one rough go
+  most come out done; the rest are a part or two short, with white
+  showing. Then, left a few seconds with three parts or fewer to go, the
+  white bits of them twinkle. Scribbled over again, a part changes. The eraser rubs out;
   rubbed mostly out (`EMPTY`, under half), a part isn't coloured in any
   more. Every part coloured
   in (with anything), it's done: the picture bounces, stars everywhere, a
@@ -642,7 +652,8 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   about, for the little bits, and the brush gets finer as you go in; a
   mouse wheel zooms too, and a button zooms back out. A second finger
   landing just after the first doesn't leave a scribble.
-- **The lines** (the star at the top) can be hidden: the colouring then
+- **The lines** (the bean at the top: a bold line round it, or dashed when
+  they're hidden -- it was a star, which looked like "favourite") can be hidden: the colouring then
   goes right up to its edges, and only the parts not coloured yet keep
   theirs.
 - **The colours** (`palette`): the picture's pixels counted coarsely (32
@@ -658,9 +669,16 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   coloured. Lines a pixel or two thick round the outside and between
   parts. Worked out at about the size it's shown (up to 720 pixels across);
   the colouring has a little grain to it, like crayon on paper.
-- **Kept:** which pictures are done, each as it was coloured (a small
-  picture, for the page of them all), the last one picked, and the lines
-  on or off.
+- **Start again** (the curly arrow at the top): a clean page -- and one
+  undo brings it all back.
+- **Kept:** every picture as it was left, every scribble (`pack`: the
+  page run-length coded, in IndexedDB, `store.js`, saved a moment after
+  each scribble and on leaving), to carry on with -- worked out again at
+  the size it was coloured at, so the parts come out the same. Nothing's
+  ever rubbed out but by the child (the eraser, Start again). Also which
+  pictures are done, each started one small as it was coloured for the
+  page of them all, the last one picked, the lines on or off and the
+  magic crayon.
 
 ## Carnival Shoot-Out
 

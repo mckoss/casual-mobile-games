@@ -1081,6 +1081,10 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 /* Color Me: a page of pictures to pick from, then the picture on its
    paper, and a row of fat round swatches under it */
 .cm-screen { --bg: #ff70a6; background: #fff8ec; }
+/* (Five buttons in the bar: the name on one line, and on a narrow phone a
+   little closer together.) */
+.cm-screen .bar h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) { .cm-screen .bar { gap: 8px; } .cm-screen .bar h2 { font-size: 18px; } }
 .cm-gallery {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px;
@@ -1092,7 +1096,7 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   box-shadow: 0 2px 6px rgba(120, 80, 40, .15); position: relative;
 }
 .cm-tile img { width: 100%; height: 100%; filter: grayscale(1) contrast(.55) brightness(1.25); }
-.cm-tile.done img { filter: none; }
+.cm-tile.done img, .cm-tile.started img { filter: none; }
 .cm-tile.done::after {
   content: ''; position: absolute; right: 6px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
   background: #2dc653; border: 2px solid #fff;
