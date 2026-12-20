@@ -3836,6 +3836,9 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     // it its own colour.
     await page.locator('[data-act=mode]').click();
     await page.locator('.cm-modes [data-mode=magic]').click();
+    // (The crayons gone, the picture's resized -- a frame or two later.)
+    const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))));
+    await settle();
     assert.equal(await page.locator('.cm-modes').isVisible(), false);
     assert.equal(await page.locator('.cm-modes [data-mode=magic]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.locator('.cm-swatches').isVisible(), false);
@@ -3876,6 +3879,7 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     // whole part, its own colour; one undo takes it back.
     await page.locator('[data-act=mode]').click();
     await page.locator('.cm-modes [data-mode=baby]').click();
+    await settle();
     const edge = await page.evaluate((id) => {
       const pl = window.__colorme;
       const P = pl.P;
