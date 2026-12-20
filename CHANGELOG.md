@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.138.1
+- Color Me's baby mode forgives a baby's aim: a tap anywhere near a part
+  that isn't coloured yet fills it -- on an outline, on a part already
+  done, just off the picture. A tap right inside one fills that one.
+
 ## 1.138.0
 - Mad Fish gets harder steadily now, level by level, with a breather
   whenever there's a new fish or something new in the harbour to learn:

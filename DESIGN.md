@@ -647,8 +647,14 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   -- a finger down on a part colours it in the picture's own colour for it
   (`own`), each part picked separately, still the child's scribbling that
   colours it in; and **baby mode** (a baby's face), for the littlest: a
-  tap fills the whole part nearest the finger (looking a good way round,
-  past a line) in its own colour, straight away.
+  tap fills a whole part in its own colour, straight away -- and a baby's
+  aim is forgiven (`babyPart`): in a part still to colour, that one (a good
+  aim pays); anywhere else -- a line, a part done, the paper just off the
+  picture -- the nearest part still to colour within a fingertip and a
+  half on the screen (`BABY_REACH`, 70 pixels, however far it's zoomed);
+  none near, the part under the finger again, or the nearest any. Only a
+  tap on bare paper well away from the picture does nothing. (Random taps
+  colour the butterfly in about 135.)
 - **Undo** (the arrow at the top): every scribble, back to the start (the
   last sixty) -- a part as it was before it (`snapshot`, `restore`).
 - **Zoom:** two fingers pinch to zoom in (up to five times) and move

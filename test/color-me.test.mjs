@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, sheets, PER_SHEET, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, sheets, PER_SHEET, babyPart, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -285,4 +285,30 @@ test('color me: printing -- eight to a sheet at most, laid out by how many', () 
   assert.deepEqual(shape(8), [[8, 2, 4]]);
   assert.deepEqual(shape(11), [[8, 2, 4], [3, 2, 2]]);
   assert.deepEqual(sheets(0), []);
+});
+
+test('color me: baby mode -- a tap in a part still to colour fills it; anywhere near one, the nearest; and always something', () => {
+  const n = 120;
+  const P = page(picture(n), n);
+  const disc = P.part[70 * n + 60];
+  const blue = P.part[60 * n + 20];
+  const dot = P.part[54 * n + 60];
+  // Right in it: that one (even the little dot, inside the disc's middle).
+  assert.equal(babyPart(P, 60, 54, 20), dot);
+  assert.equal(babyPart(P, 60, 80, 20), disc);
+  // On the disc's edge, the disc done: the blue next to it.
+  P.parts[disc].filled = true;
+  assert.equal(babyPart(P, 60, 102, 30), blue);
+  assert.equal(babyPart(P, 60, 66, 30), dot, "the nearest: the dot");
+  // Off the picture altogether (a corner), near the blue: the blue.
+  assert.equal(babyPart(P, 1, 1, 20), blue);
+  // On the ink (the eye): the nearest still to colour.
+  assert.equal(babyPart(P, 13, 60, 20), blue);
+  // Everything near done: what's under the finger, all the same.
+  P.parts[blue].filled = true;
+  P.parts[dot].filled = true;
+  assert.equal(babyPart(P, 60, 80, 20), disc);
+  // Nothing near at all: nothing.
+  const Q = page(picture(n), n);
+  assert.equal(babyPart(Q, -500, -500, 10), -1);
 });

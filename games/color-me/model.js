@@ -315,6 +315,38 @@ export function partAt(P, x, y) {
   return a >= 0 && !P.parts[a].ink ? a : -1;
 }
 
+// Baby mode's tap at (x, y): which part it fills. One still to colour
+// under the finger, that one (a good aim pays); else the nearest still to
+// colour within r -- off the line, off a part done, off the picture; else
+// the part under the finger, or the nearest any; -1 for nothing near at
+// all. (A white part's the paper: never one still to colour.)
+export function babyPart(P, x, y, r) {
+  const { n, part, parts } = P;
+  const open = (a) => a >= 0 && !parts[a].ink && !parts[a].paper && !parts[a].filled;
+  const under = partAt(P, x, y);
+  if (open(under)) return under;
+  const xi = Math.round(x);
+  const yi = Math.round(y);
+  const R = Math.ceil(r);
+  const nearest = (ok) => {
+    let best = R * R + 1;
+    let id = -1;
+    for (let yy = Math.max(0, yi - R); yy <= Math.min(n - 1, yi + R); yy++) {
+      for (let xx = Math.max(0, xi - R); xx <= Math.min(n - 1, xi + R); xx++) {
+        const d = (xx - xi) ** 2 + (yy - yi) ** 2;
+        if (d >= best) continue;
+        const a = part[yy * n + xx];
+        if (ok(a)) [best, id] = [d, a];
+      }
+    }
+    return id;
+  };
+  const near = nearest(open);
+  if (near >= 0) return near;
+  if (under >= 0) return under;
+  return nearest((a) => a >= 0 && !parts[a].ink);
+}
+
 // Colour with crayon k (or rub out, k = ERASER) in a circle at (cx, cy),
 // radius r -- inside part `id` only. Returns the box of pixels changed (or
 // null).
