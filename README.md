@@ -136,7 +136,7 @@ js/lib/orientation.js       orientation lock with fallback
 js/lib/campaign.js          shared level select, progress and dialogs
 js/lib/level-source.js      builds levels in a worker, prefetches and caches
 sw.js, sw-manifest.js       offline support
-tools/                      icon and service-worker generators; tangram-figures.mjs (designs, checks and writes the Tangram figures); build-libs.mjs (cuts three.js, cannon-es and planck.js down for the games that use them); mad-fish-solve.mjs (checks every Mad Fish level can be won)
+tools/                      icon and service-worker generators; tangram-figures.mjs (designs, checks and writes the Tangram figures); build-libs.mjs (cuts three.js, cannon-es and planck.js down for the games that use them); mad-fish-solve.mjs (checks every Mad Fish level can be won); mad-fish-eval.mjs (scores how hard each Mad Fish level is -- see FISH_README.md)
 test/                       node:test unit + Playwright end-to-end tests
 ```
 
