@@ -77,15 +77,19 @@ export class Yard {
     for (const p of L.pieces) {
       const m = MATS[p.mat];
       // (A boat's hull sails where it sails: nothing pushes it about.)
-      const b = this.world.createBody({ type: p.hull ? 'kinematic' : 'dynamic', position: new PL.Vec2(p.x, p.y) });
+      // (What hangs off a crane swings on and on: hardly damped, and it
+      // doesn't spin on its rope.)
+      const hung = p.hang != null;
+      const b = this.world.createBody({ type: p.hull ? 'kinematic' : 'dynamic', position: new PL.Vec2(p.x, p.y), linearDamping: hung ? 0.02 : 0, angularDamping: hung ? 0.5 : 0 });
+      const density = p.density ?? m.density;
       let shape;
       if (p.shape === 'ball') shape = new PL.Circle(p.w / 2);
       else if (p.shape === 'roof') shape = new PL.Polygon([new PL.Vec2(-p.w / 2, -p.h / 2), new PL.Vec2(p.w / 2, -p.h / 2), new PL.Vec2(0, p.h / 2)]);
       else if (p.shape === 'hull') shape = new PL.Polygon([new PL.Vec2(-p.w / 2 + 0.55, -p.h / 2), new PL.Vec2(p.w / 2 - 0.35, -p.h / 2), new PL.Vec2(p.w / 2, p.h / 2), new PL.Vec2(-p.w / 2, p.h / 2)]);
       else shape = new PL.Box(p.w / 2, p.h / 2);
-      b.createFixture(shape, { density: m.density, friction: m.friction, restitution: m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
-      const tough = p.hull ? 3 : p.deck ? DECK : 1;
-      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density: m.density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
+      b.createFixture(shape, { density, friction: m.friction, restitution: m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
+      const tough = hung ? 8 : p.hull ? 3 : p.deck ? DECK : 1;
+      const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
       b.setUserData(thing);
       this.things.push(thing);
@@ -144,6 +148,13 @@ export class Yard {
       const wm = contact.getWorldManifold(null);
       const a = contact.getFixtureA().getBody();
       const b = contact.getFixtureB().getBody();
+      // (A fish on its way into the nets goes past their post, not into it.)
+      const into = (u, o) => u?.kind === 'fish' && u.through && (o === u.through.a || o === u.through.b);
+      if (into(a.getUserData(), b.getUserData()) || into(b.getUserData(), a.getUserData())) {
+        contact.setEnabled(false);
+        contact.knock = 0;
+        return;
+      }
       let k = 0;
       for (const p of wm?.points || []) {
         const va = a.getLinearVelocityFromWorldPoint(p);
@@ -478,6 +489,7 @@ export class Yard {
     }
     for (const f of this.fish) {
       if (!f.alive) continue;
+      f.through = null;
       const q = f.body.getPosition();
       for (const t of this.things) {
         if (t.kind !== 'man' || !t.alive || t.stunned || t.line?.stage !== 'fly') continue;
@@ -494,12 +506,14 @@ export class Yard {
         if (!N.up || N.lift < 0.35) continue;
         const box = this.netBox(N);
         const v = f.body.getLinearVelocity();
-        // (The nets go right round their posts: a fish flying at them from
-        // either side is in them before it can knock a post over.)
+        // Between the posts -- or coming at them from either side, about
+        // to meet a post: the nets go right round their posts, so it goes
+        // on past the post (see `through`), into them.
         const side = 0.3 + f.r + Math.abs(v.x) * STEP + 0.05;
-        const between = q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1;
-        const round = q.x > box.x0 - side && q.x < box.x1 + side && q.y < box.y1 + f.r * 0.5;
-        if ((between || round) && q.y > box.y0 - f.r * 0.5) {
+        const within = q.y > box.y0 - f.r * 0.5;
+        const between = within && q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1;
+        const round = within && q.x > box.x0 - side && q.x < box.x1 + side && q.y < box.y1 + f.r * 0.8;
+        if (between || round) {
           f.at = { x: q.x, y: q.y };
           // Hit hard enough -- a heavy fish, or a fast one -- it rips
           // through, and slows down doing it.
@@ -508,6 +522,14 @@ export class Yard {
             N.up = false;
             f.body.setLinearVelocity(v.mul(0.6));
             this.hooks.onTear?.(f, N);
+            continue;
+          }
+          // Caught once it's well in between the posts (or dropping in, or
+          // out of puff); till then it's on its way in.
+          const m = Math.min(f.r * 0.6, (box.x1 - box.x0) / 2 - 0.05);
+          const inside = q.x > box.x0 + m && q.x < box.x1 - m && q.y < box.y1 + f.r * 0.8;
+          if (!inside && !(between && Math.abs(v.x) < Math.abs(v.y)) && v.length() > 2) {
+            f.through = N;
             continue;
           }
           f.netted = N;
@@ -592,6 +614,8 @@ export class Yard {
       // (A fisherman walking up and down is as still as he gets.)
       const t = b.getUserData();
       if (t?.kind === 'man' && t.glide && !t.stunned) continue;
+      // (So is a crane's load, swinging on its rope: it may go on all day.)
+      if (t?.rope) continue;
       let v = b.getLinearVelocity();
       const y = b.getPosition().y;
       // (On a boat: still as the boat, sailing along.)
