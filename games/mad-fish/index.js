@@ -3,6 +3,7 @@
 // the sea. A slingshot on the beach; pull back, aim, let go; tap while a
 // fish flies for its trick. Levels from a little jetty to the whole harbour.
 import { level, stars, par, COUNT, LEVELS, KINDS } from './model.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
 import { ICON, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>';
@@ -18,6 +19,7 @@ export function mount(root, ctx, sub) {
   let play = null;
   let cleanup = [];
   let shown = 0;
+  let unwatch = null;
 
   function teardown() {
     shown += 1;
@@ -73,6 +75,7 @@ export function mount(root, ctx, sub) {
         <header class="bar">
           <button class="icon-btn" data-act="levels" aria-label="Levels">${ICON.back}</button>
           <h2>${n}. ${L.name}</h2>
+          ${FULL_BUTTON}
           <button class="icon-btn mf-music" data-act="music" aria-label="Music" aria-pressed="true">${NOTE}</button>
           <button class="icon-btn" data-act="restart" aria-label="Start again">${ICON.restart}</button>
         </header>
@@ -139,6 +142,10 @@ export function mount(root, ctx, sub) {
     window.__madfish = play;
 
     // A sea-shanty hornpipe (on unless you've turned it off).
+    // (The whole screen, where the browser can: no phone buttons at the
+    // edges to hit by mistake.)
+    unwatch?.();
+    unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
     const musicBtn = root.querySelector('[data-act=music]');
     let musicOn = ctx.load('music', true);
     const music = () => {
@@ -215,5 +222,12 @@ export function mount(root, ctx, sub) {
   }
 
   route(sub);
-  return { route, destroy: teardown };
+  return {
+    route,
+    destroy: () => {
+      teardown();
+      unwatch?.();
+      exitFullscreen(); // (it was the game's whole screen, not the arcade's)
+    },
+  };
 }

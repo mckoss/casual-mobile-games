@@ -698,6 +698,13 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   page of them all, the last one picked, the lines on or off and the
   magic crayon.
 
+- **Full screen:** a button in the bar (the page of pictures, and a
+  picture) takes the whole screen, and takes it back (`js/lib/fullscreen.js`):
+  on Android no browser bars and no home and back buttons at the edge for
+  little fingers to find (they take a swipe in from the edge to bring
+  back). It stays through the pictures; leaving Color Me leaves it. Not
+  shown where the browser can't (an iPhone). Mad Fish has the same button.
+
 ## Carnival Shoot-Out
 
 A fairground shooting gallery, but with a slingshot, in 3D -- for children

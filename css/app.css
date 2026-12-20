@@ -78,6 +78,8 @@ svg { display: block; }
 }
 .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
 .icon-btn:active { transform: scale(.94); }
+.icon-btn[hidden] { display: none; }
+.full-btn svg { fill: none; }
 
 .cards {
   display: grid;
@@ -1084,6 +1086,8 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 /* (Five buttons in the bar: the name on one line, and on a narrow phone a
    little closer together.) */
 .cm-screen .bar h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (Six buttons and the name don't fit across a phone: the buttons do.) */
+@media (max-width: 480px) { .cm-bar-draw h2 { visibility: hidden; } }
 @media (max-width: 400px) { .cm-screen .bar { gap: 8px; } .cm-screen .bar h2 { font-size: 18px; } }
 .cm-gallery {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
