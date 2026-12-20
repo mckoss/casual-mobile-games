@@ -6,6 +6,14 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.143.0
+- Carnival Shoot-Out on an iPad (or a phone on its side): the slingshot
+  and the buddies at it are all on the screen, not cut off at the bottom.
+- Carnival Shoot-Out's card on the home screen shows the 3D booth itself.
+- Mad Fish: the slingshot's pouch comes back nearly as far as your finger
+  pulls it, and a pull can start well to the right of the fish -- so
+  there's room for a full-power shot on an iPad.
+
 ## 1.142.0
 - A full-screen button in Color Me and Mad Fish: the game takes the whole
   screen, with none of the phone's own buttons at the edges for little
