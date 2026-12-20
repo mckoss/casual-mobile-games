@@ -6,6 +6,7 @@
 // it's done: a cheer, its name, and the button for the next one.
 import { PICTURES, ERASER, pack } from './model.js';
 import { loadPage, savePage, dropPage } from './store.js';
+import { printPictures, tidy as tidyPrint } from './print.js';
 import { Play } from './play.js';
 import { emojiURL } from '../benji/emoji.js';
 import { ICON } from '../../js/lib/campaign.js';
@@ -24,6 +25,16 @@ const BOX = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-
 const MAGIC = '<svg viewBox="0 0 24 24"><path d="M4 20L15 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M17 2l1.2 2.8L21 6l-2.8 1.2L17 10l-1.2-2.8L13 6l2.8-1.2z" fill="#ffd23f"/><circle cx="20" cy="13" r="1.3" fill="#ffd23f"/><circle cx="10.5" cy="4.5" r="1.1" fill="#ffd23f"/></svg>';
 // (Start again: a page with a curly arrow round.)
 const AGAIN = '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18.6 2.8v4.6H14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// (Baby mode: a baby's face -- rosy cheeks, a curl of hair.)
+const BABY = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9" fill="#ffd9b3" stroke="currentColor" stroke-width="1.6"/><path d="M12.6 4.2c-1.8-.6-2.9 1.3-1.4 2.2" fill="none" stroke="#8d5524" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="12" r="1.15" fill="#333"/><circle cx="15" cy="12" r="1.15" fill="#333"/><circle cx="7.2" cy="15" r="1.5" fill="#ff9aa2"/><circle cx="16.8" cy="15" r="1.5" fill="#ff9aa2"/><path d="M9.7 16.1q2.3 2 4.6 0" fill="none" stroke="#333" stroke-width="1.3" stroke-linecap="round"/></svg>';
+// The three ways to colour, for the menu.
+const MODES = [
+  { id: 'box', icon: BOX, name: 'Crayons', more: 'pick a colour' },
+  { id: 'magic', icon: MAGIC, name: 'Magic crayon', more: 'the right colours by itself' },
+  { id: 'baby', icon: BABY, name: 'Baby', more: 'tap to fill a part' },
+];
+const PRINTER = '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><rect x="3" y="9" width="18" height="8" rx="2.2" fill="currentColor"/><rect x="7" y="14" width="10" height="7" rx="1" fill="#fff" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="12" r="1.1" fill="#ff70a6"/></svg>';
+const CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 const NEXT = '<svg viewBox="0 0 24 24"><path d="M8 4l9 8-9 8z" fill="currentColor"/></svg>';
 
 export function mount(root, ctx, sub) {
@@ -61,24 +72,90 @@ export function mount(root, ctx, sub) {
     teardown();
     root.innerHTML = `
       <div class="screen cm-screen">
-        <header class="bar">
+        <header class="bar cm-bar-pick">
           <button class="icon-btn" data-act="home" aria-label="Home">${ICON.back}</button>
           <h2>Color Me</h2>
           <span class="pill">${done.size} / ${PICTURES.length}</span>
+          <button class="icon-btn" data-act="print" aria-label="Print pictures">${PRINTER}</button>
         </header>
+        <header class="bar cm-bar-print">
+          <button class="icon-btn" data-act="cancel" aria-label="Don't print">${CLOSE}</button>
+          <h2>Pick to print</h2>
+          <button class="btn primary cm-go" data-act="go" disabled>Print</button>
+        </header>
+        <div class="dialog" hidden></div>
         <div class="cm-gallery">
           ${PICTURES.map((p, k) => {
             // (Done, or started on: as you coloured it.)
             const art = ctx.load(`art:${p.emoji}`, null);
             return `<button class="cm-tile${done.has(p.emoji) ? ' done' : ''}${art ? ' started' : ''}" data-k="${k + 1}" aria-label="${p.name.replace(/^(A|An|Some) /, '')}">
-            <img src="${art || emojiURL(p.emoji)}" alt="" loading="lazy" decoding="async"></button>`;
+            <img src="${art || emojiURL(p.emoji)}" alt="" loading="lazy" decoding="async"><span class="cm-tick"></span></button>`;
           }).join('')}
         </div>
       </div>`;
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
+    // Printing: the printer button, then a tick on each picture tapped, then
+    // Print -- outlines to colour in, or (any of them coloured) the question
+    // which.
+    const screen = root.querySelector('.cm-screen');
+    const go = root.querySelector('[data-act=go]');
+    const dialog = root.querySelector('.dialog');
+    const picked = new Set();
+    const choosing = (on) => {
+      screen.classList.toggle('choosing', on);
+      if (on) return;
+      picked.clear();
+      for (const t of root.querySelectorAll('.cm-tile.picked')) t.classList.remove('picked');
+      count();
+    };
+    const count = () => {
+      go.disabled = picked.size === 0;
+      go.textContent = picked.size ? `Print ${picked.size}` : 'Print';
+    };
+    root.querySelector('[data-act=print]').onclick = () => {
+      ctx.sfx('tap');
+      choosing(true);
+    };
+    root.querySelector('[data-act=cancel]').onclick = () => {
+      ctx.sfx('tap');
+      choosing(false);
+    };
+    const print = async (coloured) => {
+      dialog.hidden = true;
+      const pics = [...picked].sort((a, b) => a - b).map((k) => PICTURES[k - 1]);
+      go.disabled = true;
+      go.textContent = 'Getting ready…';
+      try {
+        await printPictures(pics, { coloured, lines: ctx.load('lines', true) });
+        ctx.track('print', { pictures: pics.length, coloured });
+      } finally {
+        if (root.contains(go)) choosing(false);
+      }
+    };
+    go.onclick = () => {
+      ctx.sfx('tap');
+      const any = [...picked].some((k) => ctx.load(`art:${PICTURES[k - 1].emoji}`, null));
+      if (!any) return print(false);
+      dialog.innerHTML = `<div class="dialog-card"><h3>Print</h3><p>Some of these have been coloured.</p>
+        <div class="dialog-btns cm-ask"><button class="btn" data-print="outlines">Outlines<br><small>to colour in</small></button>
+        <button class="btn primary" data-print="coloured">As coloured</button></div></div>`;
+      dialog.hidden = false;
+      dialog.querySelector('[data-print=outlines]').onclick = () => print(false);
+      dialog.querySelector('[data-print=coloured]').onclick = () => print(true);
+    };
+    dialog.onclick = (e) => {
+      if (e.target === dialog) dialog.hidden = true;
+    };
     for (const b of root.querySelectorAll('.cm-tile')) {
       b.onclick = () => {
         ctx.sfx('tap');
+        if (screen.classList.contains('choosing')) {
+          const k = Number(b.dataset.k);
+          if (picked.has(k)) picked.delete(k);
+          else picked.add(k);
+          b.classList.toggle('picked', picked.has(k));
+          return count();
+        }
         ctx.navigate(`#/color-me/${b.dataset.k}`);
       };
     }
@@ -97,11 +174,12 @@ export function mount(root, ctx, sub) {
         <header class="bar">
           <button class="icon-btn" data-act="back" aria-label="All the pictures">${ICON.back}</button>
           <h2>Color Me</h2>
-          <button class="icon-btn" data-act="magic" aria-label="Magic crayon" aria-pressed="false"></button>
+          <button class="icon-btn" data-act="mode" aria-label="How to colour" aria-haspopup="menu"></button>
           <button class="icon-btn" data-act="lines" aria-label="Outlines round the parts" aria-pressed="true"></button>
           <button class="icon-btn" data-act="clear" aria-label="Start again">${AGAIN}</button>
           <button class="icon-btn" data-act="undo" aria-label="Undo" disabled>${UNDO}</button>
         </header>
+        <div class="cm-modes" role="menu" hidden>${MODES.map((m) => `<button role="menuitemradio" data-mode="${m.id}"><span class="cm-mode-icon">${m.icon}</span><span><b>${m.name}</b><small>${m.more}</small></span></button>`).join('')}</div>
         <div class="cm-body">
         <div class="stage"><canvas class="board"></canvas>
           <button class="cm-ref" data-act="peek" aria-label="Hold to see the picture's own colours"><img src="${emojiURL(pic.emoji)}" alt="" draggable="false"></button>
@@ -122,15 +200,19 @@ export function mount(root, ctx, sub) {
       linesBtn.setAttribute('aria-pressed', String(lines));
     };
     showLines();
-    // The magic crayon (no box of crayons: each part its own colour) or the
-    // box. The button shows the one you've got.
-    const magicBtn = root.querySelector('[data-act=magic]');
-    let auto = ctx.load('auto', false);
-    const showMagic = () => {
-      magicBtn.innerHTML = auto ? MAGIC : BOX;
-      magicBtn.setAttribute('aria-pressed', String(auto));
-      magicBtn.setAttribute('aria-label', auto ? 'Magic crayon (on): tap for the box of crayons' : 'Box of crayons: tap for the magic crayon');
-      bar.hidden = auto;
+    // How to colour: the box of crayons, the magic crayon (no box: each
+    // part its own colour) or baby mode (a tap fills a part). The button
+    // shows the one you've got; tapped, the menu of all three.
+    const modeBtn = root.querySelector('[data-act=mode]');
+    const menu = root.querySelector('.cm-modes');
+    let mode = ctx.load('mode', ctx.load('auto', false) ? 'magic' : 'box');
+    if (!MODES.some((m) => m.id === mode)) mode = 'box';
+    const showMode = () => {
+      const m = MODES.find((q) => q.id === mode);
+      modeBtn.innerHTML = m.icon;
+      modeBtn.setAttribute('aria-label', `How to colour: ${m.name}`);
+      for (const b of menu.querySelectorAll('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
+      bar.hidden = mode !== 'box';
     };
     const next = root.querySelector('[data-act=next]');
     let swatches = [];
@@ -166,10 +248,11 @@ export function mount(root, ctx, sub) {
       };
       saving = setTimeout(flush, 400);
     };
-    showMagic();
+    showMode();
     play = new Play(root.querySelector('canvas'), pic, {
       lines,
-      auto,
+      auto: mode === 'magic',
+      baby: mode === 'baby',
       saved: loadPage(pic.emoji),
       onReady: (P) => {
         // The picture's own colours, big; a few others, smaller, after a
@@ -258,15 +341,27 @@ export function mount(root, ctx, sub) {
       next.hidden = true;
       play.view(1);
     };
-    magicBtn.onclick = () => {
+    modeBtn.onclick = () => {
       ctx.sfx('tap');
-      auto = !auto;
-      ctx.save('auto', auto);
-      play.auto = auto;
-      showMagic();
-      // (Back to the box: the crayon last used, picked.)
-      if (!auto && swatches.length) pick(play.k);
+      menu.hidden = !menu.hidden;
     };
+    for (const b of menu.querySelectorAll('[data-mode]')) {
+      b.onclick = () => {
+        ctx.sfx('tap');
+        mode = b.dataset.mode;
+        ctx.save('mode', mode);
+        play.auto = mode === 'magic';
+        play.baby = mode === 'baby';
+        menu.hidden = true;
+        showMode();
+        // (Back to the box: the crayon last used, picked.)
+        if (mode === 'box' && swatches.length) pick(play.k);
+      };
+    }
+    // (A tap anywhere else puts the menu away.)
+    root.querySelector('.cm-screen').addEventListener('pointerdown', (e) => {
+      if (!menu.hidden && !menu.contains(e.target) && !modeBtn.contains(e.target)) menu.hidden = true;
+    }, true);
     linesBtn.onclick = () => {
       ctx.sfx('tap');
       lines = !lines;
@@ -308,6 +403,7 @@ export function mount(root, ctx, sub) {
     route,
     destroy: () => {
       teardown();
+      tidyPrint();
       document.removeEventListener('visibilitychange', hide);
     },
   };

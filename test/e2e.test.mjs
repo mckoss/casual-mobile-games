@@ -3834,10 +3834,12 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     assert.equal((await painted()).mine, 0);
     // The magic crayon: no crayons to pick; a finger down on a part colours
     // it its own colour.
-    await page.locator('[data-act=magic]').click();
-    assert.equal(await page.locator('[data-act=magic]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-act=mode]').click();
+    await page.locator('.cm-modes [data-mode=magic]').click();
+    assert.equal(await page.locator('.cm-modes').isVisible(), false);
+    assert.equal(await page.locator('.cm-modes [data-mode=magic]').getAttribute('aria-checked'), 'true');
     assert.equal(await page.locator('.cm-swatches').isVisible(), false);
-    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:color-me:auto')), 'true');
+    assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:color-me:mode')), '"magic"');
     const box2 = await page.locator('canvas.board').boundingBox();
     const at = await page.evaluate((id) => window.__colorme.toScreen(...(() => {
       const P = window.__colorme.P;
@@ -3870,8 +3872,32 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     assert.ok((await painted()).mine > 0);
     await page.locator('[data-act=undo]').click();
     assert.equal((await painted()).mine, 0);
+    // Baby mode: a tap -- even just off a part, on its line -- fills the
+    // whole part, its own colour; one undo takes it back.
+    await page.locator('[data-act=mode]').click();
+    await page.locator('.cm-modes [data-mode=baby]').click();
+    const edge = await page.evaluate((id) => {
+      const pl = window.__colorme;
+      const P = pl.P;
+      for (let j = 0; j < P.n * P.n; j++) if (P.line[j] && P.part[j] === id) return pl.toScreen(j % P.n, Math.floor(j / P.n));
+      return null;
+    }, spot.id);
+    await page.mouse.click(box2.x + edge[0], box2.y + edge[1]);
+    const baby = await page.evaluate(() => {
+      const P = window.__colorme.P;
+      const id = P.parts.findIndex((A) => A.filled);
+      let all = 0;
+      let got = 0;
+      for (let i = 0; i < P.n * P.n; i++) if (P.part[i] === id) { all++; if (P.paint[i] >= 0) got++; }
+      return { id, all, got, k: P.paint[P.part.indexOf(id)], want: P.crayons.findIndex((c) => c.own && c.hex === P.colors[P.parts[id]?.color]?.hex) };
+    });
+    assert.ok(baby.id >= 0 && baby.got === baby.all, JSON.stringify(baby));
+    assert.equal(baby.k, baby.want);
+    await page.locator('[data-act=undo]').click();
+    assert.equal(await page.evaluate(() => window.__colorme.P.paint.some((k) => k >= 0)), false);
     // ...and back to the box.
-    await page.locator('[data-act=magic]').click();
+    await page.locator('[data-act=mode]').click();
+    await page.locator('.cm-modes [data-mode=box]').click();
     assert.equal(await page.locator('.cm-swatches').isVisible(), true);
     assert.equal(await page.locator('.cm-swatch.on').count(), 1);
     // Every part coloured in (any crayon): done.
@@ -3919,7 +3945,28 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.waitForFunction(() => location.hash === '#/color-me/2' && window.__colorme?.P);
     assert.equal(await sig(), half);
     assert.equal(await page.evaluate((id) => window.__colorme.P.parts[id].filled, part), true);
+    // Printing: pick two, one of them coloured -- asked which way; the
+    // sheet, each with its name.
+    await page.locator('[data-act=back]').click();
+    await page.locator('.cm-tile[data-k="2"].started').waitFor();
+    const tile = await page.locator('.cm-tile').first().boundingBox();
+    assert.ok(Math.abs(tile.width - tile.height) < 1, `square tiles: ${tile.width} x ${tile.height}`);
+    await page.evaluate(() => { window.print = () => { window.__printed = true; }; });
+    await page.locator('[data-act=print]').click();
+    assert.equal(await page.locator('[data-act=go]').isDisabled(), true);
+    await page.locator('.cm-tile[data-k="2"]').click();
+    await page.locator('.cm-tile[data-k="5"]').click();
+    assert.equal(await page.locator('[data-act=go]').textContent(), 'Print 2');
+    assert.equal(await page.locator('.cm-tile.picked').count(), 2);
+    await page.locator('[data-act=go]').click();
+    await page.locator('[data-print=coloured]').click();
+    await page.waitForFunction(() => window.__printed, null, { timeout: 30000 });
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.cm-print .cm-sheet figcaption')].map((f) => f.textContent)), ['Puppy', 'Turtle']);
+    assert.equal(await page.locator('.cm-print .cm-sheet').count(), 1);
+    assert.equal(await page.locator('.cm-screen.choosing').count(), 0, 'out of picking');
     // Started again with nothing on it: nothing kept.
+    await page.locator('.cm-tile[data-k="2"]').click();
+    await page.waitForFunction(() => location.hash === '#/color-me/2' && window.__colorme?.P);
     await page.locator('[data-act=clear]').click();
     await page.locator('[data-act=back]').click();
     await page.locator('.cm-tile[data-k="2"]:not(.started)').waitFor();

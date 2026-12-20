@@ -641,11 +641,14 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
 - **Hold the picture in the corner** and the page shows the picture's
   own colours, every part (`sample`), in place of yours; let go and yours
   come back -- to see what's different. Your colouring isn't touched.
-- **The magic crayon** (the wand at the top; the palette button brings
-  the box back, and the choice is kept): no crayons to pick -- a finger
-  down on a part colours it in the picture's own colour for it (`own`),
-  each part picked separately. Still the child's scribbling that colours
-  it in.
+- **How to colour** (the button at the top shows which; tapped, a menu of
+  the three, each with its picture -- kept): **Crayons** (the palette),
+  the box to pick from; the **magic crayon** (a wand): no crayons to pick
+  -- a finger down on a part colours it in the picture's own colour for it
+  (`own`), each part picked separately, still the child's scribbling that
+  colours it in; and **baby mode** (a baby's face), for the littlest: a
+  tap fills the whole part nearest the finger (looking a good way round,
+  past a line) in its own colour, straight away.
 - **Undo** (the arrow at the top): every scribble, back to the start (the
   last sixty) -- a part as it was before it (`snapshot`, `restore`).
 - **Zoom:** two fingers pinch to zoom in (up to five times) and move
@@ -669,6 +672,15 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   coloured. Lines a pixel or two thick round the outside and between
   parts. Worked out at about the size it's shown (up to 720 pixels across);
   the colouring has a little grain to it, like crayon on paper.
+- **Printing** (the printer on the page of pictures, `print.js`): a tick
+  on each picture tapped, then Print -- and if any of them are coloured,
+  the question: outlines to colour in, or as coloured (one not started
+  prints its outlines either way). US Letter, eight to a sheet at most and
+  more on more sheets (`sheets`): one picture fills the sheet, two one over
+  the other, then two across; each with its name under it. Drawn afresh at
+  the size it prints (the outlines at 800 to 1400 pixels, not blown up from
+  the screen; a colouring at the size it was coloured), into a part of the
+  page only a printer sees (`@media print`), then the browser's print.
 - **Start again** (the curly arrow at the top): a clean page -- and one
   undo brings it all back.
 - **Kept:** every picture as it was left, every scribble (`pack`: the

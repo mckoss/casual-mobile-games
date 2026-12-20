@@ -39,6 +39,9 @@ export class Play {
     // The magic crayon: no picking -- a finger down on a part colours it in
     // its own colour.
     this.auto = hooks.auto ?? false;
+    // Baby mode: a tap fills the part nearest the finger, all of it, in its
+    // own colour.
+    this.baby = hooks.baby ?? false;
     this.sparks = [];
     this.doneAt = null;
     this.t = 0;
@@ -179,14 +182,16 @@ export class Play {
     if (!this.P) return -1;
     const [x, y] = this.toPic(px, py);
     // (Just on a line: the part nearest, a step or two off it.)
+    // (A baby's tap: the part nearest, a good way round.)
     let id = partAt(this.P, x, y);
-    for (let d = 1; id < 0 && d <= 4; d++) {
-      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+    const far = this.baby ? Math.round(this.P.n * 0.05) : 4;
+    for (let d = 1; id < 0 && d <= far; d++) {
+      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) {
         id = partAt(this.P, x + dx, y + dy);
         if (id >= 0) break;
       }
     }
-    if (this.auto && id >= 0) {
+    if ((this.auto || this.baby) && id >= 0) {
       const k = own(this.P, id);
       if (k >= 0) this.k = k;
     }
@@ -229,6 +234,27 @@ export class Play {
       }
       this.hooks.onDone?.();
     }
+  }
+
+  // Baby mode's tap: the whole of part id, in its own colour, straight away.
+  fill(id) {
+    const P = this.P;
+    const A = P.parts[id];
+    this.keep(id);
+    for (let y = A.y0; y <= A.y1; y++) {
+      for (let x = A.x0; x <= A.x1; x++) {
+        const i = y * P.n + x;
+        if (P.part[i] === id) P.paint[i] = this.k;
+      }
+    }
+    this.show([A.x0, A.y0, A.x1, A.y1]);
+    if (A.filled || A.paper) {
+      // (Filled already, or the paper: no pop -- but a sparkle all the same.)
+      const [cx, cy] = this.toScreen(...(A.spot ??= this.spot(id)));
+      this.burst(cx, cy, P.crayons[this.k].hex, 4);
+    }
+    this.lift(id);
+    this.hooks.onStroke?.();
   }
 
   // Colour in a whole part with crayon k, as a finger would (for tests).
@@ -332,6 +358,11 @@ export class Play {
       }
       if (fingers.size > 2 || pinch) return;
       const p = at(e);
+      if (this.baby) {
+        const id = this.start(...p);
+        if (id >= 0) this.fill(id);
+        return;
+      }
       cur = { id: e.pointerId, p, part: this.start(...p), t0: this.t, moved: 0 };
       if (cur.part >= 0) this.keep(cur.part);
       this.stroke(cur.part, ...p, ...p);
