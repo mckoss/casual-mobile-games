@@ -1,10 +1,16 @@
-// Color Me in play: the picture, a coloring-book page, filling with colour
-// wherever the colour picked is swiped over its own parts of it. (The
-// swatches are buttons, outside: `color(k)` picks one.)
-import { page, grey, paint, progress, BRUSH } from './model.js';
+// Color Me in play: the coloring-book page on its sheet of paper, and the
+// scribbling. A finger down picks the part it's in; the colour goes on
+// there, inside its lines, wherever the finger goes after (until it's
+// lifted); lifted, the part fills in if it's mostly coloured. Two fingers
+// pinch to zoom in (and the brush gets finer) and move about; every
+// scribble can be undone, back to the start. (The crayons and the eraser
+// are buttons, outside: `pick(k)` picks one.)
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
+export const ZOOM = 5; // (as far in as two fingers go)
+const UNDOS = 60; // (scribbles kept to undo)
 
 // The picture's pixels, n across: drawn from its SVG.
 export function pixels(ch, n) {
@@ -27,20 +33,41 @@ export class Play {
     this.hooks = hooks;
     this.k = 0;
     this.P = null; // (till the picture's in)
+    this.zoom = 1;
+    this.undos = [];
+    this.lines = hooks.lines ?? true;
+    // The magic crayon: no picking -- a finger down on a part colours it in
+    // its own colour.
+    this.auto = hooks.auto ?? false;
     this.sparks = [];
-    this.dabs = [];
     this.doneAt = null;
     this.t = 0;
+    this.touched = 0;
+    this.hinted = 0;
     this.resize();
+    // Sized again whenever the canvas is: the crayons only come in under it
+    // once the picture's worked out, and the iPad turns round. (Drawn at
+    // the old size the paper comes out squashed.)
+    this.ro = new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (Math.abs(r.width - this.W) > 0.5 || Math.abs(r.height - this.H) > 0.5) this.resize();
+    });
+    this.ro.observe(canvas);
     // Worked out at about the size it's shown, sharp on the screen (but no
     // more than 720 across: a page that size is quick to work out).
-    const n = Math.max(256, Math.min(720, Math.round(this.size * this.dpr)));
-    this.ready = pixels(pic.emoji, n).then((rgba) => {
+    // (Or the size it was when it was coloured before, to carry on.)
+    let n = Math.max(256, Math.min(720, Math.round(this.size * this.dpr)));
+    this.ready = Promise.resolve(hooks.saved).then((rec) => {
+      if (rec?.n >= 64 && rec.n <= 1024) n = rec.n;
+      return pixels(pic.emoji, n).then((rgba) => [rgba, rec]);
+    }).then(([rgba, rec]) => {
       if (this.dead) return;
       const P = page(rgba, n);
-      this.color = rgba;
-      this.paper = grey(P, rgba);
-      this.out = new ImageData(new Uint8ClampedArray(this.paper), n, n);
+      // (As it was left; done already, no cheering again.)
+      if (unpack(P, rec) && P.done) this.doneAt = -10;
+      P.lines = this.lines;
+      this.out = new ImageData(n, n);
+      render(P, this.out.data);
       this.sheet = document.createElement('canvas');
       this.sheet.width = this.sheet.height = n;
       this.sg = this.sheet.getContext('2d');
@@ -62,6 +89,7 @@ export class Play {
   destroy() {
     this.dead = true;
     cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
     this.unbind?.();
   }
 
@@ -77,85 +105,182 @@ export class Play {
     this.ox = (this.W - this.size) / 2;
     this.oy = (this.H - this.size) / 2;
     this.bg = null;
+    this.view(1);
   }
 
-  // Pick colour k.
+  // Zoomed in z times (1 to ZOOM), the picture's pixel (qx, qy) at the
+  // page's (mx, my) -- as near as it can be with the picture still filling
+  // its paper.
+  view(z, q = null, m = null) {
+    this.zoom = Math.max(1, Math.min(ZOOM, z));
+    this.vs = this.size * this.zoom;
+    const n = this.P?.n || 1;
+    let vx = q ? m[0] - (q[0] / n) * this.vs : this.ox - (this.vs - this.size) / 2;
+    let vy = q ? m[1] - (q[1] / n) * this.vs : this.oy - (this.vs - this.size) / 2;
+    vx = Math.min(this.ox, Math.max(this.ox + this.size - this.vs, vx));
+    vy = Math.min(this.oy, Math.max(this.oy + this.size - this.vs, vy));
+    this.vx = vx;
+    this.vy = vy;
+    this.hooks.onZoom?.(this.zoom);
+  }
+
+  // Pick crayon k.
   pick(k) {
     this.k = k;
   }
 
   // A point on the page in the picture's pixels, and back.
   toPic(px, py) {
-    const s = this.P.n / this.size;
-    return [(px - this.ox) * s, (py - this.oy) * s];
+    const s = this.P.n / this.vs;
+    return [(px - this.vx) * s, (py - this.vy) * s];
   }
 
   toScreen(x, y) {
-    const s = this.size / this.P.n;
-    return [this.ox + (x + 0.5) * s, this.oy + (y + 0.5) * s];
+    const s = this.vs / this.P.n;
+    return [this.vx + (x + 0.5) * s, this.vy + (y + 0.5) * s];
   }
 
-  // Colour along a swipe from (ax, ay) to (bx, by), on the page.
-  swipe(ax, ay, bx, by) {
+  // Show the lines round the parts, or not.
+  setLines(on) {
+    this.lines = on;
+    if (!this.P) return;
+    this.P.lines = on;
+    this.show([0, 0, this.P.n - 1, this.P.n - 1]);
+  }
+
+  // Before a scribble on part `id`: kept, to undo it.
+  keep(id) {
+    this.undos.push(snapshot(this.P, id));
+    if (this.undos.length > UNDOS) this.undos.shift();
+    this.hooks.onUndos?.(this.undos.length);
+  }
+
+  // Start again: a clean page (and undo brings it all back).
+  clear() {
+    if (!this.P) return;
+    this.keep();
+    clear(this.P);
+    this.show([0, 0, this.P.n - 1, this.P.n - 1]);
+    this.doneAt = null;
+  }
+
+  // Back a scribble.
+  undo() {
+    const snap = this.undos.pop();
+    if (!snap) return false;
+    this.show(restore(this.P, snap));
+    if (!this.P.done) this.doneAt = null;
+    this.hooks.onUndos?.(this.undos.length);
+    return true;
+  }
+
+  // A finger down at (px, py) on the page: the part it's in (or -1).
+  start(px, py) {
+    if (!this.P) return -1;
+    const [x, y] = this.toPic(px, py);
+    // (Just on a line: the part nearest, a step or two off it.)
+    let id = partAt(this.P, x, y);
+    for (let d = 1; id < 0 && d <= 4; d++) {
+      for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+        id = partAt(this.P, x + dx, y + dy);
+        if (id >= 0) break;
+      }
+    }
+    if (this.auto && id >= 0) {
+      const k = own(this.P, id);
+      if (k >= 0) this.k = k;
+    }
+    return id;
+  }
+
+  // Colour part `id` along a stroke from (ax, ay) to (bx, by), on the page.
+  stroke(id, ax, ay, bx, by) {
     const P = this.P;
-    if (!P || P.done) return;
+    if (!P || id < 0) return;
     const [x0, y0] = this.toPic(ax, ay);
     const [x1, y1] = this.toPic(bx, by);
-    const r = BRUSH * P.n;
+    const r = (BRUSH * P.n) / this.zoom;
     const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (r * 0.4)));
     let box = null;
-    const filled = [];
-    const finished = [];
-    let wrong = null;
-    let any = false;
     for (let s = 0; s <= steps; s++) {
-      if (s === 0 && (ax !== bx || ay !== by)) continue; // (the start's done already)
       const k = s / steps;
-      const res = paint(P, this.k, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r);
-      if (res.box) {
-        any = true;
-        box = box ? [Math.min(box[0], res.box[0]), Math.min(box[1], res.box[1]), Math.max(box[2], res.box[2]), Math.max(box[3], res.box[3])] : res.box;
-      }
-      filled.push(...res.filled);
-      finished.push(...res.finished);
-      if (res.wrong !== null) wrong = res.wrong;
-      if (res.done) break;
+      const b = scribble(P, id, this.k, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r);
+      if (b) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
     }
     if (box) this.show(box);
-    for (const id of filled) {
-      const A = P.areas[id];
-      if (A.speck) continue;
-      const [cx, cy] = this.toScreen((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2);
-      this.burst(cx, cy, P.colors[A.color].hex, 6 + Math.min(10, Math.round(Math.sqrt(A.size) / 8)));
-    }
-    if (filled.some((id) => !P.areas[id].speck)) this.hooks.onFill?.();
-    for (const c of finished) this.hooks.onFinish?.(c);
-    if (P.done && this.doneAt === null) {
+  }
+
+  // The finger lifted off part `id`: does it fill in?
+  lift(id) {
+    const P = this.P;
+    if (!P || id < 0) return;
+    const res = finish(P, id, this.k !== ERASER);
+    if (!res.filled) return;
+    const A = P.parts[id];
+    this.show([A.x0, A.y0, A.x1, A.y1]);
+    const [cx, cy] = this.toScreen((A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2);
+    this.burst(cx, cy, P.crayons[A.with].hex, 6 + Math.min(10, Math.round(Math.sqrt(A.size) / 8)));
+    this.hooks.onFill?.();
+    if (res.done && this.doneAt === null) {
       this.doneAt = this.t;
       for (let k = 0; k < 40; k++) {
-        const c = P.colors[k % P.colors.length].hex;
+        const c = P.crayons[k % P.crayons.length].hex;
         this.burst(this.ox + Math.random() * this.size, this.oy + Math.random() * this.size, c, 1);
       }
       this.hooks.onDone?.();
-    } else if (!any && wrong !== null) this.hooks.onWrong?.(wrong);
+    }
   }
 
-  // Bring the coloured-in pixels in a box up on the sheet.
-  show([x0, y0, x1, y1]) {
-    const { n, shown } = this.P;
-    const d = this.out.data;
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const i = y * n + x;
-        if (!shown[i]) continue;
-        const j = i * 4;
-        d[j] = this.color[j];
-        d[j + 1] = this.color[j + 1];
-        d[j + 2] = this.color[j + 2];
-        d[j + 3] = this.color[j + 3];
+  // Colour in a whole part with crayon k, as a finger would (for tests).
+  colorIn(id, k = this.k) {
+    const P = this.P;
+    const A = P.parts[id];
+    const was = this.k;
+    this.k = k;
+    this.keep(id);
+    for (let y = A.y0; y <= A.y1; y++) {
+      for (let x = A.x0; x <= A.x1; x++) {
+        if (P.part[y * P.n + x] === id) scribble(P, id, k, x, y, 0.5);
       }
     }
-    this.sg.putImageData(this.out, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    this.show([A.x0, A.y0, A.x1, A.y1]);
+    this.lift(id);
+    this.k = was;
+  }
+
+  // Held down, the picture in the corner: the page as the picture has it,
+  // every part in its own colour, in place of yours -- let go, yours again.
+  peek(on) {
+    if (!this.P) return;
+    if (on) {
+      const n = this.P.n;
+      if (!this.peekSheet) {
+        this.peekSheet = document.createElement('canvas');
+        this.peekSheet.width = this.peekSheet.height = n;
+      }
+      const img = new ImageData(n, n);
+      sample(this.P, img.data);
+      this.peekSheet.getContext('2d').putImageData(img, 0, 0);
+    }
+    this.peeking = on;
+  }
+
+  // Bring a box of the page up to date on the sheet.
+  show(box) {
+    render(this.P, this.out.data, box);
+    this.sg.putImageData(this.out, 0, 0, box[0], box[1], box[2] - box[0] + 1, box[3] - box[1] + 1);
+  }
+
+  // The picture as it's been coloured, small (a data URL), for the page of
+  // them all.
+  thumbnail(px = 120) {
+    if (!this.sheet) return null;
+    const c = document.createElement('canvas');
+    c.width = c.height = px;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(this.sheet, 0, 0, px, px);
+    return c.toDataURL('image/png');
   }
 
   burst(x, y, color, m) {
@@ -172,38 +297,87 @@ export class Play {
 
   bind() {
     const c = this.canvas;
-    let last = null;
+    let cur = null; // (a scribble)
+    let pinch = null;
+    const fingers = new Map();
     const at = (e) => {
       const r = c.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
+    const two = () => {
+      const [a, b] = [...fingers.values()];
+      return { m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.max(10, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+    };
     const down = (e) => {
       e.preventDefault();
-      c.setPointerCapture?.(e.pointerId);
-      last = { id: e.pointerId, p: at(e) };
-      this.swipe(...last.p, ...last.p);
-      this.dabs.push({ x: last.p[0], y: last.p[1], t: 0 });
+      this.touched = this.t;
+      try {
+        c.setPointerCapture(e.pointerId);
+      } catch {
+        // (Not a pointer it can hold on to: fine.)
+      }
+      fingers.set(e.pointerId, at(e));
+      if (!this.P) return;
+      if (fingers.size === 2) {
+        // A second finger: a pinch, not a scribble -- what the first one
+        // did, if only just begun, undone.
+        if (cur) {
+          if (cur.part >= 0 && this.t - cur.t0 < 0.4 && cur.moved < 30) this.undo();
+          else this.lift(cur.part);
+          cur = null;
+        }
+        const { m, d } = two();
+        pinch = { d, z: this.zoom, q: this.toPic(...m) };
+        return;
+      }
+      if (fingers.size > 2 || pinch) return;
+      const p = at(e);
+      cur = { id: e.pointerId, p, part: this.start(...p), t0: this.t, moved: 0 };
+      if (cur.part >= 0) this.keep(cur.part);
+      this.stroke(cur.part, ...p, ...p);
     };
     const move = (e) => {
-      if (!last || e.pointerId !== last.id) return;
+      if (!fingers.has(e.pointerId)) return;
       e.preventDefault();
       const p = at(e);
-      this.swipe(...last.p, ...p);
-      last.p = p;
-      if (this.dabs.length < 40) this.dabs.push({ x: p[0], y: p[1], t: 0 });
+      fingers.set(e.pointerId, p);
+      if (pinch && fingers.size >= 2) {
+        const { m, d } = two();
+        this.view(pinch.z * (d / pinch.d), pinch.q, m);
+        return;
+      }
+      if (!cur || e.pointerId !== cur.id) return;
+      cur.moved += Math.hypot(p[0] - cur.p[0], p[1] - cur.p[1]);
+      this.stroke(cur.part, ...cur.p, ...p);
+      cur.p = p;
     };
     const up = (e) => {
-      if (last && e.pointerId === last.id) last = null;
+      fingers.delete(e.pointerId);
+      if (fingers.size === 0) pinch = null;
+      if (!cur || e.pointerId !== cur.id) return;
+      const { part } = cur;
+      cur = null;
+      this.lift(part);
+      this.hooks.onStroke?.();
+    };
+    // (A mouse wheel zooms, too.)
+    const wheel = (e) => {
+      if (!this.P) return;
+      e.preventDefault();
+      const m = at(e);
+      this.view(this.zoom * Math.exp(-e.deltaY * 0.002), this.toPic(...m), m);
     };
     c.addEventListener('pointerdown', down);
     c.addEventListener('pointermove', move);
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', wheel, { passive: false });
     this.unbind = () => {
       c.removeEventListener('pointerdown', down);
       c.removeEventListener('pointermove', move);
       c.removeEventListener('pointerup', up);
       c.removeEventListener('pointercancel', up);
+      c.removeEventListener('wheel', wheel);
     };
   }
 
@@ -216,8 +390,44 @@ export class Play {
       s.vy += 260 * dt;
     }
     this.sparks = this.sparks.filter((s) => s.t < s.life);
-    for (const d of this.dabs) d.t += dt;
-    this.dabs = this.dabs.filter((d) => d.t < 0.35);
+    // Nearly done, but a part or two missed (a little one, often): left a
+    // while, they twinkle.
+    const P = this.P;
+    if (P && !P.done && P.left > 0 && P.left <= 3 && this.t - this.touched > 5 && this.t - this.hinted > 2.5) {
+      this.hinted = this.t;
+      P.parts.forEach((A, id) => {
+        if (A.ink || A.paper || A.filled) return;
+        // (Where it's still white: a few of those spots.)
+        const gaps = [];
+        for (let y = A.y0; y <= A.y1; y++) {
+          for (let x = A.x0; x <= A.x1; x++) {
+            const i = y * P.n + x;
+            if (P.part[i] === id && P.core[i] && P.paint[i] < 0) gaps.push([x + 0.5, y + 0.5]);
+          }
+        }
+        if (!gaps.length) gaps.push((A.spot ??= this.spot(id)));
+        for (let k = 0; k < 3; k++) this.burst(...this.toScreen(...gaps[Math.floor(Math.random() * gaps.length)]), '#ffd23f', 2);
+      });
+    }
+  }
+
+  // A point well inside part id (the one of it nearest the middle of its box).
+  spot(id) {
+    const { P } = this;
+    const A = P.parts[id];
+    const cx = (A.x0 + A.x1) / 2;
+    const cy = (A.y0 + A.y1) / 2;
+    let best = Infinity;
+    let at = [cx, cy];
+    for (let y = A.y0; y <= A.y1; y++) {
+      for (let x = A.x0; x <= A.x1; x++) {
+        const i = y * P.n + x;
+        if (P.part[i] !== id || P.line[i]) continue;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d < best) [best, at] = [d, [x + 0.5, y + 0.5]];
+      }
+    }
+    return at;
   }
 
   draw() {
@@ -237,30 +447,22 @@ export class Play {
     g.shadowOffsetY = 4;
     const m = this.size * 0.03;
     g.beginPath();
-    g.roundRect?.(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m, 14);
-    if (!g.roundRect) g.rect(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m);
+    if (g.roundRect) g.roundRect(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m, 14);
+    else g.rect(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m);
     g.fill();
     g.shadowColor = 'transparent';
     if (this.sheet) {
       // (Celebrating: a little bounce.)
       const age = this.doneAt === null ? 1 : this.t - this.doneAt;
       const s = age < 0.6 ? 1 + 0.06 * Math.sin((age / 0.6) * Math.PI) : 1;
-      const z = this.size * s;
+      const z = this.vs * s;
+      g.save();
+      g.beginPath();
+      g.rect(this.ox - m, this.oy - m, this.size + 2 * m, this.size + 2 * m);
+      g.clip();
       g.imageSmoothingQuality = 'high';
-      g.drawImage(this.sheet, this.ox + (this.size - z) / 2, this.oy + (this.size - z) / 2, z, z);
-    }
-    // Where the finger's been: a soft dab of the colour.
-    const color = this.P?.colors[this.k]?.hex;
-    if (color && !this.P.done) {
-      const r = BRUSH * this.size;
-      for (const d of this.dabs) {
-        g.globalAlpha = 0.35 * (1 - d.t / 0.35);
-        g.fillStyle = color;
-        g.beginPath();
-        g.arc(d.x, d.y, r, 0, TAU);
-        g.fill();
-      }
-      g.globalAlpha = 1;
+      g.drawImage(this.peeking ? this.peekSheet : this.sheet, this.vx + (this.vs - z) / 2, this.vy + (this.vs - z) / 2, z, z);
+      g.restore();
     }
     for (const s of this.sparks) {
       g.globalAlpha = Math.max(0, 1 - s.t / s.life);

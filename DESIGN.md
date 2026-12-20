@@ -15,7 +15,12 @@ README says what the games are; this says how they're meant to play.
   downloads what changed: `sw-manifest.js` lists a hash of each file, and a
   file whose copy on the device still matches is copied across from the
   old cache. (Not HTTP ETags: GitHub Pages bases them on when each file was
-  deployed, so every file looks new after every release.)
+  deployed, so every file looks new after every release.) A downloaded
+  file is checked against that hash too: for a few minutes after a release
+  the CDN can still hand out the old copy of a file, and kept, an iPad ran
+  the new version's styles with the old version's game till the next
+  update. A file with the wrong hash is asked for again with `?v=<hash>`,
+  which no cache on the way has seen.
   Graphics are mostly drawn on a canvas and most sound is synthesised (Web
   Audio), which keeps the download small -- but recorded audio and images
   are fine where they make a game better (Lunar Lander's "The Eagle has
@@ -598,40 +603,82 @@ button for the next block appear (no button before it does something).
 ## Color Me
 
 For little ones, a coloring book of the Chopping Game's hundred pictures.
-A page of them all to pick from -- the ones done in colour, the rest still
-grey -- then the picture on a sheet of paper as a coloring-book page: its
-own light greys, with dark lines drawn round its parts. Under it (down the
-side, on a phone held sideways) a fat round swatch for each of the
-picture's colours. Pick one and swipe over the picture: wherever the colour
-under your finger is that colour, it comes back; anywhere else nothing
-happens (a soft dab of the colour shows where your finger went, and the
-swatch for what's there gives a wiggle). Colour a good part of an area and
-the rest of it fills in by itself, with a burst of little stars and a pop;
-every part of a colour done and its swatch gets a tick, and the next colour
-with something left is picked. Every area coloured in, and it's done: the
-picture bounces, stars everywhere, the swatches go, a cheer -- Benji's
-Town's "yay" -- and its name said out loud, then the big green button for
-the next picture not done yet. Nothing to read, nothing to lose.
+A page of them all to pick from -- the ones you've coloured as you
+coloured them, the rest grey -- then the picture as a real coloring-book
+page: white paper, its parts outlined in black and its little dark bits
+(eyes, nostrils) printed in black, with the picture in colour small in the
+corner to go by. Under it (down the side, on a screen wider than it's
+tall: a phone or an iPad held sideways) a box
+of crayons, and any crayon goes anywhere: it's colouring, not matching.
 
-- **The colours** (`palette` in `model.js`, runs in Node): the picture's
-  pixels counted coarsely (32 steps of each of red, green and blue), then
-  the commonest colours taken that look different enough from each other
-  (`SAME`, by the "redmean" distance) -- so a flat's shading counts as the
-  same colour -- up to ten, leaving out the rare ones; a few rounds of
-  settling each on the average of what's nearest it. Darkest first.
+- **The crayons:** the picture's own colours first -- big, round the
+  rainbow -- then, after a dashed line and smaller, a few others (`EXTRA`,
+  four at most: the basic colours least like any of its own), and the
+  eraser. The one picked stays picked till another's tapped.
+- **Scribbling** (`scribble`, `finish` in `model.js`): a finger down picks
+  the part it's in, and the colour goes on there and nowhere else -- inside
+  the lines -- wherever the finger goes, till it's lifted (a new part, a
+  new touch). It's the child who colours a part in: only once it's nearly
+  all coloured (`FILL`, 85%) do the last little bits a finger missed fill
+  in, with the colour there's most of, a pop and a burst of stars. (It was
+  under half, and filled in a part a child had only just started on.)
+  What's counted is a part's inside (`core`): not under its line (colour
+  doesn't show there -- a little part is half line) nor the strip along
+  it a scribble doesn't quite reach. A part with hardly any inside counts
+  all of it that shows, and needs less (`FILL_SMALL`, 60%: one dab nearly
+  does it). A white part is the paper (`paper`): nothing to colour (the
+  magic crayon's white would be invisible -- a butterfly with twenty white
+  spots never finished). Checked by colouring every picture as a child
+  might -- dabs a little way in from the lines -- and with one rough go
+  most come out done; the rest are a part or two short, with white
+  showing. Then, left a few seconds with three parts or fewer to go, the
+  white bits of them twinkle. Scribbled over again, a part changes. The eraser rubs out;
+  rubbed mostly out (`EMPTY`, under half), a part isn't coloured in any
+  more. Every part coloured
+  in (with anything), it's done: the picture bounces, stars everywhere, a
+  cheer -- Benji's Town's "yay" -- its name said out loud, and the big
+  green button for the next picture not done yet (colouring can go on).
+- **Hold the picture in the corner** and the page shows the picture's
+  own colours, every part (`sample`), in place of yours; let go and yours
+  come back -- to see what's different. Your colouring isn't touched.
+- **The magic crayon** (the wand at the top; the palette button brings
+  the box back, and the choice is kept): no crayons to pick -- a finger
+  down on a part colours it in the picture's own colour for it (`own`),
+  each part picked separately. Still the child's scribbling that colours
+  it in.
+- **Undo** (the arrow at the top): every scribble, back to the start (the
+  last sixty) -- a part as it was before it (`snapshot`, `restore`).
+- **Zoom:** two fingers pinch to zoom in (up to five times) and move
+  about, for the little bits, and the brush gets finer as you go in; a
+  mouse wheel zooms too, and a button zooms back out. A second finger
+  landing just after the first doesn't leave a scribble.
+- **The lines** (the bean at the top: a bold line round it, or dashed when
+  they're hidden -- it was a star, which looked like "favourite") can be hidden: the colouring then
+  goes right up to its edges, and only the parts not coloured yet keep
+  theirs.
+- **The colours** (`palette`): the picture's pixels counted coarsely (32
+  steps of each of red, green and blue), then the commonest colours taken
+  that look different enough from each other (`SAME`, by the "redmean"
+  distance) -- so a flat's shading counts as the same colour -- up to ten,
+  leaving out the rare ones; a few rounds of settling each on the average
+  of what's nearest it.
 - **The page** (`page`): every pixel given its nearest colour; touching
-  pixels of the same colour make an area. Tiny areas -- the smooth edge
-  between two colours, a glint (`SPECK`) -- are specks: any colour fills
-  them, and they don't count. Worked out at about the size it's shown (up to
-  720 pixels across).
-- **The coloring-book page** (`grey`): each pixel half as dark as it is
-  in colour, in grey, and a line a pixel or two thick wherever two areas
-  of different colours meet.
-- **Colouring** (`paint`): the brush is a circle a twentieth of the
-  picture across, stamped along the swipe; under it, pixels of the colour
-  picked (and specks) come back. An area over `FILL` coloured fills in.
-- **Kept:** which pictures are done (and the last one picked, so the
-  page of them opens there).
+  pixels of the same colour make a part. Tiny parts -- the smooth edge
+  between two colours, a glint (`SPECK`) -- join the part they share the
+  most edge with. Small dark parts (`INK`) are printed in black, not
+  coloured. Lines a pixel or two thick round the outside and between
+  parts. Worked out at about the size it's shown (up to 720 pixels across);
+  the colouring has a little grain to it, like crayon on paper.
+- **Start again** (the curly arrow at the top): a clean page -- and one
+  undo brings it all back.
+- **Kept:** every picture as it was left, every scribble (`pack`: the
+  page run-length coded, in IndexedDB, `store.js`, saved a moment after
+  each scribble and on leaving), to carry on with -- worked out again at
+  the size it was coloured at, so the parts come out the same. Nothing's
+  ever rubbed out but by the child (the eraser, Start again). Also which
+  pictures are done, each started one small as it was coloured for the
+  page of them all, the last one picked, the lines on or off and the
+  magic crayon.
 
 ## Carnival Shoot-Out
 

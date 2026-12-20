@@ -74,7 +74,7 @@ async function precache(all) {
   const fetchNext = async () => {
     while (queue.length) {
       const file = queue.shift();
-      const res = await fetch(new Request(file, { cache: 'reload' }));
+      const res = await fresh(file);
       if (!res.ok) throw new Error(`precache ${file}: ${res.status}`);
       await cache.put(file, res);
       done++;
@@ -109,6 +109,20 @@ async function reuse(cache, list) {
   return list.filter((f) => !kept.has(f));
 }
 
+// A file of this version from the server. Just after a release the web
+// server's own caches can still hand out the last version's copy of a file
+// for a few minutes (and kept, it'd stay till the next update: the new
+// version's page running the old version's game). So it's checked against
+// the manifest's hash, and if it's the wrong one, asked for again past
+// those caches -- under a query they've never seen.
+async function fresh(file) {
+  const res = await fetch(new Request(file, { cache: 'reload' }));
+  const want = hashes[file];
+  if (!res.ok || !want || (await hashOf(res.clone())) === want) return res;
+  const again = await fetch(new Request(`${file}${file.includes('?') ? '&' : '?'}v=${want}`, { cache: 'reload' }));
+  return again.ok ? again : res;
+}
+
 async function hashOf(res) {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.arrayBuffer()));
   return Array.from(d.subarray(0, 6), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -122,7 +136,7 @@ async function cacheMore(games) {
   const missing = [];
   for (const f of filesOf(games)) if (!(await cache.match(f))) missing.push(f);
   await Promise.all(missing.map(async (f) => {
-    const res = await fetch(new Request(f, { cache: 'reload' }));
+    const res = await fresh(f);
     if (res.ok) await cache.put(f, res);
   }));
 }
@@ -159,7 +173,11 @@ self.addEventListener('fetch', (event) => {
       // kept for next time.
       const res = await fetch(req);
       const f = rel(req.url);
-      if (res.ok && files.includes(f)) cache.put(f, res.clone()).catch(() => {});
+      // (Kept only if it's this version's: see fresh.)
+      if (res.ok && files.includes(f)) {
+        const copy = res.clone();
+        hashOf(copy.clone()).then((h) => !hashes[f] || h === hashes[f] ? cache.put(f, copy) : null).catch(() => {});
+      }
       return res;
     }),
   );

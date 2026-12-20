@@ -6,6 +6,50 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.136.0
+- Color Me keeps every picture as you left it: open it again and carry on
+  where you stopped, your colours and all. The page of pictures shows the
+  ones you've started, as you coloured them.
+- Start again: the curly arrow at the top clears the picture (undo brings
+  it back).
+- Pictures finish when they look finished: white bits (like a
+  butterfly's spots) don't need colouring, and the colour hidden under
+  the outlines and right up against them doesn't count. A part or two
+  missed near the end twinkles to show where.
+- The button that hides the outlines is a bean shape with a bold outline
+  (outlines on) or a dashed one (off), not a star.
+
+## 1.135.0
+- Color Me: hold down the little picture in the corner and the drawing
+  shows the picture's own colours; let go and your colours come back.
+
+## 1.134.0
+- Color Me: the magic crayon (the wand at the top). No crayons to pick:
+  put a finger on a part and it colours in that part's own colour. The
+  palette button brings the box of crayons back.
+- Color Me doesn't fill in a part for you as soon as you've started on
+  it: you colour it in, and only the last little bits you missed fill in.
+
+## 1.133.1
+- Color Me on an iPad: the picture isn't squashed any more, and with the
+  iPad on its side the crayons are in a column beside the picture
+  (bigger, too).
+- An update straight after a new version comes out gets all of it: an
+  iPad could end up with part of the old version (Color Me with the new
+  look but the old crayons).
+
+## 1.133.0
+- Color Me is a real coloring book now: each picture is a white page with
+  black outlines, the picture in colour small in the corner to go by, and
+  any crayon goes anywhere. Your colouring stays inside the lines of the
+  part you start in, and fills the rest of it in once it's mostly done.
+- The crayons: the picture's own colours, big, then a few others, smaller
+  -- and an eraser.
+- Undo, as many times as you like; pinch to zoom in for the little bits
+  (the brush gets finer); and a button to hide the outlines.
+- The page of pictures shows the ones you've done the way you coloured
+  them.
+
 ## 1.132.0
 - New game: Color Me, for little ones -- the Chopping Game's hundred
   pictures to colour in. Each starts as a grey coloring-book page with a

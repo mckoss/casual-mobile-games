@@ -20,9 +20,11 @@ the whole arcade.
   or be the driver (or walk the dog), from the driver's seat.
 - **The Chopping Game** -- for little ones: something's frozen in a block of
   ice; tap to chop the ice away, chunk by chunk, and out comes the surprise.
-- **Color Me** -- for little ones: the Chopping Game's hundred pictures to
-  colour in; pick a colour and swipe it over the picture, and it fills in
-  wherever it belongs.
+- **Color Me** -- for little ones: the Chopping Game's hundred pictures as
+  a coloring book; scribble with any crayon and it stays inside the lines
+  (with an eraser, undo, and pinch to zoom) -- or the magic crayon, which
+  picks each part's own colour; hold the little picture to see its
+  colours on yours.
 - **Mad Fish** -- the fish are mad at the fishermen: fling them from a
   slingshot to knock down the docks and dunk every fisherman in the sea
   (they fish, drink tea, nap... and run). Thirty levels: boats, ladders,
@@ -125,7 +127,7 @@ games/crystal-cave/         Crystal Cave: engine.js (the roof, the shot, the kin
 games/jigsaw/               Jigsaw: puzzle.js (grid, piece shapes), play.js, samples.js
 games/benji/                Benji's Town: town.js (the town, routes, the things to do and their jobs), clock.js (the time of day, the sky), streets.js (sidewalks, crosswalks, lights), traffic.js (lanes, stopping, crossing), steer.js (driving yourself: the way ahead, which way to turn) -- all run in Node; iso.js (the 3D: from above, and from the driver's seat), draw.js, play.js
 games/chop/                 The Chopping Game: model.js (the block, its chunks, the surprises; runs in Node), play.js (view)
-games/color-me/             Color Me: model.js (a picture's colours and areas, the coloring-book page, colouring in; runs in Node), play.js (view)
+games/color-me/             Color Me: model.js (a picture's colours and parts, the crayons, the coloring-book page, scribbling, undo, keeping a page; runs in Node), play.js (view, zoom), store.js (colourings kept in IndexedDB)
 games/carnival/             Carnival Shoot-Out: model.js (rounds, conveyors, the launch and its arc, stars; runs in Node), figures.js (the buddies and figures, in three.js shapes), play.js (the booth in 3D, the physics), lib/ (three.js and cannon-es, cut down by tools/build-libs.mjs)
 games/mad-fish/             Mad Fish: model.js (the fish, the levels and their docks and fishermen, the launch, stars; runs in Node), story.js (why the fish are mad), world.js (the physics: the sea, damage, the tricks, walking and climbing fishermen, casting, boats, nets, the crane; runs in Node), draw.js (the pictures), play.js (camera, aiming, the shots), lib/ (planck.js, cut down by tools/build-libs.mjs)
 js/lib/photos.js            the player's photos, stored on the device (IndexedDB)
