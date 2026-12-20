@@ -830,14 +830,18 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     friction. Hole the hull ("SUNK!") and it goes, and everyone aboard
     goes in.
   - *Nets* (19) hung to dry between two posts catch a fish dropping into
-    them ("Netted!"); one flying straight at them hits a post. Knock a post
-    over and down they come; hit them hard enough -- more than `TEAR`'s
-    push or speed: an anglerfish, a puffed-up puffer, a darting zip -- and
-    the fish rips right through ("RIPPED!"), slowed, leaving rags. From 25
+    them or flying at them from either side ("Netted!"): they go right
+    round their posts, so a fish is in them before it can knock a post
+    over. Lob one over them; or hit them hard enough -- more than `TEAR`'s
+    push or speed: an anglerfish, a puffer, a darting zip, never a
+    clownfish -- and the fish rips right through ("RIPPED!"), slowed,
+    leaving rags (and may knock the post down behind them). From 25
     some are *hoisted*: hauled up and let down on pulleys, over and over
     (`lift`), and catch nothing while they're down.
-  - *The crane* (20): fixed on its own pier, a crate (or a stone) hanging
-    off its jib on a rope -- hit it and it swings into things.
+  - *The crane* (20): fixed on its own pier at the far end of the dock
+    (in front, its tower would be a wall no flat shot gets past), its jib
+    reaching back over the roofs, a stone hanging off it on a rope in
+    front of the shop -- hit it and it swings into things.
   - *Ice* (23): floats, light and very slippery.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.
@@ -867,6 +871,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   fishermen) to check each can be won with the fish it gives, and how
   easily -- on levels where things move, waiting a second or two first,
   too. Tuned so no level falls to most first shots.
+- **How hard:** `tools/mad-fish-eval.mjs` scores each level 0 to 100 by
+  playing it a few thousand times -- flailing, and as a practised player
+  with a steady hand and a shaky one -- and the levels are tuned to go up a
+  straight line, with a dip wherever there's a new fish or a new thing to
+  learn. How it's measured, and every level's score: `FISH_README.md`.
 - **The hornpipe** (`hornpipe` in `js/lib/audio.js`, written for the
   arcade): a sea dance in G, sixteen bars of quavers with a little swing,
   on a squeezebox (two reeds a hair apart, through a soft filter), a tuba
