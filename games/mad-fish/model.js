@@ -52,6 +52,7 @@ export const ROD = { x: 1.5, y: 1.05 };
 export const CLIMB = 0.8; // up and down ladders, m/s
 export const BOB = 2.6; // a boat bobbing up and down, s
 export const DECK = 2.5;
+export const HUNG = 5; // how heavy what hangs off a crane is (water is 1)
 export const SPARE = 1000; // for every fish not needed
 
 // The fish: round ones, tropical colours, each its own size (and weight)
@@ -163,10 +164,11 @@ function ladder(L, x, base, top) {
   L.pieces.push({ ...piece('wood', x, (base + top) / 2, 0.4, top - base, 'ladder'), ladder: true });
 }
 // Nets hung out to dry between two posts, `drop` deep from just under
-// their tops: a fish flying into them is caught. While the posts stand.
+// their tops (to the deck, unless told): a fish flying into them is caught.
+// While the posts stand.
 // With `hoist` ({ period, phase }, seconds) they're hauled up and let down
 // again on pulleys, over and over: down on the deck, they catch nothing.
-function nets(L, x0, x1, base, { h = 2.8, drop = 1.8, mat = 'wood', hoist = null } = {}) {
+function nets(L, x0, x1, base, { h = 2.8, drop = h, mat = 'wood', hoist = null } = {}) {
   const a = L.pieces.length;
   post(L, mat, x0, base, h);
   post(L, mat, x1, base, h);
@@ -174,12 +176,14 @@ function nets(L, x0, x1, base, { h = 2.8, drop = 1.8, mat = 'wood', hoist = null
 }
 // A harbour crane on its own pier at x (from the seabed: it doesn't move or
 // break), `h` up from `base`, its jib reaching `arm` out (`dir`: 1 towards
-// the sea) with a crate hanging off the end on a rope -- give it a knock
-// and it swings.
-function crane(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, load = 0.9, mat = 'wood' } = {}) {
+// the sea) with a great block hanging off the end on a rope, several times
+// a fish's weight (`HUNG`) -- a fish sets it swinging, and it goes on
+// swinging, through whatever's in its way; another fish with the swing
+// swings it higher, one against it checks it.
+function crane(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, load = 1.1, mat = 'stone' } = {}) {
   const c = L.cranes.length;
   L.cranes.push({ x, base, h, arm, dir, rope });
-  L.pieces.push({ ...piece(mat, x + dir * arm, base + h - rope - load / 2, load, load), hang: c });
+  L.pieces.push({ ...piece(mat, x + dir * arm, base + h - rope - load / 2, load, load), hang: c, density: HUNG });
   return base + h;
 }
 
@@ -362,7 +366,7 @@ export const LEVELS = [
   // 19. Nets hung out to dry in front of the shack: they catch a fish.
   { name: 'Drying Nets', fish: ['bop', 'zip', 'bop', 'zip'], tip: '<b>Nets</b> catch fish! Lob one over them -- or send a fast fish (tap!) to rip right through.', build(L) {
     const d = dock(L, 11.5, 21, 1);
-    nets(L, 13, 15.6, d, { h: 2.8, drop: 1.9 });
+    nets(L, 13, 15.6, d, { h: 2.8 });
     shack(L, 17.6, d, { roofed: true, act: 'tea' });
     crate(L, 19.9, d);
     crate(L, 19.9, d + 0.7);
@@ -371,9 +375,9 @@ export const LEVELS = [
   // 20. The crane, at the far end, its jib reaching back over the shop and
   // a stone hanging off it in front: swing it into the shop. (In front of
   // the dock its tower would be a wall: no flat shot would get past.)
-  { name: 'The Crane', fish: ['bop', 'bop', 'puff'], tip: 'Hit the crate on the <b>crane</b> -- it swings!', build(L) {
+  { name: 'The Crane', fish: ['bop', 'bop', 'puff'], tip: 'Hit the block on the <b>crane</b> -- it swings, and goes on swinging!', build(L) {
     const d = dock(L, 12, 19.4, 1);
-    crane(L, 20.3, d, { h: 5.6, arm: 5.7, dir: -1, rope: 2.4, load: 0.9, mat: 'stone' });
+    crane(L, 20.3, d, { h: 5.6, arm: 5.7, dir: -1, rope: 2.4 });
     fisherman(L, 13.2, d, 'deckhand', { act: 'sweep' });
     const a = shack(L, 16.8, d, { act: 'read' });
     shack(L, 16.8, a, { mat: 'glass', roofed: true, act: 'nap' });
@@ -440,7 +444,7 @@ export const LEVELS = [
   // two storeys.
   { name: 'The Boatyard', fish: ['zip', 'bop', 'bop'], build(L) {
     const d = dock(L, 12, 21.4, 1);
-    crane(L, 22.1, d, { h: 5.6, arm: 7.1, dir: -1, rope: 2, load: 1, mat: 'stone' });
+    crane(L, 22.1, d, { h: 5.6, arm: 7.1, dir: -1, rope: 2, load: 1.2 });
     const a = shack(L, 17.4, d, { w: 2.6, h: 1.8, mat: 'stone', act: 'tea' });
     shack(L, 17.1, a, { w: 2, h: 1.6, mat: 'glass', roofed: true, act: 'nap' });
     ladder(L, 19.15, d, a);
@@ -451,7 +455,7 @@ export const LEVELS = [
   { name: 'The Cannery', fish: ['zip', 'school', 'puff', 'dive'], build(L) {
     const d = dock(L, 11, 25, 1.2);
     fisherman(L, 11.7, d, 'deckhand', { act: 'cast', reach: 4, period: 3.2 });
-    nets(L, 12.6, 14.6, d, { h: 2.8, drop: 1.8 });
+    nets(L, 12.6, 14.6, d, { h: 2.8 });
     for (const x of [16, 19, 22]) post(L, 'stone', x, d, 1.9);
     fisherman(L, 17.5, d, 'captain', { act: 'walk', range: [16.15 + 0.54, 18.85 - 0.54] });
     fisherman(L, 20.5, d, 'deckhand', { act: 'read' });
@@ -473,7 +477,7 @@ export const LEVELS = [
       fisherman(L, 20.6, top, 'captain', { act: 'read' });
     });
     const d = dock(L, 24, 29, 1.4);
-    nets(L, 24.4, 26.4, d, { h: 2.8, drop: 1.8 });
+    nets(L, 24.4, 26.4, d, { h: 2.8 });
     shack(L, 27.8, d, { w: 2, roofed: true, act: 'nap' });
   } },
   // 30. The grand harbour: a boat, a caster, the lookout and its ladder,

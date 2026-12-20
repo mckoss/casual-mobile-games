@@ -123,35 +123,35 @@ first aim lands with a practised / shaky hand.
 | 4 | High and Low * | 4 | 2 | 33 | **22** | 16 | +6 | 94% | 100 100 88 88 | 36% | 42% | 100 / 98 | 1.5 | 3 |
 | 5 | The Tackle Shop | 5 | 3 | 42 | **21** | 24 | -3 | 97% | 100 100 100 88 | 40% | 38% | 98 / 85 | 1.6 | 7 |
 | 6 | The Long Wharf * | 5 | 3 | 61 | **27** | 19 | +8 | 94% | 100 100 100 75 | 36% | 26% | 85 / 55 | 2.8 | 7 |
-| 7 | The Captain | 5 | 1 | 34 | **32** | 26 | +5 | 94% | 100 100 100 75 | 40% | 7% | 88 / 40 | 1.5 | 3 |
+| 7 | The Captain | 5 | 1 | 34 | **32** | 26 | +6 | 94% | 100 100 100 75 | 40% | 7% | 88 / 40 | 1.5 | 3 |
 | 8 | Stone Roofs * | 5 | 3 | 48 | **32** | 22 | +10 | 91% | 100 100 100 63 | 21% | 28% | 100 / 80 | 2.5 | 7 |
 | 9 | The Boathouse * | 5 | 3 | 30 | **21** | 23 | -2 | 97% | 100 100 100 88 | 40% | 37% | 100 / 90 | 1.9 | 6 |
 | 10 | The Lighthouse | 4 | 2 | 27 | **26** | 31 | -5 | 91% | 100 100 88 75 | 34% | 38% | 85 / 68 | 2.0 | 3 |
 | 11 | Harbour Steps | 6 | 4 | 56 | **37** | 32 | +5 | 88% | 88 100 100 63 | 9% | 26% | 95 / 83 | 3.6 | 4 |
-| 12 | The Warehouse | 4 | 3 | 28 | **30** | 33 | -4 | 91% | 100 100 100 63 | 25% | 32% | 78 / 55 | 2.3 | 5 |
+| 12 | The Warehouse | 4 | 3 | 28 | **30** | 33 | -3 | 91% | 100 100 100 63 | 25% | 32% | 78 / 55 | 2.3 | 5 |
 | 13 | Watchtowers | 5 | 3 | 33 | **38** | 35 | +3 | 81% | 100 100 100 25 | 22% | 25% | 93 / 53 | 3.2 | 5 |
 | 14 | The Fish Market | 4 | 4 | 32 | **42** | 36 | +6 | 75% | 100 100 50 50 | 9% | 36% | 100 / 70 | 2.8 | 5 |
 | 15 | The Harbour | 5 | 4 | 34 | **38** | 38 | 0 | 84% | 100 100 88 50 | 5% | 35% | 90 / 83 | 3.9 | 4 |
 | 16 | Gone Fishing * | 4 | 2 | 44 | **28** | 33 | -5 | 94% | 100 100 100 75 | 33% | 24% | 100 / 68 | 2.0 | 3 |
 | 17 | Up the Ladder * | 3 | 3 | 31 | **31** | 34 | -3 | 88% | 100 100 88 63 | 26% | 32% | 100 / 75 | 1.8 | 4 |
-| 18 | The Rowing Boat * | 4 | 2 | 47 | **32** | 36 | -3 | 88% | 100 100 100 50 | 22% | 32% | 100 / 73 | 2.5 | 4 |
-| 19 | Drying Nets * | 4 | 2 | 28 | **40** | 37 | +3 | 81% | 100 88 88 50 | 13% | 25% | 65 / 45 | 2.8 | 3 |
-| 20 | The Crane * | 3 | 3 | 76 | **30** | 39 | -9 | 94% | 100 88 88 100 | 22% | 28% | 100 / 75 | 2.2 | 5 |
+| 18 | The Rowing Boat * | 4 | 2 | 47 | **32** | 36 | -4 | 88% | 100 100 100 50 | 22% | 32% | 100 / 73 | 2.5 | 4 |
+| 19 | Drying Nets * | 4 | 2 | 28 | **41** | 37 | +4 | 84% | 100 100 75 63 | 11% | 20% | 68 / 33 | 2.6 | 3 |
+| 20 | The Crane * | 3 | 3 | 76 | **35** | 39 | -4 | 84% | 100 88 75 75 | 19% | 31% | 90 / 68 | 2.2 | 4 |
 | 21 | Two Rods | 3 | 3 | 35 | **44** | 46 | -2 | 78% | 100 88 75 50 | 11% | 20% | 100 / 60 | 2.0 | 6 |
-| 22 | The Trawler | 3 | 3 | 33 | **53** | 47 | +5 | 66% | 88 88 63 25 | 6% | 22% | 98 / 68 | 2.2 | 4 |
+| 22 | The Trawler | 3 | 3 | 33 | **53** | 47 | +6 | 66% | 88 88 63 25 | 6% | 22% | 98 / 68 | 2.2 | 4 |
 | 23 | Winter Harbour * | 3 | 2 | 32 | **41** | 43 | -2 | 81% | 100 88 88 50 | 30% | 11% | 93 / 53 | 1.7 | 4 |
-| 24 | The Lookout | 3 | 3 | 31 | **44** | 50 | -7 | 75% | 100 100 75 25 | 8% | 31% | 100 / 88 | 1.8 | 5 |
-| 25 | The Net Loft * | 3 | 4 | 31 | **41** | 46 | -5 | 75% | 100 88 63 50 | 17% | 33% | 95 / 70 | 1.7 | 7 |
+| 24 | The Lookout | 3 | 3 | 31 | **44** | 50 | -6 | 75% | 100 100 75 25 | 8% | 31% | 100 / 88 | 1.8 | 5 |
+| 25 | The Net Loft * | 3 | 4 | 31 | **41** | 46 | -5 | 75% | 100 100 63 38 | 16% | 33% | 95 / 68 | 2.0 | 8 |
 | 26 | Harbour Ferry | 3 | 3 | 31 | **55** | 53 | +2 | 59% | 88 75 38 38 | 4% | 27% | 90 / 80 | 2.6 | 4 |
-| 27 | The Boatyard | 3 | 3 | 63 | **46** | 54 | -8 | 78% | 88 88 100 38 | 4% | 20% | 100 / 78 | 2.2 | 2 |
-| 28 | The Cannery | 4 | 5 | 39 | **57** | 56 | +1 | 59% | 88 88 50 13 | 3% | 22% | 88 / 48 | 3.2 | 5 |
-| 29 | Regatta | 4 | 5 | 34 | **54** | 57 | -3 | 53% | 88 63 25 38 | 4% | 42% | 100 / 95 | 3.6 | 4 |
-| 30 | The Grand Harbour | 4 | 5 | 26 | **61** | 59 | +3 | 44% | 75 50 13 38 | 0% | 41% | 95 / 100 | 3.4 | 4 |
+| 27 | The Boatyard | 3 | 3 | 63 | **53** | 54 | -1 | 69% | 100 88 75 13 | 3% | 16% | 100 / 73 | 2.3 | 3 |
+| 28 | The Cannery | 4 | 5 | 39 | **46** | 56 | -10 | 78% | 100 100 75 38 | 2% | 23% | 85 / 57 | 3.3 | 5 |
+| 29 | Regatta | 4 | 5 | 34 | **55** | 57 | -2 | 53% | 63 50 50 50 | 2% | 42% | 100 / 93 | 3.6 | 4 |
+| 30 | The Grand Harbour | 4 | 5 | 26 | **54** | 59 | -5 | 56% | 100 50 38 38 | 0% | 41% | 98 / 90 | 3.2 | 4 |
 
-Off the line by 4.3 on average and 10 at worst (it was 14 and 42). By
-fives the difficulty now goes 21, 27, 37, 33, 44, 55 (it went 28, 40, 37,
+Off the line by 4.2 on average and 10 at worst (it was 14 and 42). By
+fives the difficulty now goes 21, 27, 37, 34, 44, 53 (it went 28, 40, 37,
 45, 32, 39); the rank correlation between a level's number and its
-difficulty is 0.89 (it was under 0.2).
+difficulty is 0.90 (it was under 0.2).
 
 ## What was wrong, and what was done
 
@@ -179,11 +179,15 @@ noticed by players):
   hit was nearly unreachable. On 20 and 27 the crane now stands at the far
   end, its jib reaching back over the roofs with the stone hanging in front
   of the shop -- where a flat shot hits it and it swings in through the
-  window.
+  window. The stone is a great block now, three times a clownfish's weight:
+  a pendulum that goes on swinging once it's hit, shoving through what it
+  meets; a fish that hits it with the swing swings it higher, one against
+  it checks it.
 - *The nets caught nothing.* Only a fish dropping in between the posts
   from above was netted; one flying at them from the beach hit the front
-  post and knocked the lot down. The nets now go right round their posts: a
-  fish flying at them from either side is caught, unless it's heavy or fast
+  post and knocked the lot down. The nets now hang to the deck and go right
+  round their posts: a fish flying at them from either side goes on past
+  the post and is caught in the nets between them, unless it's heavy or fast
   enough to rip through (an anglerfish, a puffer, a darting zip -- never a
   clownfish, however hard it's flung). Lob over, or rip.
 
@@ -198,11 +202,11 @@ noticed by players):
 | 11 | six fish for four; the captain's hut is wood |
 | 14, 15 | a fish fewer |
 | 16, 18 (casting, boats) | a fourth clownfish |
-| 19 (nets) | nets that catch; a second zip to rip them with |
-| 20 (the crane) | the crane moved behind; a man out in front; the puffer last |
+| 19 (nets) | nets that catch, hanging to the deck; a second zip to rip them with |
+| 20 (the crane) | the crane moved behind, its block a heavy pendulum; a man out in front; the puffer last |
 | 21 to 25 | three fish each; a stone hut on 21, a captain on 22, stone walls on 24 |
 | 26 | three fish; both boats' fishermen in cabins, one stone-topped |
-| 27 | the crane moved behind; three fish, no puffer (it shoved the lot off in one); stone walls downstairs |
+| 27 | the crane moved behind, its block a heavy pendulum; three fish, no puffer (it shoved the lot off in one); stone walls downstairs |
 | 28, 29 | four fish for five fishermen |
 | 30 | four fish for five; the man on the boat in a cabin; a captain in a stone hut |
 
@@ -212,15 +216,16 @@ noticed by players):
   levels; both tricks need a well-timed tap, which is exactly what a shaky
   hand hasn't got. They're no longer spikes (27 and 32, between 21 and 32),
   but they aren't dips either.
-- **20 and 27 are a little under** (-9, -8): with the crane out of the
-  way, the stone on its rope is a very good weapon.
+- **28 came out 10 under** on its last measuring (it was 1 over the time
+  before, with nothing in it changed but the nets hanging lower): within
+  what thirty-two games can tell, but the one to look at first.
 - **Fish to spare shrink as you go** -- about three spare on levels 5 to 9,
   one or less from 21 on -- so three stars (which need a fish to spare)
   get properly hard at the end.
-- **Variety held up**: every level but 27 has at least three ways in, and
-  the mix of flat, middling and lobbed first shots differs level to level.
-  27 has only two (flat or middling shots at the first man: everything's
-  under the jib) -- worth another look.
+- **Variety held up**: every level has at least three ways in, and the mix
+  of flat, middling and lobbed first shots differs level to level. 27 is
+  the narrowest (nearly all flat shots at the first man: everything's
+  under the jib).
 
 ## Changing a level
 

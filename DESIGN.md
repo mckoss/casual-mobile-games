@@ -824,9 +824,10 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     friction. Hole the hull ("SUNK!") and it goes, and everyone aboard
     goes in.
   - *Nets* (19) hung to dry between two posts catch a fish dropping into
-    them or flying at them from either side ("Netted!"): they go right
-    round their posts, so a fish is in them before it can knock a post
-    over. Lob one over them; or hit them hard enough -- more than `TEAR`'s
+    them or flying at them from either side ("Netted!"): they hang to
+    the deck and go right round their posts, so a fish coming at a post
+    goes on past it (it doesn't touch it) and is caught in the nets
+    themselves, between the posts. Lob one over them; or hit them hard enough -- more than `TEAR`'s
     push or speed: an anglerfish, a puffer, a darting zip, never a
     clownfish -- and the fish rips right through ("RIPPED!"), slowed,
     leaving rags (and may knock the post down behind them). From 25
@@ -834,8 +835,13 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     (`lift`), and catch nothing while they're down.
   - *The crane* (20): fixed on its own pier at the far end of the dock
     (in front, its tower would be a wall no flat shot gets past), its jib
-    reaching back over the roofs, a stone hanging off it on a rope in
-    front of the shop -- hit it and it swings into things.
+    reaching back over the roofs, a great stone block hanging off it on
+    a rope in front of the shop, three times a clownfish's weight
+    (`HUNG`). A fish sets it swinging, and it goes on swinging (hardly
+    damped), shoving through whatever it meets, while you aim the next
+    fish too -- which swings it higher if it hits with the swing, and
+    checks it if against. A shot is over when everything *else* is
+    still; a fisherman knocked in while you're aiming counts.
   - *Ice* (23): floats, light and very slippery.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.

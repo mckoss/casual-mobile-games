@@ -325,7 +325,14 @@ export class Play {
       if (allIn) this.wonAt ??= this.time;
       if (this.stillT > 0.4 || this.flyT > MAX_FLIGHT || (allIn && this.time - this.wonAt > 1.6)) this.shotOver();
     } else if (this.state !== 'done') {
-      this.yard.step(dt); // (floating things bob on)
+      this.yard.step(dt); // (floating things bob on; a crane's block swings on)
+      // (The last of them knocked in while you were aiming: that's it.)
+      if ((this.state === 'aim' || this.state === 'load') && this.yard.menLeft() === 0) {
+        if (this.loaded) this.queue.unshift({ kind: this.loaded.kind, k: 0, x: this.loaded.from, hop: 0 });
+        this.loaded = null;
+        this.pull = null;
+        return this.win();
+      }
     }
     this.effects = this.effects.filter((e) => this.tickEffect(e, dt));
     this.updateCamera(dt);
