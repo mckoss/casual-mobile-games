@@ -2904,6 +2904,15 @@ test('water lab: drag a beaker onto another to pour, and measure the amount aske
     await page.locator('.lvl[data-n="1"]').click();
     await page.waitForFunction(() => window.__water);
     assert.match(await page.locator('.wl-goal').textContent(), /Measure exactly \d+/);
+    // The lab's in 3D (a canvas of its own under the words); and the water
+    // in a glass tipped just a hair stands where it does upright -- the
+    // same volume, found by slicing the glass up.
+    assert.equal(await page.locator('canvas.wl-3d').count(), 1);
+    const tipped = await page.evaluate(() => {
+      const lab = window.__water.lab;
+      return lab.glasses.map((G) => [0.25, 0.5, 1].map((lvl) => lab.levelIn(G, 0, 0.004, lvl) - (lvl * G.H - G.H / 2)));
+    });
+    for (const d of tipped.flat()) assert.ok(Math.abs(d) < 1.5, JSON.stringify(tipped));
     // The first pour of a shortest solution, by really dragging a beaker.
     const { from, to } = await page.evaluate(async () => {
       const p = window.__water;
@@ -2917,6 +2926,15 @@ test('water lab: drag a beaker onto another to pour, and measure the amount aske
     await page.mouse.down();
     await page.mouse.move(...to, { steps: 10 });
     await page.mouse.up();
+    // (Tipped right over to pour, its water lies level in it: lower than
+    // the glass's own middle is high.)
+    await page.waitForFunction(() => window.__water.anim?.phase === 'pour');
+    const lying = await page.evaluate(() => {
+      const p = window.__water;
+      const G = p.lab.glasses[p.anim.i];
+      return { surface: G.plane.constant, middle: G.group.position.y, turn: G.group.rotation.z, H: G.H };
+    });
+    assert.ok(Math.abs(lying.turn) > 1.5 && Number.isFinite(lying.surface) && Math.abs(lying.surface - lying.middle) < lying.H, JSON.stringify(lying));
     await page.waitForFunction(() => window.__water.moves === 1 && !window.__water.anim);
     // The map of every way the water can go: you're one pour from the start,
     // and the shortest way on is drawn.

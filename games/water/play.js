@@ -10,10 +10,24 @@ const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export class Play {
-  constructor(canvas, level, hooks, { tip = '' } = {}) {
+  // Lab3D (lab3d.js), given, draws the lab in 3D on a canvas of its own
+  // under this one, which then has just the words on it (and without it,
+  // or where there's no WebGL, the whole lab, flat, as it was).
+  constructor(canvas, level, hooks, { tip = '', Lab3D = null } = {}) {
     this.tip = tip;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.lab = null;
+    if (Lab3D) {
+      const under = document.createElement('canvas');
+      under.className = 'board wl-3d';
+      try {
+        this.lab = new Lab3D(under);
+        canvas.before(under);
+      } catch {
+        this.lab = null; // (no WebGL here)
+      }
+    }
     this.level = level;
     this.hooks = hooks;
     this.vessels = level.caps.map((c, i) => vessel(level.shapes[i], c));
@@ -33,6 +47,8 @@ export class Play {
   destroy() {
     cancelAnimationFrame(this.raf);
     this.unbind?.();
+    this.lab?.destroy();
+    this.lab?.canvas.remove();
   }
 
   reset() {
@@ -79,7 +95,9 @@ export class Play {
     this.profW = this.side ? Math.min(W * 0.34, 340) : W;
     this.band = this.side ? Math.min(H * 0.62, 190) : Math.max(96, Math.min(H * 0.24, 160));
     // The bench, with room on it for the labels and the goal.
-    this.bench = H - Math.max(100, H * 0.2);
+    // (In 3D the front of a glass's foot comes below the line it stands
+    // on: a little more room under it.)
+    this.bench = H - Math.max(100, H * 0.2) - (this.lab ? 26 : 0);
     const top = this.side ? 18 : this.band + 16;
     const x0 = this.side ? this.profW + 8 : 0;
     const vw = W - x0;
@@ -108,6 +126,24 @@ export class Play {
       x += cells[i] + gap;
       return slot;
     });
+    this.lab?.layout(this);
+  }
+
+  // Where Professor Fizz is: the bottom of his coat, and how tall.
+  fizzAt() {
+    const size = this.side ? Math.min(this.band * 0.86, this.profW * 0.42) : this.band * 0.86;
+    return { x: size * 0.42, y: this.band + 4, size };
+  }
+
+  // How he is just now: talking, where he's looking, his mood.
+  fizzNow(time) {
+    const sp = this.speech || { text: '', t: 99, mood: 'happy' };
+    const speaking = sp.t < Math.min(2.6, 0.045 * sp.text.length);
+    const talk = speaking ? 0.5 + 0.5 * Math.sin(time * 19) : 0;
+    // Eyes on the beaker in hand (or the bench).
+    const held = this.anim ? this.anim.pose.x : this.held?.moved ? this.held.x : this.W * 0.6;
+    const look = Math.max(-1, Math.min(1, (held - this.fizzAt().x) / (this.W * 0.4)));
+    return { t: time, talk, look, mood: this.won ? 'joy' : sp.mood };
   }
 
   // Where a vessel is drawn: bottom-centre (x, y) and tilt (radians).
@@ -365,6 +401,17 @@ export class Play {
   draw(time) {
     const { ctx, dpr, W, H } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.lab) {
+      // The lab's in 3D, under this: here, just the words (and the hint).
+      ctx.clearRect(0, 0, W, H);
+      this.drawProfessorBand(time);
+      if (this.hint) this.drawHint(time);
+      for (const i of this.slots.keys()) this.drawLabel(i);
+      this.drawGoal();
+      this.drawNotes();
+      this.lab.frame(this, time);
+      return;
+    }
     // The lab: a tiled wall and a bench.
     const wall = ctx.createLinearGradient(0, 0, 0, this.bench);
     wall.addColorStop(0, '#16303f');
@@ -402,6 +449,12 @@ export class Play {
     for (const i of order) if (i !== moving) this.drawVessel(i, time);
     if (moving >= 0) this.drawVessel(moving, time);
     if (this.anim?.phase === 'pour') this.drawStream(time);
+    this.drawNotes();
+  }
+
+  // "Full!", "Empty!", and the sparks of a win.
+  drawNotes() {
+    const { ctx } = this;
     for (const n of this.notes) {
       const s = this.slots[n.i];
       ctx.globalAlpha = 1 - n.t;
@@ -421,19 +474,13 @@ export class Play {
 
   // Professor Fizz, top left, saying what he needs.
   drawProfessorBand(time) {
-    const { ctx, W } = this;
+    const { ctx } = this;
     const band = this.band;
-    const size = this.side ? Math.min(band * 0.86, this.profW * 0.42) : band * 0.86;
-    const px = size * 0.42;
+    const { x: px, size } = this.fizzAt();
     const sp = this.speech || { text: '', t: 99, mood: 'happy' };
-    const speaking = sp.t < Math.min(2.6, 0.045 * sp.text.length);
-    const talk = speaking ? 0.5 + 0.5 * Math.sin(time * 19) : 0;
-    // Eyes on the beaker in hand (or the bench).
-    const held = this.anim ? this.anim.pose.x : this.held?.moved ? this.held.x : W * 0.6;
-    const look = Math.max(-1, Math.min(1, (held - px) / (W * 0.4)));
-    drawProfessor(ctx, px, band + 4, size, { t: time, talk, look, mood: this.won ? 'joy' : sp.mood });
+    if (!this.lab) drawProfessor(ctx, px, band + 4, size, this.fizzNow(time));
     // Speech bubble
-    const x0 = px + size * 0.36;
+    const x0 = px + size * (this.lab ? 0.5 : 0.36);
     const x1 = this.profW - 10;
     const y0 = 10;
     const y1 = band - 8;
@@ -495,7 +542,7 @@ export class Play {
     }
     const w = ctx.measureText(text).width + 32;
     const h = size + 16;
-    const y = Math.min(H - h - 6, this.bench + 50);
+    const y = Math.min(H - h - 6, this.bench + 50 + (this.lab?.drop() ?? 0));
     const met = this.won;
     ctx.fillStyle = met ? '#1e7d32' : '#1f2140';
     ctx.beginPath();
@@ -510,11 +557,13 @@ export class Play {
   drawLabel(i) {
     const { ctx } = this;
     const s = this.slots[i];
-    // Shadow on the bench
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y + 3, s.w * 0.55, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (!this.lab) {
+      // Shadow on the bench
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 3, s.w * 0.55, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // How much is in it, and how much it holds: "3 of 8", as big as fits.
     const v = Math.round(this.shown(i));
     const goal = this.level.goal;
@@ -531,10 +580,12 @@ export class Play {
     ctx.textAlign = 'left';
     const x0 = s.x - total / 2;
     const head = `${v}`;
+    // (In 3D: clear of the front of the glass's foot.)
+    const y = Math.min(s.y + 12 + (this.lab?.drop() ?? 0), this.H - 82);
     ctx.fillStyle = good ? '#1e7d32' : '#1f2140';
-    ctx.fillText(head, x0, s.y + 12);
+    ctx.fillText(head, x0, y);
     ctx.fillStyle = '#3a4650';
-    ctx.fillText(` of ${this.level.caps[i]}`, x0 + ctx.measureText(head).width, s.y + 12);
+    ctx.fillText(` of ${this.level.caps[i]}`, x0 + ctx.measureText(head).width, y);
   }
 
   drawVessel(i, time) {
