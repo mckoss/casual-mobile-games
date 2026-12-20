@@ -731,8 +731,14 @@ back than the one before, and ten ball buddies a round take their turn.
   the panels and the floor, and off other buddies. The figures riding the
   conveyors are moved by their velocity (so a hit feels which way they're
   going); one that's hit turns into a real body and tumbles off the back of
-  its shelf, and comes back up later -- round from behind the curtain on a
-  looping row, popping back up on a rocking one. Fixed steps of 1/120 s.
+  its shelf, shrinks away, and is gone for the rest of the round. Fixed
+  steps of 1/120 s.
+- **A fixed supply:** the figures on the shelves at the start (eleven to
+  twenty of them) are all there are -- none come back. (They used to,
+  so the golden star came round again and again and the trick was to wait
+  for it.) Every one is worth going for, and there's always more than
+  ten buddies' worth and enough for three stars; knock them all down and
+  the round ends there, with buddies to spare.
 - **A hit:** the points float up off it, confetti bursts out, the booth's
   bulbs chase round faster, a pop and a ding; the score at the top bumps.
   Knock down more than one with the same buddy: 25 more for each after the
@@ -741,6 +747,12 @@ back than the one before, and ten ball buddies a round take their turn.
   and seven hits' worth (at what its rows are worth). Every round opens the
   next -- nothing's lost by missing. The cheer for three stars is Benji's
   Town's "yay".
+- **Your scoreboard** (`record`), a round each -- you against yourself:
+  your best five rounds (points, then figures down, with the date) and the
+  most figures you've ever knocked down in it, shown when the round's
+  over, your new one in red, with "New best score!" or "Most ever knocked
+  down!" when it is. Your best shows under the score while you play, and
+  on the round's tile on the round list. (Kept in localStorage, `scores`.)
 - **The booth:** a midnight-blue back wall painted with stars and a moon,
   red curtains at the sides, striped posts and a scalloped valance, light
   bulbs all round that chase, and a painted panel in front of each shelf;

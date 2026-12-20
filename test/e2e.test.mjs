@@ -4100,12 +4100,18 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
     const after = await page.evaluate(() => ({ score: window.__carnival.score, hud: document.querySelector('.cv-score b').textContent }));
     assert.ok(after.score > before, 'points');
     assert.equal(after.hud, String(after.score));
-    // It tumbles off (it's in the physics now), and comes back round later.
+    // It tumbles off (it's in the physics now) -- and it's gone for good.
     await page.waitForTimeout(600);
     assert.ok(await page.evaluate(() => {
       const f = window.__carnival.figs[window.__target];
       return f.body.type === 1 && (Math.abs(f.body.position.z - f.row.z) > 0.05 || f.body.position.y < f.row.y + f.cy - 0.05);
     }), 'knocked off');
+    await page.waitForFunction(() => window.__carnival.figs[window.__target].gone, null, { timeout: 5000 });
+    await page.waitForTimeout(1500);
+    assert.ok(await page.evaluate(() => {
+      const f = window.__carnival.figs[window.__target];
+      return f.gone && !f.up && !f.mesh.visible && !window.__carnival.world.bodies.includes(f.body);
+    }), 'never back');
     // The rest of the buddies, and the round's over: stars, and round 2 open.
     for (let k = 0; k < 8; k++) {
       await page.waitForFunction(() => window.__carnival.loaded?.state === 'pouch', null, { timeout: 10000 });
@@ -4119,7 +4125,32 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
     await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
     assert.ok(await page.locator('.dialog .stars i.on').count() >= 1);
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:carnival:progress'))).unlocked, 2);
-    await page.locator('[data-act=next]').click();
+    // The round's scoreboard: this round on it (the first, so a new best).
+    const final = await page.evaluate(() => window.__carnival.score);
+    const board = JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:carnival:scores')))[1];
+    assert.equal(board.runs.length, 1);
+    assert.equal(board.runs[0].score, final);
+    assert.equal(board.hits, await page.evaluate(() => window.__carnival.hits));
+    assert.equal(await page.locator('.dialog .cv-new').textContent(), 'New best score!');
+    assert.equal(await page.locator('.dialog .cv-scores .me b').textContent(), String(final));
+    // Again: the best shows while you play, and the scoreboard has two.
+    await page.locator('[data-act=replay]').click();
+    await page.waitForFunction(() => window.__carnival?.loaded?.state === 'pouch' && window.__carnival.shots === 0, null, { timeout: 30000 });
+    assert.equal(await page.locator('.cv-best').textContent(), `best ${final}`);
+    await page.evaluate(() => {
+      const P = window.__carnival;
+      P.freeze = true;
+      for (const f of P.figs) if (f.up) { f.up = false; P.queued.push({ fig: f, b: P.loaded }); }
+      P.loaded.body = { velocity: { x: 0, y: 0, z: -1 } };
+    });
+    // (Every figure down at once: the round ends there, with all ten left.)
+    await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 10000 });
+    assert.match(await page.locator('.dialog p').textContent(), /every figure knocked down with 10 buddies to spare/);
+    assert.equal(await page.locator('.dialog .cv-scores > span').count(), 2);
+    assert.equal(await page.locator('.dialog .cv-scores > span:first-child.me').count(), 1, 'all down: the new best');
+    await page.evaluate(() => (location.hash = '#/carnival'));
+    assert.match(await page.locator('.lvl[data-n="1"] .lvl-note').textContent(), /\d+ pts/);
+    await page.locator('.lvl[data-n="2"]').click();
     await page.waitForFunction(() => window.__carnival?.rd.n === 2 && window.__carnival.rd.rows.length === 3, null, { timeout: 30000 });
     // The calliope: a waltz on steam whistles, about as loud as the lift music.
     const loud = await page.evaluate(async () => {

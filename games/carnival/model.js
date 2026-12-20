@@ -176,3 +176,22 @@ export function stars(rd, score) {
 // Knocking more than one figure down with the same buddy: a bonus for each
 // after the first.
 export const COMBO = 25;
+
+// Each round's scoreboard -- you against yourself: your best few rounds
+// (points, then figures down) and the most figures you've ever knocked
+// down in it. `record` adds a round just played: where it came (0 for the
+// top, -1 for off the board), and whether it's a new best score or a new
+// most-knocked-down.
+export const TOP = 5;
+export function record(board, run) {
+  const was = board || { runs: [], hits: 0 };
+  const runs = [...was.runs, run]
+    .sort((a, b) => b.score - a.score || b.hits - a.hits || a.at - b.at)
+    .slice(0, TOP);
+  return {
+    board: { runs, hits: Math.max(was.hits, run.hits) },
+    rank: runs.indexOf(run),
+    best: run.score > 0 && run.score > (was.runs[0]?.score ?? 0),
+    most: run.hits > was.hits,
+  };
+}

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  round, figureX, figureVX, inView, launch, arc, shown, stars, par,
+  round, figureX, figureVX, inView, launch, arc, shown, stars, par, record, TOP, BUDDIES,
   ROWS, POUCH, G, SPAN, MIN_PULL, MAX_PULL, HIDE, GOLD,
 } from '../games/carnival/model.js';
 
@@ -109,4 +109,37 @@ test('stars: one for the round, two and three for a good score', () => {
   assert.equal(stars(rd, p.two - 1), 1);
   assert.equal(stars(rd, p.two), 2);
   assert.equal(stars(rd, p.three), 3);
+});
+
+test('a fixed supply: every round has more figures than buddies, and enough points on the shelves for three stars', () => {
+  for (let n = 1; n <= 30; n++) {
+    const rd = round(n);
+    const figs = rd.rows.flatMap((w) => w.figures);
+    assert.ok(figs.length > BUDDIES, `round ${n}: ${figs.length} figures`);
+    const all = figs.reduce((s, f) => s + f.value, 0);
+    assert.ok(all >= par(rd).three * 1.4, `round ${n}: ${all} on the shelves, ${par(rd).three} for three stars`);
+  }
+});
+
+test('scoreboard: the best few rounds by points, the most knocked down, and what counts as a new best', () => {
+  let r = record(undefined, { score: 0, hits: 0, at: 1 });
+  assert.equal(r.rank, 0);
+  assert.equal(r.best, false, 'nothing is not a best');
+  assert.equal(r.most, false);
+  r = record(r.board, { score: 80, hits: 5, at: 2 });
+  assert.deepEqual([r.rank, r.best, r.most], [0, true, true]);
+  r = record(r.board, { score: 120, hits: 4, at: 3 });
+  assert.deepEqual([r.rank, r.best, r.most], [0, true, false]);
+  assert.equal(r.board.hits, 5, 'the most knocked down stays, from another round');
+  // A tie with the best: not a new best, and the older one stays on top.
+  r = record(r.board, { score: 120, hits: 4, at: 4 });
+  assert.deepEqual([r.rank, r.best], [1, false]);
+  r = record(r.board, { score: 60, hits: 7, at: 5 });
+  assert.deepEqual([r.rank, r.best, r.most], [3, false, true]);
+  r = record(r.board, { score: 10, hits: 1, at: 6 });
+  assert.equal(r.board.runs.length, TOP);
+  r = record(r.board, { score: 5, hits: 1, at: 7 });
+  assert.equal(r.rank, -1, 'off the board');
+  assert.equal(r.board.runs.length, TOP);
+  assert.deepEqual(r.board.runs.map((x) => x.score), [120, 120, 80, 60, 10]);
 });

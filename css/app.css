@@ -1260,7 +1260,16 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 @keyframes cv-nudge { 50% { transform: translate(-50%, 6px); } }
 .cv-nogl { color: #fff; text-align: center; padding: 40px 24px; }
 .cv-final { font-size: 1.4em; color: #e63946; }
-@media (prefers-reduced-motion: reduce) { .cv-hint, .cv-score b.bump { animation: none; } }
+.cv-best { font-style: normal; font-size: 11px; color: #ffd60a; opacity: .9; margin-top: 1px; font-variant-numeric: tabular-nums; }
+.cv-new { display: block; margin: 10px auto 0; font-weight: 800; color: #3a0ca3; animation: cv-bump .6s ease-out .4s both; }
+.cv-scores { display: grid; grid-template-columns: auto auto auto auto; gap: 2px 14px; justify-content: center;
+  margin: 12px auto 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cv-scores span { display: contents; }
+.cv-scores i { font-style: normal; opacity: .7; text-align: right; }
+.cv-scores b { text-align: right; }
+.cv-scores .me > * { color: #e63946; opacity: 1; font-weight: 800; }
+.cv-most { display: block; font-size: 13px; opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .cv-hint, .cv-score b.bump, .cv-new { animation: none; } }
 
 /* Mad Fish: the beach and the docks, side on, with the score and the
    fishermen still dry over the top */

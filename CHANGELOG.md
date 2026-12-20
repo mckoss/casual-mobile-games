@@ -6,6 +6,16 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.139.0
+- Carnival Shoot-Out's figures don't come back once they're knocked down:
+  what's on the shelves at the start of a round is all there is (so no
+  more waiting for the golden star to come round again). Knock them all
+  down and the round's over, with buddies to spare.
+- A scoreboard for every round of Carnival Shoot-Out: your best five
+  scores and the most figures you've knocked down, shown at the end of
+  the round. Your best is under the score while you play, and on the
+  round list.
+
 ## 1.138.1
 - Color Me's baby mode forgives a baby's aim: a tap anywhere near a part
   that isn't coloured yet fills it -- on an outline, on a part already

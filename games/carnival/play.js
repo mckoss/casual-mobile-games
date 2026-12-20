@@ -6,7 +6,7 @@ import * as THREE from './lib/three.js';
 import * as CANNON from './lib/cannon.js';
 import {
   G, BUDDIES, BALL_R, POUCH, SPAN, CURTAIN, BACK, COMBO, MIN_PULL, MAX_PULL,
-  figureX, figureVX, inView, launch, arc, shown,
+  figureX, figureVX, launch, arc, shown,
 } from './model.js';
 import { buddy, pose, figure, figureBox, isSide, mat, BUDDY_COLORS } from './figures.js';
 
@@ -342,7 +342,7 @@ export class Play {
         const { half, cy } = figureBox(f.kind, row.scale);
         const body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: this.mFig, shape: new CANNON.Box(new CANNON.Vec3(...half)) });
         body.allowSleep = false;
-        const fig = { row, f, mesh, body, cy, up: true, downAt: 0, pop: 1 };
+        const fig = { row, f, mesh, body, cy, up: true, downAt: 0 };
         body.userData = { fig };
         this.world.addBody(body);
         this.figs.push(fig);
@@ -592,28 +592,24 @@ export class Play {
       this.world.step(STEP);
       while (this.queued.length) this.knock(this.queued.shift());
     }
-    // The figures: on the conveyor; or down, tumbling, and back once round
-    // behind the curtain (or, on a rocking row, popping back up after a bit).
+    // The figures: on the conveyor; or down, tumbling -- and gone for the
+    // rest of the round. (They used to come back round, so there was always
+    // another golden star coming: now what's on the shelves at the start is
+    // all there is.)
     for (const fig of this.figs) {
       const { mesh, body } = fig;
+      if (fig.gone) continue;
       if (!fig.up && this.clock - fig.downAt > 2.6) {
-        const x = figureX(fig.row, fig.f, this.t);
-        if (fig.row.mode === 'loop' ? !inView(x) : this.clock - fig.downAt > 3.4) {
-          body.type = CANNON.Body.KINEMATIC;
-          body.mass = 0;
-          body.updateMassProperties();
-          this.placeFig(fig, this.t);
-          fig.up = true;
-          fig.pop = fig.row.mode === 'loop' ? 1 : 0;
-          if (!fig.pop) this.hooks.sfx?.('drop');
-        }
+        fig.gone = true;
+        this.world.removeBody(body);
+        mesh.visible = false;
+        continue;
       }
-      if (fig.pop < 1) fig.pop = Math.min(1, fig.pop + dt * 4);
       mesh.position.set(body.position.x, body.position.y - fig.cy, body.position.z);
       mesh.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
-      // (A pop back up: from nothing, a little over-size, then settled.)
-      const p = fig.pop;
-      mesh.scale.setScalar(fig.row.scale * (p < 1 ? (Math.sin(p * 2.2) / Math.sin(2.2)) * (p > 0.7 ? 1.06 : 1) : 1));
+      // (Down: in its last moments, shrinking away to nothing.)
+      const left = fig.up ? 1 : Math.min(1, (2.6 - (this.clock - fig.downAt)) / 0.4);
+      mesh.scale.setScalar(fig.row.scale * Math.max(0.01, left));
       mesh.visible = (fig.up ? Math.abs(body.position.x) < CURTAIN + 0.6 : true) && body.position.y > -1;
       if (mesh.userData.flame) mesh.userData.flame.scale.y = 0.8 + Math.random() * 0.5;
     }
@@ -702,10 +698,13 @@ export class Play {
         }
       }
     }
-    // The round's over once every buddy's flown and come down.
-    if (!this.over && this.buddies.every((b) => b.state === 'gone')) {
+    // The round's over once every buddy's flown and come down -- or every
+    // figure's knocked down (and no buddy's still in the air).
+    const cleared = this.figs.every((f) => f.gone) && !this.buddies.some((b) => b.state === 'fly' || b.state === 'poof');
+    if (!this.over && (cleared || this.buddies.every((b) => b.state === 'gone'))) {
+      this.cleared = cleared;
       this.over = true;
-      this.hooks.onEnd?.({ score: this.score, hits: this.hits, shots: this.shots });
+      this.hooks.onEnd?.({ score: this.score, hits: this.hits, shots: this.shots, cleared, figures: this.figs.length });
     }
   }
 
