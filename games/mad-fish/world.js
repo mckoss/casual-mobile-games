@@ -144,6 +144,13 @@ export class Yard {
       const wm = contact.getWorldManifold(null);
       const a = contact.getFixtureA().getBody();
       const b = contact.getFixtureB().getBody();
+      // (A fish on its way into the nets goes past their post, not into it.)
+      const into = (u, o) => u?.kind === 'fish' && u.through && (o === u.through.a || o === u.through.b);
+      if (into(a.getUserData(), b.getUserData()) || into(b.getUserData(), a.getUserData())) {
+        contact.setEnabled(false);
+        contact.knock = 0;
+        return;
+      }
       let k = 0;
       for (const p of wm?.points || []) {
         const va = a.getLinearVelocityFromWorldPoint(p);
@@ -478,6 +485,7 @@ export class Yard {
     }
     for (const f of this.fish) {
       if (!f.alive) continue;
+      f.through = null;
       const q = f.body.getPosition();
       for (const t of this.things) {
         if (t.kind !== 'man' || !t.alive || t.stunned || t.line?.stage !== 'fly') continue;
@@ -494,12 +502,14 @@ export class Yard {
         if (!N.up || N.lift < 0.35) continue;
         const box = this.netBox(N);
         const v = f.body.getLinearVelocity();
-        // (The nets go right round their posts: a fish flying at them from
-        // either side is in them before it can knock a post over.)
+        // Between the posts -- or coming at them from either side, about
+        // to meet a post: the nets go right round their posts, so it goes
+        // on past the post (see `through`), into them.
         const side = 0.3 + f.r + Math.abs(v.x) * STEP + 0.05;
-        const between = q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1;
-        const round = q.x > box.x0 - side && q.x < box.x1 + side && q.y < box.y1 + f.r * 0.5;
-        if ((between || round) && q.y > box.y0 - f.r * 0.5) {
+        const within = q.y > box.y0 - f.r * 0.5;
+        const between = within && q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1;
+        const round = within && q.x > box.x0 - side && q.x < box.x1 + side && q.y < box.y1 + f.r * 0.5;
+        if (between || round) {
           f.at = { x: q.x, y: q.y };
           // Hit hard enough -- a heavy fish, or a fast one -- it rips
           // through, and slows down doing it.
@@ -508,6 +518,14 @@ export class Yard {
             N.up = false;
             f.body.setLinearVelocity(v.mul(0.6));
             this.hooks.onTear?.(f, N);
+            continue;
+          }
+          // Caught once it's well in between the posts (or dropping in, or
+          // out of puff); till then it's on its way in.
+          const m = Math.min(f.r * 0.6, (box.x1 - box.x0) / 2 - 0.05);
+          const inside = q.x > box.x0 + m && q.x < box.x1 - m && q.y < box.y1 + f.r * 0.5;
+          if (!inside && !(between && Math.abs(v.x) < Math.abs(v.y)) && v.length() > 2) {
+            f.through = N;
             continue;
           }
           f.netted = N;

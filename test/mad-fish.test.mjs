@@ -245,7 +245,9 @@ test('nets: a fish dropping into them, or flying at them from the side, is caugh
   for (let k = 0; k < 60; k++) y.step(1 / 60);
   assert.equal(netted.length, 2);
   assert.ok(netted[1] === f);
+  assert.ok(f.at.x > box.x0 + 0.2 && f.at.x < box.x1 - 0.2, `in the nets, past the post (${f.at.x.toFixed(2)}: ${box.x0.toFixed(2)} to ${box.x1.toFixed(2)})`);
   assert.equal(N.up, true, 'the posts still standing');
+  assert.ok(Math.abs(N.a.body.getAngle()) < 0.01 && Math.abs(N.b.body.getAngle()) < 0.01, 'not so much as nudged');
   // (As hard as a clownfish can go, even.)
   f = y.fling('bop', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 21.5, vy: 1 });
   for (let k = 0; k < 60; k++) y.step(1 / 60);
