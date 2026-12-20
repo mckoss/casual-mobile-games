@@ -16,7 +16,7 @@ const TOUCH = 0.8; // impulses this small don't hurt
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
 const JIB = 0.3; // a crane's jib, thick
-const TEAR = { push: 34, speed: 18 }; // a fish hitting a net this hard (kg m/s) or fast (m/s) rips through it
+const TEAR = { push: 46, speed: 24 }; // a fish hitting a net this hard (kg m/s) or fast (m/s) rips through it (a clownfish never does)
 
 // A walker's route as points (his middle, a hair above each floor), and
 // how far along it each one is.
@@ -493,11 +493,16 @@ export class Yard {
       for (const N of this.nets) {
         if (!N.up || N.lift < 0.35) continue;
         const box = this.netBox(N);
-        if (q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1 && q.y > box.y0 - f.r * 0.5) {
+        const v = f.body.getLinearVelocity();
+        // (The nets go right round their posts: a fish flying at them from
+        // either side is in them before it can knock a post over.)
+        const side = 0.3 + f.r + Math.abs(v.x) * STEP + 0.05;
+        const between = q.x > box.x0 - f.r * 0.5 && q.x < box.x1 + f.r * 0.5 && q.y < box.y1;
+        const round = q.x > box.x0 - side && q.x < box.x1 + side && q.y < box.y1 + f.r * 0.5;
+        if ((between || round) && q.y > box.y0 - f.r * 0.5) {
           f.at = { x: q.x, y: q.y };
           // Hit hard enough -- a heavy fish, or a fast one -- it rips
           // through, and slows down doing it.
-          const v = f.body.getLinearVelocity();
           if (f.body.getMass() * v.length() > TEAR.push || v.length() > TEAR.speed) {
             N.torn = true;
             N.up = false;

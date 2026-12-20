@@ -12,6 +12,7 @@ import {
 } from '../games/mad-fish/model.js';
 import { Yard } from '../games/mad-fish/world.js';
 import { solve, shotOf, play } from '../tools/mad-fish-solve.mjs';
+import { run, evaluate, difficulty, target, isNew } from '../tools/mad-fish-eval.mjs';
 
 const all = () => Array.from({ length: COUNT }, (_, i) => level(i + 1));
 
@@ -219,7 +220,7 @@ test('casting: the line flies out every so often, and catches a fish it meets --
   assert.equal(caught.length, 1);
 });
 
-test('nets: a fish dropping into them is caught -- until a post\'s knocked down; one going straight at them hits the post', () => {
+test('nets: a fish dropping into them, or flying at them from the side, is caught -- until a post\'s knocked down; one going at them hard rips through', () => {
   const netted = [];
   const y = new Yard(level(19), { onNet: (f) => netted.push(f) });
   const N = y.nets[0];
@@ -238,16 +239,28 @@ test('nets: a fish dropping into them is caught -- until a post\'s knocked down;
   assert.equal(netted.length, 1);
   assert.ok(f.body.getPosition().x > box.x1, 'clean over');
   y.drop(f);
-  // Straight at them: it hits the post, which goes over -- and down come
-  // the nets.
-  f = y.fling('zip', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 20, vy: 1 });
+  // Straight at them from the beach: caught too, before it can knock the
+  // post over (the nets go right round their posts).
+  f = y.fling('bop', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 12, vy: 1 });
+  for (let k = 0; k < 60; k++) y.step(1 / 60);
+  assert.equal(netted.length, 2);
+  assert.ok(netted[1] === f);
+  assert.equal(N.up, true, 'the posts still standing');
+  // (As hard as a clownfish can go, even.)
+  f = y.fling('bop', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 21.5, vy: 1 });
+  for (let k = 0; k < 60; k++) y.step(1 / 60);
+  assert.equal(netted.length, 3);
+  assert.equal(N.up, true);
+  // Straight at them, darting: it rips through, and knocks the post over.
+  f = y.fling('zip', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 30, vy: 1 });
   for (let k = 0; k < 90; k++) y.step(1 / 60);
-  assert.equal(netted.length, 1);
-  assert.equal(N.up, false, 'the post knocked down');
+  assert.equal(netted.length, 3);
+  assert.equal(N.up, false, 'torn, and the post knocked down');
+  assert.equal(N.stands, false);
   y.drop(f);
   f = lob();
   for (let k = 0; k < 30; k++) y.step(1 / 60);
-  assert.equal(netted.length, 1);
+  assert.equal(netted.length, 3);
 });
 
 test('nets: a heavy fish, or a fast one, rips right through them -- and they catch nothing more', () => {
@@ -257,11 +270,11 @@ test('nets: a heavy fish, or a fast one, rips right through them -- and they cat
   const box = y.netBox(N);
   y.step(1 / 60);
   // An anglerfish, dropping in: straight through, slowed.
-  const f = y.fling('dive', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 2, vy: -9 });
+  const f = y.fling('dive', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 2, vy: -13 });
   for (let k = 0; k < 30 && ev.length === 0; k++) y.step(1 / 60);
   assert.deepEqual(ev, ['tear']);
   assert.ok(N.torn && !N.up);
-  assert.ok(f.alive && f.body.getLinearVelocity().length() < 9);
+  assert.ok(f.alive && f.body.getLinearVelocity().length() < 10);
   y.drop(f);
   // Then a clownfish: through the hole.
   y.fling('bop', { x: box.x0 + 0.8, y: box.y1 + 1.2, vx: 1, vy: -3 });
@@ -444,4 +457,22 @@ test('stars: one for every fisherman in, more for a good score, three needs a fi
     assert.equal(stars(L, p.two), 2);
     assert.equal(stars(L, p.three), 3);
   }
+});
+
+test('how hard: the evaluator plays by the game\'s rules, scores 0 to 100, and aims the levels up a line with a dip for each new thing', () => {
+  // A good first shot on level 1 wins it, with two fish to spare (and three stars).
+  const r = run(level(1), [{ angle: 12, p: 0.75, tap: null }]);
+  assert.ok(r.won && r.used === 1 && r.stars === 3, JSON.stringify(r));
+  assert.equal(run(level(1), [{ angle: 60, p: 0.3, tap: null }]).left, 1, 'short: nobody in');
+  assert.equal(difficulty({ skill: 1, flail: 1, hit: 0.5 }), 0);
+  assert.equal(difficulty({ skill: 0, flail: 0, hit: 0 }), 100);
+  // The line: up all the way, but for a dip where there's a new fish or a tip.
+  const news = Array.from({ length: COUNT }, (_, i) => i + 1).filter(isNew);
+  assert.deepEqual(news, [4, 6, 8, 9, 16, 17, 18, 19, 20, 23, 25]);
+  for (let n = 2; n <= COUNT; n++) if (!isNew(n) && !isNew(n - 1)) assert.ok(target(n) > target(n - 1));
+  for (const n of news) if (!isNew(n - 1)) assert.ok(target(n) < target(n - 1), `level ${n}: a breather`);
+  assert.ok(target(COUNT) > target(1) + 30);
+  // The first level, roughly (a tenth of the usual games): easy.
+  const e = evaluate(1, 0.1);
+  assert.ok(e.D < 35 && e.skill > 0.7 && e.hit > 0.2, JSON.stringify({ D: e.D, skill: e.skill, hit: e.hit }));
 });
