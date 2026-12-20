@@ -10,6 +10,7 @@ import { printPictures, tidy as tidyPrint } from './print.js';
 import { Play } from './play.js';
 import { emojiURL } from '../benji/emoji.js';
 import { ICON } from '../../js/lib/campaign.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
 
 // The cheer: Benji's Town's "yay" (as in the Chopping Game).
 const YAY = new URL('../benji/sounds/yay.mp3', import.meta.url).href;
@@ -68,6 +69,14 @@ export function mount(root, ctx, sub) {
     play = null;
   }
 
+  // The whole screen (where the browser can), and back: so little fingers
+  // at the edges don't find the phone's own buttons and leave.
+  let unwatch = null;
+  function fullButton() {
+    unwatch?.();
+    unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
+  }
+
   function showGallery() {
     teardown();
     root.innerHTML = `
@@ -76,6 +85,7 @@ export function mount(root, ctx, sub) {
           <button class="icon-btn" data-act="home" aria-label="Home">${ICON.back}</button>
           <h2>Color Me</h2>
           <span class="pill">${done.size} / ${PICTURES.length}</span>
+          ${FULL_BUTTON}
           <button class="icon-btn" data-act="print" aria-label="Print pictures">${PRINTER}</button>
         </header>
         <header class="bar cm-bar-print">
@@ -94,6 +104,7 @@ export function mount(root, ctx, sub) {
         </div>
       </div>`;
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
+    fullButton();
     // Printing: the printer button, then a tick on each picture tapped, then
     // Print -- outlines to colour in, or (any of them coloured) the question
     // which.
@@ -171,9 +182,10 @@ export function mount(root, ctx, sub) {
     ctx.loadClip?.(YAY);
     root.innerHTML = `
       <div class="screen cm-screen">
-        <header class="bar">
+        <header class="bar cm-bar-draw">
           <button class="icon-btn" data-act="back" aria-label="All the pictures">${ICON.back}</button>
           <h2>Color Me</h2>
+          ${FULL_BUTTON}
           <button class="icon-btn" data-act="mode" aria-label="How to colour" aria-haspopup="menu"></button>
           <button class="icon-btn" data-act="lines" aria-label="Outlines round the parts" aria-pressed="true"></button>
           <button class="icon-btn" data-act="clear" aria-label="Start again">${AGAIN}</button>
@@ -200,6 +212,7 @@ export function mount(root, ctx, sub) {
       linesBtn.setAttribute('aria-pressed', String(lines));
     };
     showLines();
+    fullButton();
     // How to colour: the box of crayons, the magic crayon (no box: each
     // part its own colour) or baby mode (a tap fills a part). The button
     // shows the one you've got; tapped, the menu of all three.
@@ -404,6 +417,8 @@ export function mount(root, ctx, sub) {
     destroy: () => {
       teardown();
       tidyPrint();
+      unwatch?.();
+      exitFullscreen(); // (it was Color Me's whole screen, not the arcade's)
       document.removeEventListener('visibilitychange', hide);
     },
   };

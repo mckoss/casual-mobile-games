@@ -3738,8 +3738,19 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.locator('.cm-tile').first().waitFor();
     assert.equal(await page.locator('.cm-tile').count(), 100);
     assert.equal(await page.locator('.cm-tile.done').count(), 0);
+    // The whole screen, and back; it stays on from the page of pictures to
+    // a picture.
+    const full = page.locator('[data-act=full]:visible');
+    await full.click();
+    await page.waitForFunction(() => document.fullscreenElement);
+    assert.equal(await full.getAttribute('aria-label'), 'Leave full screen');
     await page.locator('.cm-tile[data-k="2"]').click();
     await page.waitForFunction(() => window.__colorme?.P);
+    assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement)), true);
+    assert.equal(await full.getAttribute('aria-pressed'), 'true');
+    await full.click();
+    await page.waitForFunction(() => !document.fullscreenElement);
+    assert.equal(await full.getAttribute('aria-label'), 'Full screen');
     // The crayons: the picture's own, big, then a few more, small; the eraser.
     const { own, more } = await page.evaluate(() => ({ own: window.__colorme.P.crayons.filter((c) => c.own).length, more: window.__colorme.P.crayons.filter((c) => !c.own).length }));
     assert.ok(own >= 3 && more >= 1 && more <= 4, `${own} + ${more}`);
@@ -4196,6 +4207,11 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
     assert.equal(await page.locator('.mf-tip').isVisible(), true, 'level 1: how to shoot');
+    // (The whole screen, and back.)
+    await page.locator('[data-act=full]').click();
+    await page.waitForFunction(() => document.fullscreenElement);
+    await page.locator('[data-act=full]').click();
+    await page.waitForFunction(() => !document.fullscreenElement);
     assert.equal(await page.locator('.mf-men i').count(), 1);
     // A real pull, back and a little down (a gentle one: it lands on the
     // beach), and let go.
