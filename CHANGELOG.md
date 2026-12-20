@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.141.0
+- Mad Fish: a pull starts at the slingshot. A press far away from it (or
+  on the score) no longer sends the fish off the wrong way.
+- Poke the score in Mad Fish and the fish in the slingshot hops up and
+  turns a backflip -- or, if there's no fish in it, the next one hops in
+  right away.
+
 ## 1.140.0
 - Carnival Shoot-Out's figures don't come back once they're knocked down:
   what's on the shelves at the start of a round is all there is (so no
