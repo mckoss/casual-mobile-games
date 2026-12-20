@@ -805,7 +805,8 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   down in the sea swim home.
 - **Shooting:** put a finger down at the slingshot -- or near it (`grab`
   in `play.js`: 45% of the screen's narrow way about the pouch, room for a
-  full pull on a phone held upright); a press anywhere else is no shot --
+  full pull on a phone held upright, and further still to its right: a
+  full pull and a bit, so there's the room to draw right back on an iPad); a press anywhere else is no shot --
   and pull back (`launch` in `model.js`): the further, the faster, up to a full pull at about 40% of
   the screen's narrow way; the pouch and the fish come back with it. A pull
   too small isn't a shot. A poke at the score (`poke`): the fish in the

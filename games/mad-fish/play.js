@@ -148,7 +148,7 @@ export class Play {
       if (this.pull && e.pointerId === this.pull.id) {
         const dx = e.clientX - this.pull.x0;
         const dy = e.clientY - this.pull.y0;
-        const R = Math.min(260, Math.max(120, Math.min(this.v.W, this.v.H) * 0.4));
+        const R = this.reach();
         this.pull.dx = dx;
         this.pull.dy = dy;
         this.pull.p = Math.min(1, Math.hypot(dx, dy) / R);
@@ -170,15 +170,25 @@ export class Play {
   }
 
   // Is that press (CSS pixels) on the slingshot, or near enough? Near
-  // enough is generous (on a phone held upright the pouch is at the edge
-  // of the screen, and a full pull needs the room to its right).
+  // enough is generous, and more so to the right of it: the pouch is at
+  // the left edge of an upright screen (a phone, an iPad), so a full pull
+  // back has to start well to the right of the fish to have the room.
   nearSling(x, y) {
     const at = this.screenOf(POUCH.x, POUCH.y);
-    return Math.hypot(x - at.x, y - at.y) <= this.grab();
+    const g = this.grab();
+    const dx = x - at.x;
+    const dy = y - at.y;
+    if (Math.hypot(dx, dy) <= g) return true;
+    return dx > 0 && dx <= Math.max(g, this.reach() * 1.3) && Math.abs(dy) <= g;
   }
 
   grab() {
     return Math.min(220, Math.max(130, Math.min(this.v.W, this.v.H) * 0.45));
+  }
+
+  // A full pull, in CSS pixels.
+  reach() {
+    return Math.min(260, Math.max(120, Math.min(this.v.W, this.v.H) * 0.4));
   }
 
   // A poke (the score, tapped): the fish in the pouch hops up, turns a
