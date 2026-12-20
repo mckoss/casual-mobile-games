@@ -4199,8 +4199,25 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     assert.equal(await page.locator('.mf-men i').count(), 1);
     // A real pull, back and a little down (a gentle one: it lands on the
     // beach), and let go.
-    const x0 = box.x + box.width * 0.3;
-    const y0 = box.y + box.height * 0.5;
+    // (A press far from the slingshot is no pull at all...
+    await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.25);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.85 - 45, box.y + box.height * 0.25 + 12, { steps: 3 });
+    assert.equal(await page.evaluate(() => window.__madfish.pull), null, 'a press far from the slingshot');
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'aim');
+    // ...and a poke at the score has the fish turn a backflip, back into
+    // the pouch.)
+    await page.locator('.mf-score').click();
+    assert.equal(await page.evaluate(() => typeof window.__madfish.loaded.flip), 'number');
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'aim');
+    const sling = await page.evaluate(() => {
+      const P = window.__madfish;
+      const at = P.pouchAt();
+      return P.screenOf(at.x, at.y);
+    });
+    const x0 = sling.x + 50;
+    const y0 = sling.y - 10;
     await page.mouse.move(x0, y0);
     await page.mouse.down();
     await page.mouse.move(x0 - 45, y0 + 12, { steps: 5 });
@@ -4239,6 +4256,11 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     await page.evaluate(() => window.__madfish.skipIntro());
     await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded?.kind === 'school', null, { timeout: 10000 });
     assert.match(await page.locator('.mf-tip').textContent(), /New fish: School/);
+    await page.evaluate(() => window.__madfish.shoot(-0.8, 0.6, 0.8));
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.__madfish.poke()), true);
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'load', 'no fish in the pouch: a poke and the next hops in');
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded?.kind === 'school', null, { timeout: 10000 });
     await page.evaluate(() => window.__madfish.shoot(-0.8, 0.6, 0.8));
     await page.waitForTimeout(300);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

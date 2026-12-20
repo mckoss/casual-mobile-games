@@ -9,6 +9,7 @@ import * as D from './draw.js';
 
 const SETTLED = 1.2; // (a shot is over once everything's still, this long after)
 const MAX_FLIGHT = 10;
+const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
 
 export class Play {
   constructor(canvas, L, hooks = {}) {
@@ -127,7 +128,9 @@ export class Play {
       }
       if (this.state === 'intro') return this.skipIntro();
       if (this.state === 'fly') return this.trick();
-      if (this.state === 'aim' && this.loaded) {
+      // A pull starts at the slingshot (a press anywhere else is no shot).
+      if (this.state === 'aim' && this.loaded && this.nearSling(e.clientX, e.clientY)) {
+        this.loaded.flip = null;
         this.pull = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, p: 0 };
         this.hooks.sfx?.('stick');
       }
@@ -164,6 +167,32 @@ export class Play {
     c.addEventListener('pointermove', this.onMove);
     c.addEventListener('pointerup', this.onUp);
     c.addEventListener('pointercancel', this.onUp);
+  }
+
+  // Is that press (CSS pixels) on the slingshot, or near enough? Near
+  // enough is generous (on a phone held upright the pouch is at the edge
+  // of the screen, and a full pull needs the room to its right).
+  nearSling(x, y) {
+    const at = this.screenOf(POUCH.x, POUCH.y);
+    return Math.hypot(x - at.x, y - at.y) <= this.grab();
+  }
+
+  grab() {
+    return Math.min(220, Math.max(130, Math.min(this.v.W, this.v.H) * 0.45));
+  }
+
+  // A poke (the score, tapped): the fish in the pouch hops up, turns a
+  // backflip and lands back in it; no fish in the pouch, and the next one
+  // hops in right now (whatever's still flying is done). False: nothing.
+  poke() {
+    if (this.state === 'intro') return this.skipIntro(), true;
+    if (this.state === 'fly' && this.queue.length) return this.shotOver(), true;
+    if (this.state !== 'aim' || !this.loaded || this.pull) return false;
+    if (this.loaded.flip != null && this.time - this.loaded.flip < FLIP) return false;
+    this.loaded.flip = this.time;
+    this.hooks.sfx?.('whoosh');
+    this.hooks.haptic?.(10);
+    return true;
   }
 
   skipIntro() {
@@ -507,7 +536,11 @@ export class Play {
       const x = k.from + (at.x - k.from) * s;
       const y = BEACH + r + (at.y - BEACH - r) * s + Math.sin(s * Math.PI) * 1.2;
       const dir = this.pull ? Math.atan2(-this.pull.dy, this.pull.dx) + Math.PI : 0;
-      D.fish(g, v, k.kind, x, y, r, this.pull ? dir : 0, t);
+      // (Poked: up, heels over head, and back down into the pouch.)
+      const u = k.flip == null ? 1 : (t - k.flip) / FLIP;
+      const up = u < 1 ? Math.sin(u * Math.PI) * 2.2 : 0;
+      const turn = u < 1 ? (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * Math.PI * 2 : 0;
+      D.fish(g, v, k.kind, x, y + up, r, this.pull ? dir : turn, t);
     }
     // The way the last one went, and the way this one will (the start of it).
     g.fillStyle = 'rgba(255,255,255,0.55)';
