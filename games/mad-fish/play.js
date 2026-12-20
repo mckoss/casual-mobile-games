@@ -265,14 +265,14 @@ export class Play {
   broke(t) {
     const pts = MATS[t.mat].points;
     this.score += pts;
-    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : t.mat === 'ice' ? ['#dff6ff', '#ffffff', '#a8dcf5'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
+    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : t.mat === 'ice' ? ['#dff6ff', '#ffffff', '#a8dcf5'] : t.mat === 'iron' ? ['#4a5260', '#20252d', '#8a93a3'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
     this.burst(t.at.x, t.at.y, t.mat === 'glass' || t.mat === 'ice' ? 16 : 10, colors, t.mat === 'glass' ? 4 : 3);
     if (t.piece.hull) {
       // A boat holed: down she goes.
       this.splash(t.at.x, WATER, 1.6);
       this.popup(t.at.x, WATER + 1.6, 'SUNK!', true);
     } else this.popup(t.at.x, t.at.y, `${pts}`, false);
-    this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' ? 'tile' : 'bump');
+    this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' || t.mat === 'iron' ? 'tile' : 'bump');
     this.hooks.onScore?.(this.score);
   }
 
@@ -501,7 +501,10 @@ export class Play {
     for (const th of this.yard.things) {
       if (th.rope && th.alive) {
         const c = th.rope.c;
-        D.rope(g, v, { x: c.x + c.dir * c.arm, y: c.base + c.h }, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
+        const hook = { x: c.x + c.dir * c.arm, y: c.base + c.h };
+        // (A boat's in a sling: a rope to each end of it.)
+        if (th.piece.slung) for (const e of [-0.42, 0.42]) D.rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
+        else D.rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
       }
     }
     for (const N of this.yard.nets) {

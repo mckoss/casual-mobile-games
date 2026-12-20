@@ -103,8 +103,9 @@ What a level *should* score (`target` in the tool): a straight line from
 18 at level 1 to 59 at level 30 -- about a point and a half a level --
 with a dip of 6 on any level that brings something new: a fish with a new
 trick (School on 4, Zip on 6, Dive on 8, Puff on 9) or a new thing in the
-harbour with a tip (casting 16, ladders 17, boats 18, nets 19, the crane
-20, ice 23, hoisted nets 25). On those levels the player is learning
+harbour with a tip (props 12, the sea wall 14, casting 16, ladders 17,
+boats 18, nets 19, the crane 20, the cradle 22, ice 23, hoisted nets 25,
+boats in slings 27). On those levels the player is learning
 what to do; doing it should be easy once they've seen it.
 
 ## Where the levels stand
@@ -209,6 +210,33 @@ noticed by players):
 | 27 | the crane moved behind, its block a heavy pendulum; three fish, no puffer (it shoved the lot off in one); stone walls downstairs |
 | 28, 29 | four fish for five fishermen |
 | 30 | four fish for five; the man on the boat in a cabin; a captain in a stone hut |
+
+## Harder to knock down (1.145.0)
+
+Up to here the only knob was the ration: a level got harder by giving
+fewer fish. From level 12 on the *buildings* now do some of the work --
+strong, with one weak point, or one thing sheltering another -- so a level
+takes a shot to open it and a shot to finish it, and the hard part is
+seeing where to hit:
+
+| Level | What's there now |
+|---|---|
+| 12 The Warehouse | a stone storey standing on wooden props (and three stone crates in front): knock the props out |
+| 13 Watchtowers | each tower has one stone leg and one wooden one, stone shacks on top; the captain's hut is stone |
+| 14 The Fish Market | a stone sea wall at the front of the dock: knock it down, or lob over it |
+| 15 The Harbour | the captain's stone hut stands on a stone table with wooden legs, a wooden shack on top of it |
+| 22 The Trawler | a crane with three blocks hung in a row, touching (a cradle): hit the first and the last flies out through the glass wall behind it |
+| 27 The Boatyard | off the crane's jib a stone block and two boats up in slings, a fisherman in each: swing the block and the boats bang together |
+| 28 The Cannery | the factory's front post is iron |
+| 30 The Grand Harbour | the captain's hut is iron |
+
+Iron is new: over four times as hard to break as stone, and only at the
+very end. Blocks hung in a row are half the weight of the crane's single
+block and bounce off each other, so a knock runs down the row. A boat in
+a sling hangs on two ropes and tips its fisherman out when it's hit hard.
+
+Each was then measured again and its fish adjusted until it sat on the
+line (the table above).
 
 ## What's left
 
