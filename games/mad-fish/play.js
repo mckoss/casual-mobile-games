@@ -131,7 +131,7 @@ export class Play {
       // A pull starts at the slingshot (a press anywhere else is no shot).
       if (this.state === 'aim' && this.loaded && this.nearSling(e.clientX, e.clientY)) {
         this.loaded.flip = null;
-        this.pull = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, p: 0 };
+        this.pull = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, p: 0, R: this.reach() };
         this.hooks.sfx?.('stick');
       }
     };
@@ -148,7 +148,7 @@ export class Play {
       if (this.pull && e.pointerId === this.pull.id) {
         const dx = e.clientX - this.pull.x0;
         const dy = e.clientY - this.pull.y0;
-        const R = this.reach();
+        const R = this.pull.R;
         this.pull.dx = dx;
         this.pull.dy = dy;
         this.pull.p = Math.min(1, Math.hypot(dx, dy) / R);
@@ -186,9 +186,12 @@ export class Play {
     return Math.min(220, Math.max(130, Math.min(this.v.W, this.v.H) * 0.45));
   }
 
-  // A full pull, in CSS pixels.
+  // A full pull, in CSS pixels: the finger goes half as far again as the
+  // pouch comes back on the screen (so the fish is drawn back nearly as
+  // far as the finger goes, and isn't under it) -- but never so short a
+  // way that there's no aiming it.
   reach() {
-    return Math.min(260, Math.max(120, Math.min(this.v.W, this.v.H) * 0.4));
+    return Math.min(260, Math.max(100, BAND * this.v.s * 1.5));
   }
 
   // A poke (the score, tapped): the fish in the pouch hops up, turns a
