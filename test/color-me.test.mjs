@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, sheets, PER_SHEET, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -273,4 +273,16 @@ test('color me: a colouring kept and brought back, just as it was -- on the same
   // Worked out another size: not.
   assert.equal(unpack(page(picture(100), 100), s), false);
   assert.equal(unpack(Q, null), false);
+});
+
+test('color me: printing -- eight to a sheet at most, laid out by how many', () => {
+  const shape = (c) => sheets(c).map((s) => [s.count, s.cols, s.rows]);
+  assert.equal(PER_SHEET, 8);
+  assert.deepEqual(shape(1), [[1, 1, 1]]);
+  assert.deepEqual(shape(2), [[2, 1, 2]]);
+  assert.deepEqual(shape(3), [[3, 2, 2]]);
+  assert.deepEqual(shape(6), [[6, 2, 3]]);
+  assert.deepEqual(shape(8), [[8, 2, 4]]);
+  assert.deepEqual(shape(11), [[8, 2, 4], [3, 2, 2]]);
+  assert.deepEqual(sheets(0), []);
 });

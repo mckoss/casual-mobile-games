@@ -479,6 +479,20 @@ export function unpack(P, s) {
   return true;
 }
 
+// Printing: up to eight pictures to a sheet of US Letter, more on more
+// sheets -- one picture the whole sheet, two one over the other, then two
+// across, as many rows as it takes.
+export const PER_SHEET = 8;
+export function sheets(count) {
+  const out = [];
+  for (let from = 0; from < count; from += PER_SHEET) {
+    const m = Math.min(PER_SHEET, count - from);
+    const [cols, rows] = m === 1 ? [1, 1] : m === 2 ? [1, 2] : [2, Math.ceil(m / 2)];
+    out.push({ from, count: m, cols, rows });
+  }
+  return out;
+}
+
 // Start again: a clean page.
 export function clear(P) {
   P.paint.fill(-1);

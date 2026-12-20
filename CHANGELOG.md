@@ -6,6 +6,16 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.137.0
+- Color Me: baby mode -- tap anywhere and the nearest part fills in with
+  its colour. The button at the top now opens a menu of the three ways to
+  colour: crayons, the magic crayon and baby mode (the baby's face).
+- Print: the printer button on the page of pictures, then tick the ones
+  you want -- outlines to colour in with real crayons, or as you've
+  coloured them. Up to eight to a sheet, each with its name.
+- The page of pictures has square tiles again on the iPad (coloured
+  pictures stretched them).
+
 ## 1.136.0
 - Color Me keeps every picture as you left it: open it again and carry on
   where you stopped, your colours and all. The page of pictures shows the
