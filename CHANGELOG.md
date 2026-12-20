@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.137.1
+- Color Me's baby mode forgives a baby's aim: a tap anywhere near a part
+  that isn't coloured yet fills it -- on an outline, on a part already
+  done, just off the picture. A tap right inside one fills that one.
+
 ## 1.137.0
 - Color Me: baby mode -- tap anywhere and the nearest part fills in with
   its colour. The button at the top now opens a menu of the three ways to

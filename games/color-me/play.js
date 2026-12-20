@@ -5,12 +5,14 @@
 // pinch to zoom in (and the brush gets finer) and move about; every
 // scribble can be undone, back to the start. (The crayons and the eraser
 // are buttons, outside: `pick(k)` picks one.)
-import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, BRUSH, ERASER } from './model.js';
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, babyPart, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
 export const ZOOM = 5; // (as far in as two fingers go)
 const UNDOS = 60; // (scribbles kept to undo)
+// Baby mode's reach round a tap, on the screen (CSS pixels).
+const BABY_REACH = 70;
 
 // The picture's pixels, n across: drawn from its SVG.
 export function pixels(ch, n) {
@@ -359,8 +361,15 @@ export class Play {
       if (fingers.size > 2 || pinch) return;
       const p = at(e);
       if (this.baby) {
-        const id = this.start(...p);
-        if (id >= 0) this.fill(id);
+        // (Generous: anywhere near a part still to colour -- a fingertip and
+        // a half on the screen, however far it's zoomed in.)
+        const [x, y] = this.toPic(...p);
+        const id = babyPart(this.P, x, y, Math.min(this.P.n * 0.2, (BABY_REACH * this.P.n) / this.vs));
+        if (id >= 0) {
+          const k = own(this.P, id);
+          if (k >= 0) this.k = k;
+          this.fill(id);
+        }
         return;
       }
       cur = { id: e.pointerId, p, part: this.start(...p), t0: this.t, moved: 0 };
