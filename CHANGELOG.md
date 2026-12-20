@@ -6,6 +6,14 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.144.0
+- Water Lab is in 3D: real round glassware on the bench, with the marks
+  etched round the glass and the gold line a ring right round it. Tip a
+  glass to pour and the water stays level in it, and runs out in a stream.
+- Professor Fizz is in 3D too -- the same hair, aviator glasses, moustache
+  and lab coat -- at a hatch in the lab wall. He turns his head to watch
+  the glass you're pouring.
+
 ## 1.143.0
 - Carnival Shoot-Out on an iPad (or a phone on its side): the slingshot
   and the buddies at it are all on the screen, not cut off at the bottom.
