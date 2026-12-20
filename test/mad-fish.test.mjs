@@ -245,22 +245,33 @@ test('nets: a fish dropping into them, or flying at them from the side, is caugh
   for (let k = 0; k < 60; k++) y.step(1 / 60);
   assert.equal(netted.length, 2);
   assert.ok(netted[1] === f);
+  assert.ok(f.at.x > box.x0 + 0.2 && f.at.x < box.x1 - 0.2, `in the nets, past the post (${f.at.x.toFixed(2)}: ${box.x0.toFixed(2)} to ${box.x1.toFixed(2)})`);
   assert.equal(N.up, true, 'the posts still standing');
+  assert.ok(Math.abs(N.a.body.getAngle()) < 0.01 && Math.abs(N.b.body.getAngle()) < 0.01, 'not so much as nudged');
   // (As hard as a clownfish can go, even.)
   f = y.fling('bop', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 21.5, vy: 1 });
   for (let k = 0; k < 60; k++) y.step(1 / 60);
   assert.equal(netted.length, 3);
   assert.equal(N.up, true);
+  // Low, along the deck, or clipping the post's top: caught all the same
+  // (the nets hang to the deck).
+  for (const h of [box.y0 + 0.5, box.y1 + 0.2]) {
+    f = y.fling('bop', { x: box.x0 - 3, y: h, vx: 14, vy: 0.5 });
+    for (let k = 0; k < 60; k++) y.step(1 / 60);
+    assert.ok(netted.at(-1) === f, `at ${h.toFixed(1)}`);
+    assert.equal(N.up, true);
+  }
+  assert.ok(box.y0 < N.a.body.getPosition().y - N.a.piece.h / 2 + 0.2, 'down to the deck');
   // Straight at them, darting: it rips through, and knocks the post over.
   f = y.fling('zip', { x: box.x0 - 3, y: (box.y0 + box.y1) / 2, vx: 30, vy: 1 });
   for (let k = 0; k < 90; k++) y.step(1 / 60);
-  assert.equal(netted.length, 3);
+  assert.equal(netted.length, 5);
   assert.equal(N.up, false, 'torn, and the post knocked down');
   assert.equal(N.stands, false);
   y.drop(f);
   f = lob();
   for (let k = 0; k < 30; k++) y.step(1 / 60);
-  assert.equal(netted.length, 3);
+  assert.equal(netted.length, 5);
 });
 
 test('nets: a heavy fish, or a fast one, rips right through them -- and they catch nothing more', () => {
@@ -356,6 +367,47 @@ test('the crane: a crate hanging off it on its rope swings when it\'s hit (and s
     assert.ok(Math.hypot(top().x - tip.x, top().y - tip.y) < c.rope + 0.05);
   }
   assert.ok(most > 0.6, `swung ${most.toFixed(2)}`);
+});
+
+test('the crane\'s block: several fish heavy; a fish sets it swinging, and it goes on swinging -- one with the swing swings it higher, one against checks it', () => {
+  const swing = (again) => {
+    const y = new Yard(level(20));
+    const load = y.things.find((t) => t.rope);
+    const fish = y.fling('bop', { x: -50, y: 30, vx: 0, vy: 0 });
+    assert.ok(load.body.getMass() > fish.body.getMass() * 2.5, 'a good deal heavier than a clownfish');
+    y.drop(fish);
+    const x0 = load.body.getPosition().x;
+    const off = () => load.body.getPosition().x - x0;
+    const knock = (dir) => load.body.applyLinearImpulse({ x: dir * load.body.getMass() * 1.5, y: 0 }, load.body.getPosition(), true);
+    knock(-1); // (out over the water, away from the shop)
+    const reach = (from, to) => {
+      let most = 0;
+      for (let k = from; k < to; k++) {
+        y.step(1 / 60);
+        if (k >= from) most = Math.max(most, -off());
+      }
+      return most;
+    };
+    const first = reach(0, 240);
+    assert.ok(first > 0.3, `swung ${first.toFixed(2)}`);
+    assert.ok(y.still(), 'the shot can end while it swings');
+    if (again) {
+      // The next knock, as it comes through the bottom of its swing.
+      let was = off();
+      for (let k = 0; k < 400; k++) {
+        y.step(1 / 60);
+        const now = off();
+        if (Math.abs(now) < 0.05 && Math.sign(now - was) === -1) break;
+        was = now;
+      }
+      knock(again); // (it's on its way out: -1 with the swing, 1 against)
+    }
+    return { first, later: reach(240, 1140) };
+  };
+  const alone = swing(0);
+  assert.ok(alone.later > alone.first * 0.6, `still swinging fifteen seconds on: ${alone.later.toFixed(2)} of ${alone.first.toFixed(2)}`);
+  assert.ok(swing(-1).later > alone.later * 1.3, 'with the swing: higher');
+  assert.ok(swing(1).later < alone.later * 0.7, 'against it: checked');
 });
 
 test('ice: floats, and slides', () => {

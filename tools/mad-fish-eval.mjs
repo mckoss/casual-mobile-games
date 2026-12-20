@@ -33,7 +33,7 @@ import { level, COUNT, POUCH, VMAX, BAND, G, MATS, FISHERMEN, SPARE, stars } fro
 import { Yard, STEP } from '../games/mad-fish/world.js';
 
 // Does anything on the level move by itself (so when you let go matters)?
-export const timed = (L) => L.boats.length > 0 || L.nets.some((n) => n.hoist) || L.fishermen.some((g) => g.cast || g.route);
+export const timed = (L) => L.boats.length > 0 || L.cranes.length > 0 || L.nets.some((n) => n.hoist) || L.fishermen.some((g) => g.cast || g.route);
 
 // A practised hand (one sigma): degrees of angle, a fraction of a full
 // pull, seconds on the tap and on letting go. The four hands are 0.5, 1, 2
@@ -111,6 +111,11 @@ export function run(L, shots) {
     const c = shots[k];
     const kind = L.fish[k];
     for (let t = 0; t < (c.wait ?? MIN_WAIT); t += STEP) y.step(STEP);
+    // (The last of them knocked in meanwhile, by a crane's block still swinging.)
+    if (y.menLeft() === 0) {
+      won = true;
+      break;
+    }
     const before = dunked.length;
     const f = y.fling(kind, launchOf(c));
     used++;

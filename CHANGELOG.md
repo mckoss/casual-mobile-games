@@ -6,7 +6,7 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
-## 1.139.0
+## 1.140.0
 - Carnival Shoot-Out's figures don't come back once they're knocked down:
   what's on the shelves at the start of a round is all there is (so no
   more waiting for the golden star to come round again). Knock them all
@@ -15,6 +15,15 @@ anything taken away (not internal fixes or renames along the way).
   scores and the most figures you've knocked down, shown at the end of
   the round. Your best is under the score while you play, and on the
   round list.
+
+## 1.139.0
+- Mad Fish: the crane's block is a great heavy stone now, and a real
+  pendulum. Hit it with a fish and it swings -- and goes on swinging,
+  shoving through whatever it meets, while you aim the next fish. Hit it
+  again with the swing and it swings higher; against it, and you check it.
+- A fish caught by the nets goes into the nets (it used to stop in the air
+  in front of the post), and the nets hang right down to the deck: no
+  slipping under them to knock a post over.
 
 ## 1.138.1
 - Color Me's baby mode forgives a baby's aim: a tap anywhere near a part
