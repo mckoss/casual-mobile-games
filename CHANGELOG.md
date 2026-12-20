@@ -6,6 +6,12 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.142.0
+- A full-screen button in Color Me and Mad Fish: the game takes the whole
+  screen, with none of the phone's own buttons at the edges for little
+  fingers to hit and leave by mistake. Tap it again to come back. (On
+  phones and tablets whose browser can go full screen: not an iPhone.)
+
 ## 1.141.0
 - Mad Fish: a pull starts at the slingshot. A press far away from it (or
   on the score) no longer sends the fish off the wrong way.
