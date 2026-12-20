@@ -78,7 +78,7 @@ export function mount(root, ctx, sub) {
         </header>
         <div class="stage"><canvas class="board mf-board"></canvas>
           <div class="mf-hud">
-            <div class="mf-score"><b>0</b><small>points</small></div>
+            <button type="button" class="mf-score" aria-label="Score"><b>0</b><small>points</small></button>
             <div class="mf-men">${L.fishermen.map((m) => `<i>${m.size === 'captain' ? CAPTAIN : MAN}</i>`).join('')}</div>
           </div>
           <div class="mf-tip" hidden></div>
@@ -133,6 +133,8 @@ export function mount(root, ctx, sub) {
       onEnd: (res) => ended(n, L, res),
     });
     tip.onclick = () => (tip.hidden = true);
+    // (A poke at the score: the fish does a backflip, or the next hops in.)
+    root.querySelector('.mf-score').onclick = () => play?.poke();
     // Handle for the end-to-end tests (test/e2e.test.mjs).
     window.__madfish = play;
 

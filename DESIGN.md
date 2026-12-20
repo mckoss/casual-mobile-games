@@ -796,10 +796,14 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   Each new fish comes with a card saying what it does, until you've used
   its trick. They're all a little mad: a cross brow, a scowl. Fish that come
   down in the sea swim home.
-- **Shooting:** put a finger down anywhere and pull back (`launch` in
-  `model.js`): the further, the faster, up to a full pull at about 40% of
+- **Shooting:** put a finger down at the slingshot -- or near it (`grab`
+  in `play.js`: 45% of the screen's narrow way about the pouch, room for a
+  full pull on a phone held upright); a press anywhere else is no shot --
+  and pull back (`launch` in `model.js`): the further, the faster, up to a full pull at about 40% of
   the screen's narrow way; the pouch and the fish come back with it. A pull
-  too small isn't a shot. While aiming, dots show the first part of the
+  too small isn't a shot. A poke at the score (`poke`): the fish in the
+  pouch hops up, turns a backflip and lands back in it; no fish in the
+  pouch, and the next hops in there and then. While aiming, dots show the first part of the
   arc (`shown`: under half of it), not where it comes down. Two fingers
   pinch to zoom and pan.
 - **The docks** are built by the level (`LEVELS`), from a few builders:
