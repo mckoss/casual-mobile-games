@@ -6,6 +6,20 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.138.0
+- Mad Fish gets harder steadily now, level by level, with a breather
+  whenever there's a new fish or something new in the harbour to learn:
+  more fish to spare early on, three or four for the last levels (where
+  there used to be seven).
+- Nets really catch: a fish flying at them from the side is netted (it
+  used to knock the post over), unless it's heavy or fast enough to rip
+  through -- an anglerfish, a puffer or a darting zip, never a clownfish.
+  Lob one over, or rip.
+- The cranes on levels 20 and 27 stand behind the docks, reaching over the
+  roofs: in front they were a wall no flat shot got past. The stone on the
+  rope now hangs where you can hit it -- and it swings in through the
+  window.
+
 ## 1.137.0
 - Color Me: baby mode -- tap anywhere and the nearest part fills in with
   its colour. The button at the top now opens a menu of the three ways to
