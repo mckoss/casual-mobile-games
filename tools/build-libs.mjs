@@ -12,15 +12,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const LIBS = [
-  { game: 'carnival', ns: 'THREE', pkg: 'three', version: '0.187.0', out: 'three.js' },
+  { game: 'carnival', also: ['water'], ns: 'THREE', pkg: 'three', version: '0.187.0', out: 'three.js' }, // (Water Lab uses carnival's)
   { game: 'carnival', ns: 'CANNON', pkg: 'cannon-es', version: '0.20.0', out: 'cannon.js' },
   { game: 'mad-fish', ns: 'PL', pkg: 'planck', version: '1.4.2', out: 'planck.js' },
 ];
 const ESBUILD = '0.25.12';
 const root = new URL('..', import.meta.url).pathname;
-const names = (game, ns) => {
-  const dir = join(root, 'games', game);
-  const src = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
+const names = (games, ns) => {
+  const src = games.flatMap((game) => {
+    const dir = join(root, 'games', game);
+    return readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(dir, f), 'utf8'));
+  }).join('\n');
   return [...new Set([...src.matchAll(new RegExp(`\\b${ns}\\.([A-Za-z0-9_]+)`, 'g'))].map((m) => m[1]))].sort();
 };
 
@@ -28,8 +30,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'game-libs-'));
 try {
   const pkgs = LIBS.map((l) => `${l.pkg}@${l.version}`).join(' ');
   execSync(`npm init -y && npm install --no-audit --no-fund ${pkgs} esbuild@${ESBUILD}`, { cwd: tmp, stdio: 'ignore' });
-  for (const { game, ns, pkg, version, out } of LIBS) {
-    const used = names(game, ns);
+  for (const { game, also = [], ns, pkg, version, out } of LIBS) {
+    const used = names([game, ...also], ns);
     writeFileSync(join(tmp, `${game}-${out}`), `export { ${used.join(', ')} } from '${pkg}';\n`);
     const target = join(root, 'games', game, 'lib', out);
     execSync(`npx esbuild ${game}-${out} --bundle --format=esm --minify --legal-comments=none --outfile=${target}`, { cwd: tmp, stdio: 'ignore' });

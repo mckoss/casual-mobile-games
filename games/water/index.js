@@ -19,6 +19,7 @@ export function mount(root, ctx, sub) {
   const progress = loadProgress(ctx);
   const cache = new Map();
   let play = null;
+  let shown = 0;
   let onResize = null;
 
   const levelFor = (n) => {
@@ -27,6 +28,7 @@ export function mount(root, ctx, sub) {
   };
 
   function teardown() {
+    shown += 1;
     if (play) play.destroy();
     play = null;
     if (onResize) window.removeEventListener('resize', onResize);
@@ -44,8 +46,12 @@ export function mount(root, ctx, sub) {
     });
   }
 
-  function showPlay(n) {
+  async function showPlay(n) {
     teardown();
+    const me = (shown += 1);
+    // (The lab in 3D, where it'll load; flat, if not.)
+    const Lab3D = await import('./lab3d.js').then((m) => m.Lab3D, () => null);
+    if (me !== shown) return;
     const level = levelFor(n);
     root.innerHTML = `
       <div class="screen play-screen wl-screen">
@@ -74,7 +80,7 @@ export function mount(root, ctx, sub) {
         root.querySelector('[data-unit]').textContent = m === 1 ? 'pour' : 'pours';
       },
       onWin: (res) => setTimeout(() => win(n, res), 700),
-    }, { tip: TIPS[n] || '' });
+    }, { tip: TIPS[n] || '', Lab3D });
     // Handle for the end-to-end tests (test/e2e.test.mjs).
     window.__water = play;
     onResize = () => play?.resize();

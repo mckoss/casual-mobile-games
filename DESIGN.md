@@ -1128,6 +1128,22 @@ tells you what he needs and reacts as you go.
   tap a state to see its volumes and how far it is from the start and
   from solving.
 
+- **In 3D** (`lab3d.js`, with Carnival Shoot-Out's three.js): the bench,
+  the tiled wall, the glassware and Professor Fizz (`fizz3d.js`: the same
+  puppet, to the flat one's measurements, at a hatch in the wall). Each
+  glass is its profile from `shapes.js` turned into a solid, so it's the
+  shape its marks were worked out for; the marks are arcs etched round the
+  front of it, the gold line a ring right round. The water is the inside
+  of the glass cut off by a level plane -- tip the glass and the water
+  stays level in it, the same volume (found by slicing the tipped glass
+  into discs), and pours out in a stream. `play.js` still runs the game
+  and lays it out in screen pixels; the scene is in the same pixels, seen
+  from in front and above with the lens shifted rather than the camera
+  tilted, so anything on the plane through the middle of the glasses is
+  exactly where the flat game had it: touches, the labels and the speech
+  bubble (still drawn flat, on a canvas over the 3D one) need no
+  conversion. Where there's no WebGL the flat lab is drawn, as before.
+
 ## Tangram
 
 The classic Chinese puzzle: the seven pieces cut from a square -- two large
