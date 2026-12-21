@@ -29,8 +29,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { level, COUNT, POUCH, VMAX, BAND, G, MATS, FISHERMEN, SPARE, stars } from '../games/mad-fish/model.js';
+import { level, COUNT, POUCH, VMAX, BAND, G, MATS, FISHERMEN, SPARE, stars, aimWindow } from '../games/mad-fish/model.js';
 import { Yard, STEP } from '../games/mad-fish/world.js';
+import * as PL from '../games/mad-fish/lib/planck.js';
 
 // Does anything on the level move by itself (so when you let go matters)?
 export const timed = (L) => L.boats.length > 0 || L.cranes.length > 0 || L.nets.some((n) => n.hoist) || L.fishermen.some((g) => g.cast || g.route);
@@ -90,14 +91,67 @@ function reaches(L, kind, c) {
   return true;
 }
 
-// Plays the aims in order on a fresh copy of the level, as the game does: a
-// shot's over once everything's been still a moment (or after ten seconds,
-// or everyone's in).
+// A game saved between shots, and carried on from there: a fresh copy of
+// the level, everything put back where it was (moving as it was, as hurt
+// as it was), whatever broke gone. (Not bit for bit what playing it all
+// again gives -- a tall stack can come down a little differently -- but
+// near enough, and every shot is played only once.)
+const NOCOPY = new Set(['body', 'man', 'piece', 'rope', 'path', 'cast', 'blow', 'line', 'through', 'a', 'b', 'n']);
+function fields(o) {
+  const out = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (NOCOPY.has(k)) continue;
+    if (v == null || typeof v !== 'object') out[k] = v;
+    else if (!Array.isArray(v) && Object.values(v).every((x) => typeof x === 'number')) out[k] = { ...v };
+  }
+  return out;
+}
+function save(y) {
+  return {
+    time: y.time, acc: y.acc,
+    things: y.things.map((t) => ({
+      f: fields(t),
+      ...(t.alive ? { p: { ...t.body.getPosition() }, a: t.body.getAngle(), v: { ...t.body.getLinearVelocity() }, w: t.body.getAngularVelocity(), awake: t.body.isAwake() } : {}),
+    })),
+    nets: y.nets.map(fields),
+  };
+}
+function load(y, s) {
+  y.time = s.time;
+  y.acc = s.acc;
+  s.things.forEach((q, i) => {
+    const t = y.things[i];
+    if (!q.f.alive && t.alive) y.world.destroyBody(t.body);
+    Object.assign(t, q.f);
+    if (!q.f.alive) return;
+    t.body.setTransform(new PL.Vec2(q.p.x, q.p.y), q.a);
+    t.body.setLinearVelocity(new PL.Vec2(q.v.x, q.v.y));
+    t.body.setAngularVelocity(q.w);
+    t.body.setAwake(q.awake);
+  });
+  s.nets.forEach((q, i) => Object.assign(y.nets[i], q));
+}
+// Every game played so far (each level's own), by its shots.
+const SAVED = new WeakMap();
+const keyOf = (shots) => shots.map((c) => `${c.angle},${c.p},${c.tap},${c.wait}`).join('|');
+
+// Plays the aims in order, as the game does -- carrying on from the longest
+// start of them already played: a shot's over once everything's been still
+// a moment (or after ten seconds, or everyone's in).
 export function run(L, shots) {
-  let score = 0;
-  let broken = 0;
-  let caught = 0;
-  const dunked = [];
+  if (!SAVED.has(L)) SAVED.set(L, new Map());
+  const saved = SAVED.get(L);
+  let from = 0;
+  let base = null;
+  for (let k = shots.length; k > 0; k--) {
+    base = saved.get(keyOf(shots.slice(0, k)));
+    if (base) { from = k; break; }
+  }
+  if (base && (base.won || from === shots.length)) return base.result;
+  let score = base ? base.score : 0;
+  let broken = base ? base.broken : 0;
+  let caught = base ? base.caught : 0;
+  const dunked = base ? base.dunked.slice() : [];
   const y = new Yard(L, {
     onDunk: (t) => { dunked.push(L.fishermen.indexOf(t.man)); score += FISHERMEN[t.size].points; },
     onBreak: (t) => { broken++; score += MATS[t.mat].points; },
@@ -105,10 +159,23 @@ export function run(L, shots) {
     onCatch: () => caught++,
     onNet: () => caught++,
   });
+  if (base) load(y, base.snap);
   let won = false;
-  let used = 0;
-  const per = [];
-  for (let k = 0; k < shots.length && !won; k++) {
+  let used = base ? base.used : 0;
+  const per = base ? base.per.slice() : [];
+  const result = () => {
+    let total = score;
+    if (won) total += SPARE * (L.fish.length - used);
+    const men = y.things.filter((t) => t.kind === 'man' && t.alive);
+    return {
+      won, used, left: men.length, dunked: dunked.slice(), broken, score: total, per: per.slice(), caught,
+      hurt: men.reduce((s, t) => s + (t.max - t.hp) / t.max, 0),
+      men: men.map((t) => ({ x: t.body.getPosition().x, y: t.body.getPosition().y })),
+      stars: won ? stars(L, total) : 0,
+    };
+  };
+  if (!shots.length) return result();
+  for (let k = from; k < shots.length && !won; k++) {
     const c = shots[k];
     const kind = L.fish[k];
     for (let t = 0; t < (c.wait ?? MIN_WAIT); t += STEP) y.step(STEP);
@@ -136,23 +203,24 @@ export function run(L, shots) {
     y.fish.forEach((b) => y.drop(b));
     per.push(dunked.length - before);
     if (y.menLeft() === 0) won = true;
+    // (Saved, to carry on from next time.)
+    if (saved.size > 40000) saved.clear();
+    saved.set(keyOf(shots.slice(0, k + 1)), { won, used, score, broken, caught, dunked: dunked.slice(), per: per.slice(), snap: won ? null : save(y), result: result() });
   }
-  if (won) score += SPARE * (L.fish.length - used);
-  const men = y.things.filter((t) => t.kind === 'man' && t.alive);
-  return {
-    won, used, left: men.length, dunked, broken, score, per, caught,
-    hurt: men.reduce((s, t) => s + (t.max - t.hp) / t.max, 0),
-    men: men.map((t) => ({ x: t.body.getPosition().x, y: t.body.getPosition().y })),
-    stars: won ? stars(L, score) : 0,
-  };
+  return result();
 }
 // What a shot's worth to the player choosing: fishermen in, above all.
 const value = (r) => (r.won ? 500 : 0) + 1000 * r.dunked.length + 200 * r.hurt + 5 * r.broken;
 
 // --- aims to try
+// Anywhere at all -- of the level's useful angles (aimWindow: an aim that
+// can't touch anything, into the lighthouse or the sea, is no aim; a dive
+// can come down from over the top).
 function uniformAim(L, kind, u) {
+  const W = aimWindow(L) || { min: 0, max: 75 };
+  const [lo, hi] = kind === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, Math.min(W.max, 80)];
   for (let i = 0; i < 1000; i++) {
-    const c = { angle: u() * 75, p: 0.3 + u() * 0.7 };
+    const c = { angle: lo + u() * (hi - lo), p: 0.3 + u() * 0.7 };
     if (!reaches(L, kind, c)) continue;
     c.tap = kind === 'bop' || u() < 0.15 ? null : 0.15 + u() * (Math.min(arcOf(c).tw, 4) - 0.15);
     c.wait = MIN_WAIT + (timed(L) ? u() * WAIT_SPAN : 0);
@@ -303,6 +371,13 @@ export function evaluate(n, scale = 1, log = () => {}) {
       }
       if (r.won) wins++;
       trials.push({ m, won: r.won, used: r.used, left: r.left, stars: r.stars });
+      // (Four games all won, or all lost: the rest would say the same --
+      // counted as played, the same again.)
+      if (i === 3 && T > 4 && (wins === 0 || wins === 4)) {
+        for (let k = 4; k < T; k++) trials.push({ ...trials.at(-1 - ((k - 4) % 4)) });
+        wins *= T / 4;
+        break;
+      }
     }
     out.hands[m] = wins / T;
     log(`level ${n}: hand x${m} won ${wins} of ${T} (${secs()} s)`);
