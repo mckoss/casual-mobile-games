@@ -234,7 +234,8 @@ function damages(L, angle, p) {
 }
 export function simWindow(L) {
   if (WINDOWS.has(L)) return WINDOWS.get(L);
-  const PULLS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  // (Every pull: past a rock, a full pull can sail clean over everything.)
+  const PULLS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
   const any = (angle) => PULLS.some((p) => reaches(L, 'bop', { angle, p }) && damages(L, angle, p));
   let lo = 0;
   while (lo < 85 && !any(lo)) lo++;
@@ -336,9 +337,9 @@ export function evaluate(n, scale = 1, log = () => {}) {
   log(`level ${n}: flailed (${secs()} s)`);
 
   // 2. The first shot's landscape: a sweep of the useful angles, 3 degrees
-  // apart, at every pull that gets there (the trick aimed at the nearest
+  // apart, at a full pull (the trick aimed at the nearest
   // fisherman; when to let go, for something moving, spread over the
-  // sweep) -- then a degree and a little pull either way of the best few.
+  // sweep) -- then a degree at a time either side of the two best peaks.
   const kind0 = L.fish[0];
   const pool = [];
   const men0 = run(L, []).men;
@@ -359,7 +360,7 @@ export function evaluate(n, scale = 1, log = () => {}) {
       return s;
     };
     for (let angle = lo; angle <= hi + 1e-9; angle += 3) {
-      for (let p = 0.3; p <= 1.0001; p += 0.1) if (shoot(angle, Math.min(1, p))) N++;
+      if (shoot(angle, 1)) N++;
     }
     const grid = pool.slice();
     const hits = grid.filter((s) => s.d.length);
@@ -374,14 +375,13 @@ export function evaluate(n, scale = 1, log = () => {}) {
     out.ways = Object.entries(tally).filter(([, k]) => k / hits.length >= 0.08).sort((a, b) => b[1] - a[1]).map(([w, k]) => [w, +(k / hits.length).toFixed(2)]);
     out.arcs = ['flat', 'mid', 'lob'].map((a) => +(hits.filter((s) => way(s).startsWith(a)).length / Math.max(1, hits.length)).toFixed(2));
     // (Then a degree at a time about the sweep's two best high points: an
-    // angle doing better than the angles 3 degrees either side, at its
-    // best pull -- and that pull a little either way.)
+    // angle doing better than the angles 3 degrees either side.)
     const best = new Map();
     for (const s of grid) if (!best.has(s.c.angle) || s.v > best.get(s.c.angle).v) best.set(s.c.angle, s);
     const angles = [...best.keys()].sort((a, b) => a - b);
     const peaks = angles.map((a) => best.get(a)).filter((s, i) => s.v > 0 && s.v >= (best.get(angles[i - 1])?.v ?? -1) && s.v >= (best.get(angles[i + 1])?.v ?? -1));
     for (const s of peaks.sort((a, b) => b.v - a.v).slice(0, 2)) {
-      for (const da of [-2, -1, 1, 2]) for (const dp of [-0.05, 0, 0.05]) shoot(s.c.angle + da, Math.min(1, Math.max(0.3, s.c.p + dp)));
+      for (const da of [-2, -1, 1, 2]) shoot(s.c.angle + da, 1);
     }
     out.firstShots = pool.length;
     out.window = W;
