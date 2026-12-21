@@ -827,6 +827,13 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   taller and busier as they go, two docks at different heights, more
   fishermen, a captain (big, navy, a white beard, tougher). The decking
   is tougher than the rest (`DECK`): the dock is the floor.
+- **Harder to knock down, not just fewer fish** (from 12): strong
+  buildings with one weak point, so a level takes a shot to open and a
+  shot to finish. The warehouse (12) has a stone storey standing on
+  wooden props; each watchtower (13) one stone leg and one wooden one;
+  the fish market (14) hides behind a stone sea wall -- knock it down or
+  lob over; the harbour's stone hut (15) stands on a table with wooden
+  legs. The tips say where to look the first time.
 - **The fishermen** are little people (`fisherman` in `draw.js`): boots
   and legs, a yellow oilskin (a captain's is a navy coat with brass buttons
   and a cap), a face, and a big sou'wester. Each is doing something
@@ -874,11 +881,22 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     fish too -- which swings it higher if it hits with the swing, and
     checks it if against. A shot is over when everything *else* is
     still; a fisherman knocked in while you're aiming counts.
+  - *A cradle* (22): three lighter blocks (`CRADLE`) hung off one jib in
+    a row, touching, and bouncy against each other (`CLACK`). Knock the
+    first and the knock goes down the row: the last flies out, through the
+    glass wall behind it. (`crane(..., { row })`: each block is its own
+    rope.)
+  - *Slings* (27): boats hauled out of the water, each hanging level from
+    the jib on two ropes with a fisherman standing in it (`sling`), in a
+    row after a stone block. Swing the block and the boats bang together
+    and tip their fishermen out.
   - *Ice* (23): floats, light and very slippery.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.
-- **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily)
-  and stone (sinks, heavy, hard to break). Every piece and fisherman has
+- **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily),
+  stone (sinks, heavy, hard to break) and, at the very end (28, 30), iron
+  (dark riveted plate: a fish won't break it at all -- go round, or over).
+  Every piece and fisherman has
   hit points -- scaled by size -- that a hard knock takes away (the push of
   a contact over a threshold, when the two were coming together fast
   enough: weight just resting doesn't count, so a tall stack doesn't crush

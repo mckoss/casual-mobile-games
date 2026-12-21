@@ -103,8 +103,9 @@ What a level *should* score (`target` in the tool): a straight line from
 18 at level 1 to 59 at level 30 -- about a point and a half a level --
 with a dip of 6 on any level that brings something new: a fish with a new
 trick (School on 4, Zip on 6, Dive on 8, Puff on 9) or a new thing in the
-harbour with a tip (casting 16, ladders 17, boats 18, nets 19, the crane
-20, ice 23, hoisted nets 25). On those levels the player is learning
+harbour with a tip (props 12, the sea wall 14, casting 16, ladders 17,
+boats 18, nets 19, the crane 20, the cradle 22, ice 23, hoisted nets 25,
+boats in slings 27). On those levels the player is learning
 what to do; doing it should be easy once they've seen it.
 
 ## Where the levels stand
@@ -123,35 +124,35 @@ first aim lands with a practised / shaky hand.
 | 4 | High and Low * | 4 | 2 | 33 | **22** | 16 | +6 | 94% | 100 100 88 88 | 36% | 42% | 100 / 98 | 1.5 | 3 |
 | 5 | The Tackle Shop | 5 | 3 | 42 | **21** | 24 | -3 | 97% | 100 100 100 88 | 40% | 38% | 98 / 85 | 1.6 | 7 |
 | 6 | The Long Wharf * | 5 | 3 | 61 | **27** | 19 | +8 | 94% | 100 100 100 75 | 36% | 26% | 85 / 55 | 2.8 | 7 |
-| 7 | The Captain | 5 | 1 | 34 | **32** | 26 | +6 | 94% | 100 100 100 75 | 40% | 7% | 88 / 40 | 1.5 | 3 |
+| 7 | The Captain | 5 | 1 | 34 | **32** | 26 | +5 | 94% | 100 100 100 75 | 40% | 7% | 88 / 40 | 1.5 | 3 |
 | 8 | Stone Roofs * | 5 | 3 | 48 | **32** | 22 | +10 | 91% | 100 100 100 63 | 21% | 28% | 100 / 80 | 2.5 | 7 |
 | 9 | The Boathouse * | 5 | 3 | 30 | **21** | 23 | -2 | 97% | 100 100 100 88 | 40% | 37% | 100 / 90 | 1.9 | 6 |
 | 10 | The Lighthouse | 4 | 2 | 27 | **26** | 31 | -5 | 91% | 100 100 88 75 | 34% | 38% | 85 / 68 | 2.0 | 3 |
 | 11 | Harbour Steps | 6 | 4 | 56 | **37** | 32 | +5 | 88% | 88 100 100 63 | 9% | 26% | 95 / 83 | 3.6 | 4 |
-| 12 | The Warehouse | 4 | 3 | 28 | **30** | 33 | -3 | 91% | 100 100 100 63 | 25% | 32% | 78 / 55 | 2.3 | 5 |
-| 13 | Watchtowers | 5 | 3 | 33 | **38** | 35 | +3 | 81% | 100 100 100 25 | 22% | 25% | 93 / 53 | 3.2 | 5 |
-| 14 | The Fish Market | 4 | 4 | 32 | **42** | 36 | +6 | 75% | 100 100 50 50 | 9% | 36% | 100 / 70 | 2.8 | 5 |
-| 15 | The Harbour | 5 | 4 | 34 | **38** | 38 | 0 | 84% | 100 100 88 50 | 5% | 35% | 90 / 83 | 3.9 | 4 |
+| 12 | The Warehouse * | 4 | 3 | 28 | **27** | 27 | 0 | 91% | 100 100 88 75 | 32% | 35% | 73 / 48 | 2.2 | 5 |
+| 13 | Watchtowers | 3 | 3 | 33 | **38** | 35 | +4 | 75% | 100 88 88 25 | 17% | 41% | 100 / 85 | 1.8 | 4 |
+| 14 | The Fish Market * | 5 | 4 | 32 | **39** | 30 | +8 | 78% | 100 100 75 38 | 7% | 43% | 93 / 75 | 3.4 | 7 |
+| 15 | The Harbour | 4 | 4 | 34 | **40** | 38 | +3 | 72% | 100 88 75 25 | 18% | 41% | 98 / 85 | 3.0 | 5 |
 | 16 | Gone Fishing * | 4 | 2 | 44 | **28** | 33 | -5 | 94% | 100 100 100 75 | 33% | 24% | 100 / 68 | 2.0 | 3 |
 | 17 | Up the Ladder * | 3 | 3 | 31 | **31** | 34 | -3 | 88% | 100 100 88 63 | 26% | 32% | 100 / 75 | 1.8 | 4 |
-| 18 | The Rowing Boat * | 4 | 2 | 47 | **32** | 36 | -4 | 88% | 100 100 100 50 | 22% | 32% | 100 / 73 | 2.5 | 4 |
-| 19 | Drying Nets * | 4 | 2 | 28 | **41** | 37 | +4 | 84% | 100 100 75 63 | 11% | 20% | 68 / 33 | 2.6 | 3 |
-| 20 | The Crane * | 3 | 3 | 76 | **35** | 39 | -4 | 84% | 100 88 75 75 | 19% | 31% | 90 / 68 | 2.2 | 4 |
+| 18 | The Rowing Boat * | 4 | 2 | 47 | **32** | 36 | -3 | 88% | 100 100 100 50 | 22% | 32% | 100 / 73 | 2.5 | 4 |
+| 19 | Drying Nets * | 4 | 2 | 28 | **41** | 37 | +3 | 84% | 100 100 75 63 | 11% | 20% | 68 / 33 | 2.6 | 3 |
+| 20 | The Crane * | 3 | 3 | 76 | **35** | 39 | -3 | 84% | 100 88 75 75 | 19% | 31% | 90 / 68 | 2.2 | 4 |
 | 21 | Two Rods | 3 | 3 | 35 | **44** | 46 | -2 | 78% | 100 88 75 50 | 11% | 20% | 100 / 60 | 2.0 | 6 |
-| 22 | The Trawler | 3 | 3 | 33 | **53** | 47 | +6 | 66% | 88 88 63 25 | 6% | 22% | 98 / 68 | 2.2 | 4 |
+| 22 | The Trawler * | 4 | 3 | 33 | **47** | 41 | +6 | 72% | 100 75 75 38 | 9% | 25% | 98 / 85 | 2.6 | 5 |
 | 23 | Winter Harbour * | 3 | 2 | 32 | **41** | 43 | -2 | 81% | 100 88 88 50 | 30% | 11% | 93 / 53 | 1.7 | 4 |
 | 24 | The Lookout | 3 | 3 | 31 | **44** | 50 | -6 | 75% | 100 100 75 25 | 8% | 31% | 100 / 88 | 1.8 | 5 |
 | 25 | The Net Loft * | 3 | 4 | 31 | **41** | 46 | -5 | 75% | 100 100 63 38 | 16% | 33% | 95 / 68 | 2.0 | 8 |
 | 26 | Harbour Ferry | 3 | 3 | 31 | **55** | 53 | +2 | 59% | 88 75 38 38 | 4% | 27% | 90 / 80 | 2.6 | 4 |
-| 27 | The Boatyard | 3 | 3 | 63 | **53** | 54 | -1 | 69% | 100 88 75 13 | 3% | 16% | 100 / 73 | 2.3 | 3 |
-| 28 | The Cannery | 4 | 5 | 39 | **46** | 56 | -10 | 78% | 100 100 75 38 | 2% | 23% | 85 / 57 | 3.3 | 5 |
+| 27 | The Boatyard * | 3 | 3 | 63 | **52** | 48 | +4 | 69% | 100 88 50 38 | 1% | 22% | 88 / 95 | 2.5 | 2 |
+| 28 | The Cannery | 4 | 5 | 39 | **57** | 56 | +1 | 59% | 100 88 25 25 | 2% | 22% | 88 / 60 | 3.2 | 5 |
 | 29 | Regatta | 4 | 5 | 34 | **55** | 57 | -2 | 53% | 63 50 50 50 | 2% | 42% | 100 / 93 | 3.6 | 4 |
-| 30 | The Grand Harbour | 4 | 5 | 26 | **54** | 59 | -5 | 56% | 100 50 38 38 | 0% | 41% | 98 / 90 | 3.2 | 4 |
+| 30 | The Grand Harbour | 4 | 5 | 26 | **57** | 59 | -2 | 50% | 75 75 38 13 | 0% | 43% | 100 / 98 | 3.4 | 4 |
 
-Off the line by 4.2 on average and 10 at worst (it was 14 and 42). By
-fives the difficulty now goes 21, 27, 37, 34, 44, 53 (it went 28, 40, 37,
+Off the line by 4.0 on average and 10 at worst (it was 14 and 42). By
+fives the difficulty now goes 21, 27, 36, 34, 43, 55 (it went 28, 40, 37,
 45, 32, 39); the rank correlation between a level's number and its
-difficulty is 0.90 (it was under 0.2).
+difficulty is 0.91 (it was under 0.2).
 
 ## What was wrong, and what was done
 
@@ -210,15 +211,42 @@ noticed by players):
 | 28, 29 | four fish for five fishermen |
 | 30 | four fish for five; the man on the boat in a cabin; a captain in a stone hut |
 
+## Harder to knock down (1.145.0)
+
+Up to here the only knob was the ration: a level got harder by giving
+fewer fish. From level 12 on the *buildings* now do some of the work --
+strong, with one weak point, or one thing sheltering another -- so a level
+takes a shot to open it and a shot to finish it, and the hard part is
+seeing where to hit:
+
+| Level | What's there now |
+|---|---|
+| 12 The Warehouse | a stone storey standing on wooden props (and three stone crates in front): knock the props out |
+| 13 Watchtowers | each tower has one stone leg and one wooden one, stone shacks on top; the captain's hut is stone |
+| 14 The Fish Market | a stone sea wall at the front of the dock: knock it down, or lob over it; five fish, the puffer first (to blast the wall); the last hut plain wood with a deckhand |
+| 15 The Harbour | the captain's stone hut stands on a stone table with wooden legs, a wooden shack on top of it |
+| 22 The Trawler | a crane with three blocks hung in a row, touching (a cradle): hit the first and the last flies out through the glass wall behind it |
+| 27 The Boatyard | off the crane's jib a stone block and two boats up in slings, a fisherman in each: swing the block and the boats bang together |
+| 28 The Cannery | the factory's front post is iron |
+| 30 The Grand Harbour | the captain's hut is iron |
+
+Iron is new: over four times as hard to break as stone, and only at the
+very end. Blocks hung in a row are half the weight of the crane's single
+block and bounce off each other, so a knock runs down the row. A boat in
+a sling hangs on two ropes and tips its fisherman out when it's hit hard.
+
+Each was then measured again and its fish adjusted until it sat on the
+line (the table above): 13 and 15 a fish or two fewer, 22 a fourth fish.
+14 is the one still over (+8): a wall in front of four fishermen is hard
+however low it is, and it took a puffer as the opening fish to get it
+there.
+
 ## What's left
 
 - **6 and 8 are still a little over** (+8, +10). They are the Zip and Dive
   levels; both tricks need a well-timed tap, which is exactly what a shaky
   hand hasn't got. They're no longer spikes (27 and 32, between 21 and 32),
   but they aren't dips either.
-- **28 came out 10 under** on its last measuring (it was 1 over the time
-  before, with nothing in it changed but the nets hanging lower): within
-  what thirty-two games can tell, but the one to look at first.
 - **Fish to spare shrink as you go** -- about three spare on levels 5 to 9,
   one or less from 21 on -- so three stars (which need a fish to spare)
   get properly hard at the end.

@@ -26,6 +26,9 @@ export const MATS = {
   wood: { density: 0.7, friction: 0.7, restitution: 0.1, hp: 9, points: 50 },
   glass: { density: 1.3, friction: 0.2, restitution: 0.05, hp: 3.2, points: 30 },
   stone: { density: 2.4, friction: 0.8, restitution: 0.05, hp: 16, points: 80 },
+  // (Iron: far too strong to smash, and too heavy to shift much -- go
+  // round it, over it, or take away what it's standing on.)
+  iron: { density: 4, friction: 0.8, restitution: 0.02, hp: 70, points: 150 },
   // (Blocks of ice, in the winter harbour: they float, and slide.)
   ice: { density: 0.9, friction: 0.03, restitution: 0.05, hp: 5, points: 40 },
 };
@@ -52,7 +55,11 @@ export const ROD = { x: 1.5, y: 1.05 };
 export const CLIMB = 0.8; // up and down ladders, m/s
 export const BOB = 2.6; // a boat bobbing up and down, s
 export const DECK = 2.5;
-export const HUNG = 5; // how heavy what hangs off a crane is (water is 1)
+export const CLACK = 0.7; // how springy the blocks in a row off a crane are, one off the next
+export const HUNG = 5;
+// (Blocks hung in a row are lighter, so a fish sends them flying.)
+export const CRADLE = 2.5;
+export const SLUNG = 1.6; // ...and a boat up in a sling (a good deal lighter) // how heavy what hangs off a crane is (water is 1)
 export const SPARE = 1000; // for every fish not needed
 
 // The fish: round ones, tropical colours, each its own size (and weight)
@@ -179,12 +186,30 @@ function nets(L, x0, x1, base, { h = 2.8, drop = h, mat = 'wood', hoist = null }
 // the sea) with a great block hanging off the end on a rope, several times
 // a fish's weight (`HUNG`) -- a fish sets it swinging, and it goes on
 // swinging, through whatever's in its way; another fish with the swing
-// swings it higher, one against it checks it.
-function crane(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, load = 1.1, mat = 'stone' } = {}) {
-  const c = L.cranes.length;
-  L.cranes.push({ x, base, h, arm, dir, rope });
-  L.pieces.push({ ...piece(mat, x + dir * arm, base + h - rope - load / 2, load, load), hang: c, density: HUNG });
+// swings it higher, one against it checks it. With `row` there are that
+// many blocks, side by side along the jib from its end back towards the
+// tower, all but touching (and springy: `CLACK`): swing the end one and
+// it knocks the next, and that the next -- a Newton's cradle.
+function crane(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, load = 1.1, mat = 'stone', row = 1 } = {}) {
+  for (let k = 0; k < row; k++) {
+    const c = L.cranes.length;
+    const out = arm - k * (load + 0.1);
+    L.cranes.push({ x, base, h, arm: out, dir, rope });
+    L.pieces.push({ ...piece(mat, x + dir * out, base + h - rope - load / 2, load, load), hang: c, density: row > 1 ? CRADLE : HUNG, ...(row > 1 ? { bounce: CLACK } : {}) });
+  }
   return base + h;
+}
+// A boat up in a sling off a crane's jib (the crane at x, as `crane`),
+// hanging `arm` out, `w` long, a fisherman standing in it (if `size`):
+// set it swinging -- with a fish, or with whatever's hanging next to it --
+// and out he tips.
+function sling(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, w = 2.4, size = 'deckhand', act = 'tea', face = -1 } = {}) {
+  const c = L.cranes.length;
+  const top = base + h - rope;
+  L.cranes.push({ x, base, h, arm, dir, rope });
+  L.pieces.push({ ...piece('wood', x + dir * arm, top - 0.45, w, 0.9, 'hull'), hang: c, density: SLUNG, bounce: CLACK, slung: true });
+  if (size) fisherman(L, x + dir * arm, top, size, { act, face });
+  return top;
 }
 
 // Every level, low and simple to tall and many-sided: its fish (in the
@@ -282,12 +307,13 @@ export const LEVELS = [
     const e = dock(L, 19.8, 24.6, 3.6);
     shack(L, 22.2, e, { w: 2.8, h: 1.9, size: 'captain', roofed: true, act: 'spyglass' });
   } },
-  // 12. The warehouse: three storeys, wide.
-  { name: 'The Warehouse', fish: ['zip', 'school', 'dive', 'puff'], build(L) {
+  // 12. The warehouse: three storeys, wide -- and built the wrong way up:
+  // stone above, on wooden props below, behind a wall of stone crates.
+  { name: 'The Warehouse', fish: ['zip', 'school', 'dive', 'puff'], tip: 'Stone is hard to smash -- but look what it\'s <b>standing on</b>. Knock out the wooden props!', build(L) {
     const d = dock(L, 11.5, 25.9, 1.2);
     for (let k = 0; k < 3; k++) crate(L, 13.2, d + k * 0.7, 0.7, 'stone');
     let y = d;
-    for (const [mat, size, act] of [['stone', 'captain', 'walk'], ['wood', 'deckhand', 'sweep'], ['glass', 'deckhand', 'read']]) {
+    for (const [mat, size, act] of [['wood', 'captain', 'walk'], ['stone', 'deckhand', 'sweep'], ['glass', 'deckhand', 'read']]) {
       post(L, mat, 15, y, 1.9);
       post(L, mat, 18, y, 1.9);
       post(L, mat, 21, y, 1.9);
@@ -300,39 +326,43 @@ export const LEVELS = [
     roof(L, 'wood', 16.5, y, 3.4);
     roof(L, 'wood', 19.5, y, 3.4);
   } },
-  // 13. Two towers and a bridge between.
-  { name: 'Watchtowers', fish: ['bop', 'zip', 'dive', 'school', 'puff'], build(L) {
+  // 13. Two lookouts of stone, each up on a pair of legs -- a stone one
+  // in front, a wooden one behind it -- and the captain's hut between.
+  { name: 'Watchtowers', fish: ['zip', 'school', 'dive'], build(L) {
     const d = dock(L, 12, 24, 1.4);
-    let a = d;
-    let b = d;
-    for (const mat of ['stone', 'wood', 'glass']) {
-      a = shack(L, 14.5, a, { w: 2, h: 1.5, mat, top: 'wood', size: mat === 'wood' ? 'deckhand' : null, act: 'spyglass' });
-      b = shack(L, 21, b, { w: 2, h: 1.5, mat, top: 'wood', size: mat === 'stone' ? 'deckhand' : null, act: 'tea' });
+    for (const [x, act] of [[14.5, 'spyglass'], [21, 'tea']]) {
+      post(L, 'stone', x - 0.7, d, 2.4);
+      post(L, 'wood', x + 0.7, d, 2.4);
+      const y = plank(L, 'stone', x, d + 2.4, 2.4);
+      roof(L, 'wood', x, shack(L, x, y, { w: 2, h: 1.5, mat: 'stone', top: 'stone', act }), 2.4);
     }
-    roof(L, 'wood', 14.5, a, 2.4);
-    roof(L, 'wood', 21, b, 2.4);
-    shack(L, 17.75, d, { w: 3.2, h: 1.9, mat: 'wood', top: 'stone', size: 'captain', roofed: true, act: 'walk' });
+    shack(L, 17.75, d, { w: 3.2, h: 1.9, mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'walk' });
   } },
-  // 14. The fish market: stalls, crates, a clock tower.
-  { name: 'The Fish Market', fish: ['school', 'puff', 'zip', 'dive'], build(L) {
+  // 14. The fish market: stalls, crates, a clock tower -- behind a sea
+  // wall of stone blocks.
+  { name: 'The Fish Market', fish: ['puff', 'school', 'zip', 'dive', 'bop'], tip: 'A <b>sea wall</b>! Knock it down to get at them -- or lob a fish over the top.', build(L) {
     const d = dock(L, 11, 25, 1.2);
-    shack(L, 13, d, { h: 1.3, mat: 'glass', roofed: true, act: 'nap' });
-    crate(L, 15.2, d);
-    barrel(L, 15.2, d + 0.7);
+    L.pieces.push(piece('stone', 11.8, d + 0.55, 1.1, 1.1), piece('wood', 11.8, d + 1.5, 0.8, 0.8));
+    shack(L, 14, d, { h: 1.3, mat: 'glass', act: 'nap' });
+    crate(L, 16.1, d);
+    crate(L, 16.1, d + 0.7, 0.7, 'glass');
     let y = d;
-    ['stone', 'stone', 'wood', 'wood'].forEach((mat, k) => (y = shack(L, 18, y, { w: 2, h: 1.5, mat, top: 'wood', size: mat === 'wood' ? 'deckhand' : null, act: k === 2 ? 'read' : 'tea' })));
-    roof(L, 'stone', 18, y, 2.4);
-    shack(L, 21.6, d, { w: 2.8, h: 1.8, top: 'stone', size: 'captain', act: 'walk' });
-    crate(L, 24, d);
-    crate(L, 24, d + 0.7);
+    ['stone', 'stone', 'wood', 'wood'].forEach((mat, k) => (y = shack(L, 18.4, y, { w: 2, h: 1.5, mat, top: 'wood', size: mat === 'wood' ? 'deckhand' : null, act: k === 2 ? 'read' : 'tea' })));
+    roof(L, 'wood', 18.4, y, 2.4);
+    shack(L, 21.8, d, { w: 2.8, h: 1.8, act: 'walk' });
+    crate(L, 24.1, d);
+    crate(L, 24.1, d + 0.7);
   } },
-  // 15. The whole harbour: piers high and low, the lighthouse, the
-  // harbourmaster's house.
-  { name: 'The Harbour', fish: ['zip', 'school', 'dive', 'puff', 'bop'], build(L) {
+  // 15. The whole harbour: piers high and low, the lighthouse, and the
+  // harbourmaster's house of stone, up on wooden stilts.
+  { name: 'The Harbour', fish: ['zip', 'dive', 'puff', 'bop'], build(L) {
     const a = dock(L, 10.5, 15.3, 1);
     shack(L, 12.9, a, { mat: 'glass', roofed: true, act: 'walk' });
     const b = dock(L, 16.1, 20.9, 2.6);
-    const c = shack(L, 18.5, b, { w: 2.8, mat: 'stone', top: 'stone', size: 'captain', act: 'tea' });
+    post(L, 'wood', 17.4, b, 1.1);
+    post(L, 'wood', 19.6, b, 1.1);
+    const f = plank(L, 'stone', 18.5, b + 1.1, 3.2);
+    const c = shack(L, 18.5, f, { w: 2.8, mat: 'stone', top: 'stone', size: 'captain', act: 'tea' });
     shack(L, 18.5, c, { w: 2.8, h: 1.4, mat: 'wood', roofed: true, act: 'read' });
     const e = dock(L, 21.7, 26.5, 1.6);
     lighthouse(L, 24.1, e, 3);
@@ -392,13 +422,20 @@ export const LEVELS = [
     shack(L, 18.8, d, { mat: 'stone', top: 'stone', roofed: true, act: 'walk' });
   } },
   // 22. The trawler: a wheelhouse, and a fisherman casting off the back.
-  { name: 'The Trawler', fish: ['bop', 'dive', 'school'], build(L) {
+  // On the dock a crane with three blocks in a row: a cradle.
+  { name: 'The Trawler', fish: ['bop', 'dive', 'school', 'zip'], tip: 'Blocks in a <b>row</b>! Hit the first and the last one flies out -- crash!', build(L) {
     boat(L, 12.4, { w: 5, sway: 1.5, period: 11 }, (top) => {
       fisherman(L, 10.6, top, 'deckhand', { act: 'cast', reach: 3, period: 3.6 });
       shack(L, 13.4, top, { w: 2.2, h: 1.5, roofed: true, act: 'spyglass' });
     });
-    const d = dock(L, 17.6, 22.4, 1.2);
-    shack(L, 20, d, { roofed: true, top: 'stone', size: 'captain', act: 'tea' });
+    const d = dock(L, 18.6, 23.4, 1.2);
+    post(L, 'glass', 21 - 1.2 + T / 2, d, 1.6);
+    post(L, 'stone', 21 + 1.2 - T / 2, d, 1.6);
+    fisherman(L, 21, d, 'deckhand', { act: 'tea' });
+    roof(L, 'wood', 21, plank(L, 'stone', 21, d + 1.6, 2.6), 2.7);
+    // (Three blocks in a row off the crane, touching: knock the first and
+    // the last flies out -- through the glass.)
+    crane(L, 24.1, d, { h: 4.4, dir: -1, rope: 3.15, arm: 7.1, load: 0.9, row: 3 });
   } },
   // 23. The winter harbour: blocks of ice -- slippery, and they float.
   { name: 'Winter Harbour', fish: ['zip', 'puff', 'bop'], tip: '<b>Ice!</b> It slides -- and it floats.', build(L) {
@@ -440,15 +477,16 @@ export const LEVELS = [
     const d = dock(L, 22, 27, 1.4);
     lighthouse(L, 24.5, d, 2);
   } },
-  // 27. The boatyard: the crane (behind, again), a ladder up the side,
-  // two storeys.
-  { name: 'The Boatyard', fish: ['zip', 'bop', 'bop'], build(L) {
+  // 27. The boatyard: the crane (behind, again), and off its jib, in a
+  // row, a stone block and two boats up in slings, a fisherman in each --
+  // swing the block and the boats bang together.
+  { name: 'The Boatyard', fish: ['zip', 'bop', 'bop'], tip: 'Boats up in <b>slings</b>! Swing the block into them and they bang together...', build(L) {
     const d = dock(L, 12, 21.4, 1);
-    crane(L, 22.1, d, { h: 5.6, arm: 7.1, dir: -1, rope: 2, load: 1.2 });
-    const a = shack(L, 17.4, d, { w: 2.6, h: 1.8, mat: 'stone', act: 'tea' });
-    shack(L, 17.1, a, { w: 2, h: 1.6, mat: 'glass', roofed: true, act: 'nap' });
-    ladder(L, 19.15, d, a);
-    fisherman(L, 20.4, d, 'deckhand', { act: 'walk', route: [[20.9, d], [19.15, d], [19.15, a], [18.45, a]] });
+    const up = { h: 5.6, dir: -1, rope: 1.6 };
+    crane(L, 22.1, d, { ...up, arm: 9.9, load: 1.1 });
+    sling(L, 22.1, d, { ...up, arm: 7.85, act: 'spyglass' });
+    sling(L, 22.1, d, { ...up, arm: 5.25, act: 'nap' });
+    shack(L, 19.6, d, { w: 2.4, h: 1.8, mat: 'stone', size: 'captain', roofed: true, act: 'tea' });
   } },
   // 28. The cannery: nets, a caster at the end of the dock, a factory of
   // two bays with a terrace -- and a ladder up to it.
@@ -456,7 +494,8 @@ export const LEVELS = [
     const d = dock(L, 11, 25, 1.2);
     fisherman(L, 11.7, d, 'deckhand', { act: 'cast', reach: 4, period: 3.2 });
     nets(L, 12.6, 14.6, d, { h: 2.8 });
-    for (const x of [16, 19, 22]) post(L, 'stone', x, d, 1.9);
+    // (An iron wall at the front: no smashing through that.)
+    for (const x of [16, 19, 22]) post(L, x === 16 ? 'iron' : 'stone', x, d, 1.9);
     fisherman(L, 17.5, d, 'captain', { act: 'walk', range: [16.15 + 0.54, 18.85 - 0.54] });
     fisherman(L, 20.5, d, 'deckhand', { act: 'read' });
     const y = plank(L, 'wood', 17.42, d + 1.9, 3.14);
@@ -488,7 +527,7 @@ export const LEVELS = [
     });
     const d = dock(L, 13.5, 20, 1);
     fisherman(L, 14.2, d, 'deckhand', { act: 'cast', reach: 3.5, period: 3.4 });
-    const a = shack(L, 17.4, d, { h: 1.8, mat: 'stone', size: 'captain', act: 'read' });
+    const a = shack(L, 17.4, d, { h: 1.8, mat: 'iron', size: 'captain', act: 'read' });
     ladder(L, 19.05, d, a);
     fisherman(L, 19.6, d, 'deckhand', { act: 'walk', route: [[19.6, d], [19.05, d], [19.05, a], [16.6, a]] });
     const e = dock(L, 20.8, 27, 2.4);
