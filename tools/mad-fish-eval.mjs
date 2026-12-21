@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { level, COUNT, POUCH, VMAX, BAND, G, MATS, FISHERMEN, SPARE, stars, aimWindow } from '../games/mad-fish/model.js';
+import { level, COUNT, POUCH, VMAX, BAND, G, MATS, FISHERMEN, SPARE, stars } from '../games/mad-fish/model.js';
 import { Yard, STEP } from '../games/mad-fish/world.js';
 import * as PL from '../games/mad-fish/lib/planck.js';
 
@@ -213,12 +213,49 @@ export function run(L, shots) {
 const value = (r) => (r.won ? 500 : 0) + 1000 * r.dunked.length + 200 * r.hurt + 5 * r.broken;
 
 // --- aims to try
-// Anywhere at all -- of the level's useful angles (aimWindow: an aim that
-// can't touch anything, into the lighthouse or the sea, is no aim; a dive
-// can come down from over the top).
+// The level's useful angles, measured: a plain fish flung at every angle
+// (a degree apart) and every pull that gets there, on the game's own
+// physics -- the flattest and the steepest that do any damage at all (a
+// block cracked, a fisherman hurt), and 3 degrees more each way for slack.
+// Every other angle does nothing: into the sea, over the top, or into a
+// rock or a lighthouse that's in the way. { min, max } in degrees.
+const WINDOWS = new WeakMap();
+function damages(L, angle, p) {
+  let hit = false;
+  const y = new Yard(L, { onDunk: () => (hit = true), onBreak: () => (hit = true), onTear: () => (hit = true), onCatch: () => (hit = true), onNet: () => (hit = true) });
+  for (let t = 0; t < MIN_WAIT; t += STEP) y.step(STEP);
+  const hp = y.things.map((t) => t.hp);
+  y.fling('bop', launchOf({ angle, p }));
+  for (let t = 0, still = 0; t < 8 && still < 0.4 && !hit; t += STEP) {
+    y.step(STEP);
+    still = t > 1.2 && y.still() ? still + STEP : 0;
+  }
+  return hit || y.things.some((t, i) => !t.alive || t.hp < hp[i] - 1e-6);
+}
+export function simWindow(L) {
+  if (WINDOWS.has(L)) return WINDOWS.get(L);
+  const PULLS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const any = (angle) => PULLS.some((p) => reaches(L, 'bop', { angle, p }) && damages(L, angle, p));
+  let lo = 0;
+  while (lo < 85 && !any(lo)) lo++;
+  let hi = 85;
+  while (hi > lo && !any(hi)) hi--;
+  const w = { min: Math.max(0, lo - 3), max: Math.min(85, hi + 3) };
+  WINDOWS.set(L, w);
+  return w;
+}
+// Where in its flight to use a fish's trick, aimed at x: a dive over it,
+// the others some way short of it.
+function tapAt(kind, c, x) {
+  if (kind === 'bop') return null;
+  const back = kind === 'dive' ? 0.4 : kind === 'zip' ? 4 : kind === 'school' ? 3 : 2.5;
+  return Math.max(0.1, Math.min(arcOf(c).tw - 0.05, arcOf(c).tAt(x - back)));
+}
+// Anywhere at all, in the useful angles (a dive can come down from over
+// the top).
 function uniformAim(L, kind, u) {
-  const W = aimWindow(L) || { min: 0, max: 75 };
-  const [lo, hi] = kind === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, Math.min(W.max, 80)];
+  const W = simWindow(L);
+  const [lo, hi] = kind === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, W.max];
   for (let i = 0; i < 1000; i++) {
     const c = { angle: lo + u() * (hi - lo), p: 0.3 + u() * 0.7 };
     if (!reaches(L, kind, c)) continue;
@@ -298,33 +335,56 @@ export function evaluate(n, scale = 1, log = () => {}) {
   }
   log(`level ${n}: flailed (${secs()} s)`);
 
-  // 2. The first shot's landscape.
+  // 2. The first shot's landscape: a sweep of the useful angles, 3 degrees
+  // apart, at every pull that gets there (the trick aimed at the nearest
+  // fisherman; when to let go, for something moving, spread over the
+  // sweep) -- then a degree and a little pull either way of the best few.
   const kind0 = L.fish[0];
   const pool = [];
+  const men0 = run(L, []).men;
+  const nearest = Math.min(...men0.map((m) => m.x));
   {
-    const N = Math.round(400 * scale);
-    for (let i = 0; i < N; i++) {
-      const c = uniformAim(L, kind0, u);
+    const W = simWindow(L);
+    const [lo, hi] = kind0 === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, W.max];
+    let N = 0;
+    let k = 0;
+    const shoot = (angle, p) => {
+      const c = { angle, p };
+      if (!reaches(L, kind0, c)) return null;
+      c.tap = tapAt(kind0, c, nearest);
+      c.wait = MIN_WAIT + (timed(L) ? ((k++ * 0.618) % 1) * WAIT_SPAN : 0);
       const r = run(L, [c]);
-      pool.push({ c, v: value(r), d: r.dunked, won: r.won, caught: r.caught });
+      const s = { c, v: value(r), d: r.dunked, won: r.won, caught: r.caught };
+      pool.push(s);
+      return s;
+    };
+    for (let angle = lo; angle <= hi + 1e-9; angle += 3) {
+      for (let p = 0.3; p <= 1.0001; p += 0.1) { N++; shoot(angle, Math.min(1, p)); }
     }
-    const hits = pool.filter((s) => s.d.length);
+    const grid = pool.slice();
+    const hits = grid.filter((s) => s.d.length);
     out.hit = hits.length / N;
-    out.clear = pool.filter((s) => s.won).length / N;
-    out.caught = pool.filter((s) => s.caught).length / N;
-    out.each = L.fishermen.map((g, i) => pool.filter((s) => s.d.includes(i)).length / N);
+    out.clear = grid.filter((s) => s.won).length / N;
+    out.caught = grid.filter((s) => s.caught).length / N;
+    out.each = L.fishermen.map((g, i) => grid.filter((s) => s.d.includes(i)).length / N);
     // The ways in: which fisherman goes first, by a flat, middling or lobbed shot.
     const way = (s) => `${s.c.angle < 22 ? 'flat' : s.c.angle < 45 ? 'mid' : 'lob'}>${s.d[0] + 1}`;
     const tally = {};
     hits.forEach((s) => (tally[way(s)] = (tally[way(s)] || 0) + 1));
     out.ways = Object.entries(tally).filter(([, k]) => k / hits.length >= 0.08).sort((a, b) => b[1] - a[1]).map(([w, k]) => [w, +(k / hits.length).toFixed(2)]);
     out.arcs = ['flat', 'mid', 'lob'].map((a) => +(hits.filter((s) => way(s).startsWith(a)).length / Math.max(1, hits.length)).toFixed(2));
-  }
-  const men0 = run(L, []).men;
-  for (let i = 0; i < Math.round(300 * scale); i++) {
-    const c = targetedAim(L, kind0, men0, u);
-    const r = run(L, [c]);
-    pool.push({ c, v: value(r), d: r.dunked });
+    // (Then a degree at a time about the sweep's two best high points: an
+    // angle doing better than the angles 3 degrees either side, at its
+    // best pull -- and that pull a little either way.)
+    const best = new Map();
+    for (const s of grid) if (!best.has(s.c.angle) || s.v > best.get(s.c.angle).v) best.set(s.c.angle, s);
+    const angles = [...best.keys()].sort((a, b) => a - b);
+    const peaks = angles.map((a) => best.get(a)).filter((s, i) => s.v > 0 && s.v >= (best.get(angles[i - 1])?.v ?? -1) && s.v >= (best.get(angles[i + 1])?.v ?? -1));
+    for (const s of peaks.sort((a, b) => b.v - a.v).slice(0, 2)) {
+      for (const da of [-2, -1, 1, 2]) for (const dp of [-0.05, 0, 0.05]) shoot(s.c.angle + da, Math.min(1, Math.max(0.3, s.c.p + dp)));
+    }
+    out.firstShots = pool.length;
+    out.window = W;
   }
   log(`level ${n}: first shots (${secs()} s)`);
 
