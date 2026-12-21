@@ -3,7 +3,8 @@
 // the sea. A slingshot on the beach; pull back, aim, let go; tap while a
 // fish flies for its trick. Levels from a little jetty to the whole harbour.
 import { level, stars, par, COUNT, LEVELS, KINDS } from './model.js';
-import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen, canFullscreen, onFullscreenChange } from '../../js/lib/fullscreen.js';
+import { lockOrientation, unlockOrientation, currentOrientation } from '../../js/lib/orientation.js';
 import { ICON, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>';
@@ -17,6 +18,9 @@ const CRIES = {
   oy: new URL('./sounds/oy.mp3', import.meta.url).href,
 };
 const FIRST = {};
+// (A phone: played sideways. A tablet's big enough either way.)
+const isPhone = () => Math.min(screen.width, screen.height) < 600;
+const SKIP_AFTER = 3; // (failed goes at a level before it offers to skip it)
 LEVELS.forEach((d, i) => d.fish.forEach((k) => (FIRST[k] ??= i + 1)));
 
 export function mount(root, ctx, sub) {
@@ -91,6 +95,7 @@ export function mount(root, ctx, sub) {
             <div class="mf-men">${L.fishermen.map((m) => `<i>${m.size === 'captain' ? CAPTAIN : MAN}</i>`).join('')}</div>
           </div>
           <div class="mf-tip" hidden></div>
+          <button type="button" class="mf-turn" hidden><b>Turn your phone sideways</b><span></span></button>
         </div>
         <div class="dialog" hidden></div>
       </div>`;
@@ -153,6 +158,34 @@ export function mount(root, ctx, sub) {
     // edges to hit by mistake.)
     unwatch?.();
     unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
+    // On a phone, sideways -- and kept sideways where the phone lets us
+    // (the installed app, or the whole screen in the browser): a phone
+    // locked by hand locks upright. Where it can't be kept, a word to turn
+    // it (tap it away).
+    if (isPhone()) {
+      const turn = root.querySelector('.mf-turn');
+      turn.querySelector('span').textContent = canFullscreen() ? 'Then tap full screen up top to keep it that way.' : 'The harbour needs the width.';
+      let away = false;
+      turn.onclick = () => {
+        away = true;
+        turn.hidden = true;
+      };
+      const sideways = async () => {
+        // (Locked, it takes a moment to turn: then, whatever it said, go by
+        // which way up it is.)
+        if (await lockOrientation('landscape')) await new Promise((r) => setTimeout(r, 700));
+        if (me !== shown) return;
+        turn.hidden = away || currentOrientation() === 'landscape';
+      };
+      sideways();
+      const onTurn = () => sideways();
+      window.addEventListener('resize', onTurn);
+      const stop = onFullscreenChange(onTurn);
+      cleanup.push(() => {
+        window.removeEventListener('resize', onTurn);
+        stop();
+      });
+    }
     const musicBtn = root.querySelector('[data-act=music]');
     let musicOn = ctx.load('music', true);
     const music = () => {
@@ -191,17 +224,28 @@ export function mount(root, ctx, sub) {
   function ended(n, L, res) {
     const dlg = root.querySelector('.dialog');
     if (!dlg) return;
+    const fails = ctx.load('fails', {});
     if (!res.won) {
       ctx.track('level_fail', { level: n, left: res.left });
+      fails[n] = (fails[n] || 0) + 1;
+      ctx.save('fails', fails);
+      // Stuck? After a few goes, the next level can be had anyway (no
+      // stars for this one): better on to something new than in tears.
+      const skip = fails[n] >= SKIP_AFTER && n < COUNT;
       showDialog(dlg, ctx, {
         title: 'Out of fish!',
-        text: `${res.left} fisherm${res.left === 1 ? 'an' : 'en'} still dry. Have another go!`,
+        text: `${res.left} fisherm${res.left === 1 ? 'an' : 'en'} still dry. Have another go${skip ? ' -- or skip this one for now and come back to it later' : ''}!`,
         buttons: [
           { label: 'Levels', act: 'levels', run: () => ctx.back('#/mad-fish') },
+          ...(skip ? [{ label: 'Skip level', act: 'skip', run: () => skipped(n) }] : []),
           { label: 'Try again', act: 'retry', primary: true, run: () => showPlay(n) },
         ],
       });
       return;
+    }
+    if (fails[n]) {
+      delete fails[n];
+      ctx.save('fails', fails);
     }
     const got = stars(L, res.score);
     progress.complete(n, got);
@@ -222,6 +266,15 @@ export function mount(root, ctx, sub) {
     });
   }
 
+  // On to the next level without winning this one: it's unlocked, and this
+  // one stays there to come back to (no stars yet).
+  function skipped(n) {
+    ctx.track('level_skip', { level: n });
+    progress.data.unlocked = Math.max(progress.data.unlocked, n + 1);
+    ctx.save('progress', progress.data);
+    ctx.navigate(`#/mad-fish/${n + 1}`, { replace: true });
+  }
+
   function route(s) {
     const n = parseInt(s, 10);
     if (n >= 1 && n <= Math.min(COUNT, progress.data.unlocked)) showPlay(n);
@@ -234,6 +287,7 @@ export function mount(root, ctx, sub) {
     destroy: () => {
       teardown();
       unwatch?.();
+      unlockOrientation();
       exitFullscreen(); // (it was the game's whole screen, not the arcade's)
     },
   };

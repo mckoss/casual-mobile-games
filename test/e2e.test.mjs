@@ -4287,6 +4287,76 @@ test('the games for little ones take the whole screen and give it back: the Chop
   }
 });
 
+test('mad fish: on a phone it wants to be sideways -- held there where the phone lets it, and upright, a word to turn it (tapped away)', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    // (What the game asks of the phone.)
+    await page.addInitScript(() => {
+      window.__locks = [];
+      screen.orientation.lock = (kind) => (window.__locks.push(kind), Promise.reject(new DOMException('not here', 'NotSupportedError')));
+      localStorage.setItem('pocket-arcade:mad-fish:story', 'true');
+    });
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    await page.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+    const turn = page.locator('.mf-turn');
+    await turn.waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await turn.textContent(), /sideways/);
+    assert.ok((await page.evaluate(() => window.__locks)).includes('landscape'));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await turn.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await turn.waitFor({ state: 'visible', timeout: 5000 });
+    await turn.click();
+    await turn.waitFor({ state: 'hidden', timeout: 5000 });
+    await context.close();
+    // Not a phone (a tablet, a computer): no word about it.
+    const big = await browser.newPage({ viewport: { width: 800, height: 1000 } });
+    await big.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+    await big.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    await big.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+    await big.waitForTimeout(1000);
+    assert.equal(await big.locator('.mf-turn').isVisible(), false);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mad fish: stuck on a level -- after three goes out of fish, it offers to skip it, and the next one opens', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    const lose = async () => {
+      await page.waitForFunction(() => window.__madfish?.L.n === 1 && window.__madfish.state !== 'done', null, { timeout: 30000 });
+      // (Out of fish, as the game says it.)
+      await page.evaluate(() => window.__madfish.hooks.onEnd({ won: false, score: 0, left: 1 }));
+      await page.locator('.dialog:not([hidden]) h3').waitFor();
+      assert.match(await page.locator('.dialog h3').textContent(), /Out of fish/);
+    };
+    for (let k = 1; k <= 2; k++) {
+      await lose();
+      assert.equal(await page.locator('.dialog [data-act=skip]').count(), 0, `go ${k}: no skipping yet`);
+      await page.locator('.dialog [data-act=retry]').click();
+    }
+    await lose();
+    assert.equal(await page.locator('.dialog [data-act=skip]').count(), 1, 'the third go: skip it');
+    await page.locator('.dialog [data-act=skip]').click();
+    await page.waitForFunction(() => window.__madfish?.L.n === 2, null, { timeout: 30000 });
+    const progress = JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:progress')));
+    assert.equal(progress.unlocked, 2);
+    assert.equal(progress.stars[1], undefined, 'no stars for the one skipped');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

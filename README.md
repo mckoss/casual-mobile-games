@@ -196,7 +196,8 @@ redistribution, or recordings of a real child.
 
 Mad Fish's two cries (`games/mad-fish/sounds/oof.mp3` and `oy.mp3`) were
 recorded the same way, by `tools/mad-fish-voice.py`, in Edge's en-US-GuyNeural
-and en-GB-RyanNeural voices, with the same caveat.
+and en-GB-RyanNeural voices (the captain's then bent to a rising pitch), with
+the same caveat.
 
 Benji's Town's pictures of emoji (`games/benji/emoji/*.svg`) are Google's
 [Noto Emoji](https://github.com/googlefonts/noto-emoji), Apache License

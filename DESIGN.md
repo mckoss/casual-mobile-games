@@ -912,7 +912,8 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   points. A fisherman is in when he's in the water past the shore (or he's
   knocked out). Fishermen get dizzy-eyed when they're hurt, and cry out
   when they take a real knock (`OUCH`) or go in: a deckhand "Oof!", the
-  captain "Oy!" -- recorded clips (`games/mad-fish/sounds/`, made by
+  captain a rising, alarmed "Oy?!" (bent up from the read-aloud voice's
+  falling one) -- recorded clips (`games/mad-fish/sounds/`, made by
   `tools/mad-fish-voice.py`), each man no more than once a second and
   never two at once.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
@@ -932,6 +933,15 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   level's won when every fisherman's in, and every fish left over hops up
   for 1,000. Stars: one for winning, two and three for the fishermen and a
   third, then half, of the docks' worth (three needs a fish to spare).
+- **Sideways, on a phone:** the harbour is wide. Where the phone lets a
+  page hold its way up -- the installed app, or the whole screen (the
+  button in the bar) in the browser -- it's held sideways (a phone locked
+  by hand locks upright); held upright anyway, a card says to turn it, and
+  how to keep it so (a tap puts it away). A tablet plays either way.
+- **Stuck:** out of fish on the same level three times (`SKIP_AFTER`;
+  counted per level, `fails`, cleared by a win), and the dialog offers
+  *Skip level* as well as *Try again*: the next level opens and you're on
+  it; the skipped one keeps no stars and waits to come back to.
 - **Checked:** `tools/mad-fish-solve.mjs` plays every level greedily (the
   best of a spread of angles and pulls for each fish, the trick near the
   fishermen) to check each can be won with the fish it gives, and how
