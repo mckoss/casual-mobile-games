@@ -6,6 +6,18 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.145.0
+- Mad Fish: from level 12 the buildings are harder to knock down, with a
+  weak point to find -- stone standing on wooden props, a stone sea wall
+  in front of the fish market, a stone hut on a wooden-legged table.
+- Mad Fish: a crane with three blocks hanging in a row (level 22): hit the
+  first and the last one flies out. In the boatyard (27) two boats hang
+  in slings with a fisherman in each -- swing the block and they bang
+  together.
+- Mad Fish: iron, tougher than stone, in the last levels. Several levels
+  have a different number of fish to keep the game getting steadily
+  harder.
+
 ## 1.144.0
 - Water Lab is in 3D: real round glassware on the bench, with the marks
   etched round the glass and the gold line a ring right round it. Tip a
