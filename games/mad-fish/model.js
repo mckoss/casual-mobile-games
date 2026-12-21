@@ -334,12 +334,12 @@ export const LEVELS = [
     shack(L, 21.6, d, { mat: 'stone', top: 'wood', roofed: true, act: 'walk' });
   } },
   // 10. The lighthouse.
-  { name: 'The Lighthouse', fish: ['school', 'zip', 'bop', 'bop'], tip: 'The <b>lighthouse</b> is in the way -- nothing gets through that! Aim <b>high</b> and lob it over.', build(L) {
+  { name: 'The Lighthouse', fish: ['bop', 'bop', 'school', 'zip', 'bop', 'bop'], tip: 'The <b>lighthouse</b> is in the way -- nothing gets through that! Aim <b>high</b> and lob it over.', build(L) {
     // (The lighthouse out on its rock; the keepers' cottage on the dock.)
-    rock(L, 9.6, 8.5, { tower: true });
-    const d = dock(L, 14, 21.2, 1.5);
-    roof(L, 'wood', 18.6, shack(L, 18.6, d, { w: 2.6, h: 1.8, mat: 'stone', top: 'wood', act: 'read' }), 2.9);
-    shack(L, 15.4, d, { h: 1.4, roofed: true, act: 'tea' });
+    rock(L, 9.6, 7.8, { tower: true });
+    const d = dock(L, 14, 21.2, 1.2);
+    shack(L, 18.6, d, { w: 2.6, h: 1.8, act: 'read' });
+    shack(L, 15.4, d, { h: 1.4, act: 'tea' });
   } },
   // 11. The harbour steps: three docks, each higher than the last.
   { name: 'Harbour Steps', fish: ['zip', 'puff', 'bop', 'school', 'dive', 'bop'], build(L) {
@@ -580,7 +580,7 @@ export const LEVELS = [
   } },
   // 31. Lighthouse Point: the lighthouse on its rock right in front -- lob
   // everything -- and a stone hut, nets, a glass one behind.
-  { name: 'Lighthouse Point', fish: ['zip', 'bop', 'dive', 'puff', 'school'], build(L) {
+  { name: 'Lighthouse Point', fish: ['zip', 'bop', 'dive', 'puff', 'school', 'bop'], build(L) {
     rock(L, 9.8, 8.5, { tower: true });
     const d = dock(L, 14, 24.4, 1.2);
     shack(L, 15.8, d, { mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'read' });
@@ -591,7 +591,7 @@ export const LEVELS = [
   } },
   // 32. The stone quay: an iron post out front, stone all the way up --
   // every block takes two knocks.
-  { name: 'The Stone Quay', fish: ['puff', 'bop', 'dive', 'zip'], build(L) {
+  { name: 'The Stone Quay', fish: ['puff', 'dive', 'zip'], build(L) {
     const d = dock(L, 11.5, 24, 1);
     post(L, 'iron', 12.6, d, 2.2);
     const a = shack(L, 15, d, { w: 2.6, mat: 'stone', top: 'stone', act: 'walk' });
@@ -602,7 +602,7 @@ export const LEVELS = [
   } },
   // 33. Over the wall: nets out front, and the lift taking three up and
   // over the captain's hut, down onto the far end of the dock.
-  { name: 'Over the Wall', fish: ['zip', 'school', 'bop', 'puff'], build(L) {
+  { name: 'Over the Wall', fish: ['zip', 'school', 'bop', 'puff', 'bop'], build(L) {
     const d = dock(L, 11, 25, 1);
     nets(L, 11.8, 13.8, d, { h: 2.8 });
     const a = shack(L, 19.4, d, { w: 2.6, h: 1.9, mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'read' });
@@ -610,7 +610,7 @@ export const LEVELS = [
   } },
   // 34. Swing shift: the crane behind, a stone block, a boat in a sling, and
   // a stone house with someone pacing inside.
-  { name: 'Swing Shift', fish: ['bop', 'zip', 'dive', 'school'], build(L) {
+  { name: 'Swing Shift', fish: ['bop', 'zip', 'dive'], build(L) {
     const d = dock(L, 12, 21.4, 1);
     const up = { h: 5.6, dir: -1, rope: 1.6 };
     crane(L, 22.1, d, { ...up, arm: 9.6, load: 1.1 });
