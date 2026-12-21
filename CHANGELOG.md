@@ -6,6 +6,15 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.147.0
+- Color Me's magic crayon reaches: a finger down on the paper, a line or
+  just off the picture colours the nearest part still to colour, if it's
+  within a fingertip -- and if none is, scraping round, the first one the
+  finger comes that near. No more scrubbing about with nothing happening.
+- A magic crayon stroke carries on into any other part in the same colour
+  it goes over -- the little spots on a wing, a stripe a line cuts in two
+  -- all coloured in, and one undo takes them all back.
+
 ## 1.146.0
 - Mad Fish: the fishermen cry out when they're knocked or go in the water --
   "Oof!" -- and the captain says "Oy!".
