@@ -19,7 +19,7 @@
 // The difficulty, 0 to 100, is mostly how often the practised player loses,
 // plus how unlikely a flail is to win, plus how small the first target is.
 //
-// A level takes one to ten minutes (--scale 0.5 for a quicker, rougher
+// A level takes half a minute to ten minutes (--scale 0.5 for a quicker, rougher
 // look); levels run side by side (--jobs). Each level's results are kept in
 // --out (a folder in the temp directory, unless named) as level-N.json, and
 // the table is of every level found there (--report: just the table; --md:
@@ -302,7 +302,7 @@ export function evaluate(n, scale = 1, log = () => {}) {
   const kind0 = L.fish[0];
   const pool = [];
   {
-    const N = Math.round(1200 * scale);
+    const N = Math.round(400 * scale);
     for (let i = 0; i < N; i++) {
       const c = uniformAim(L, kind0, u);
       const r = run(L, [c]);
