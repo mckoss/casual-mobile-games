@@ -43,16 +43,17 @@ export const HANDS = [0.5, 1, 2, 3];
 const MIN_WAIT = 1.5; // the next fish hopping up (0.5 s), and a second to aim
 const WAIT_SPAN = 6;
 
-// What a level should score: up a straight line from the first level to
-// the last, with a dip where there's something new to learn -- a fish with
+// What a level should score: up a straight line from the first level, the
+// same step each level (so adding levels at the end doesn't move the
+// others), with a dip where there's something new to learn -- a fish with
 // a new trick, or a level with a tip (casting, ladders, boats ...).
-export const LINE = { from: 18, to: 58.6, dip: 6 };
+export const LINE = { from: 18, step: 1.4, dip: 6 };
 export function isNew(n) {
   const L = level(n);
   const before = new Set(Array.from({ length: n - 1 }, (_, i) => level(i + 1).fish).flat());
   return n > 1 && (!!L.tip || L.fish.some((k) => !before.has(k)));
 }
-export const target = (n) => LINE.from + ((LINE.to - LINE.from) * (n - 1)) / (COUNT - 1) - (isNew(n) ? LINE.dip : 0);
+export const target = (n) => LINE.from + LINE.step * (n - 1) - (isNew(n) ? LINE.dip : 0);
 
 export function rng(seed) {
   let a = seed >>> 0;

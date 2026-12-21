@@ -223,6 +223,28 @@ export function rockShape(r) {
     [r.x + r.w / 4, r.top], [r.x - r.w / 3, r.top - 0.15], [r.x - r.w / 2 - 0.3, r.top - 0.9],
   ];
 }
+// A lift: a crane on its own pier (an operator in the cab, unbreakable)
+// with a jib both ways and a basket on it, that carries fishermen -- picks
+// them up off one dock, lifts them, runs along the jib and sets them down
+// up on a tower, waits, and takes them back (to and fro, for ever). The
+// basket is fixed to its trolley (it doesn't swing) and never breaks; a
+// fisherman knocked out of it falls.
+// stops: [[x, y, wait], ...] where the basket's floor stops (it runs
+// between them in straight lines, high over the docks on the way).
+function lift(L, x, base, { h = 7, arm = 5, stops, riders = ['deckhand', 'deckhand'], speed = 1.7 } = {}) {
+  const c = L.cranes.length;
+  L.cranes.push({ x, base, h, arm, dir: 1, rope: 0, both: true, operator: true });
+  const id = L.boats.length;
+  const [x0, y0] = stops[0];
+  const gap = riders.includes('captain') ? 0.8 : 0.6;
+  const w = Math.max(1.7, riders.length * gap + 0.5);
+  const bh = 0.55;
+  L.boats.push({ id, x: x0, w, sway: 0, period: 1, phase: 0, path: stops, speed, lift: c });
+  L.pieces.push({ ...piece('wood', x0, y0 + bh / 2, w, bh, 'basket'), boat: id, hull: true, basket: true });
+  riders.forEach((size, k) => fisherman(L, x0 + (k - (riders.length - 1) / 2) * gap, y0 + 0.1, size, { act: k ? 'tea' : 'spyglass', face: -1 }));
+  L.fishermen.slice(-riders.length).forEach((g) => (g.boat = id));
+  return base + h;
+}
 function sling(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, w = 2.4, size = 'deckhand', act = 'tea', face = -1 } = {}) {
   const c = L.cranes.length;
   const top = base + h - rope;
@@ -542,7 +564,75 @@ export const LEVELS = [
     nets(L, 24.4, 26.4, d, { h: 2.8 });
     shack(L, 27.8, d, { w: 2, roofed: true, act: 'nap' });
   } },
-  // 30. The grand harbour: a boat, a caster, the lookout and its ladder,
+  // 30. The lift: a crane behind the docks, its driver in the cab, and a
+  // basket that takes two up off the low dock to the top of the tower, by
+  // the captain, and back down.
+  { name: 'The Lift', fish: ['zip', 'school', 'bop', 'bop'], tip: 'The crane gives them a <b>lift</b>, up to the tower and back. Knock them out of the basket!', build(L) {
+    const a = dock(L, 11, 16.2, 1);
+    const b = dock(L, 18, 23.4, 1);
+    // The tower on the far dock: a stone storey, a wooden one, a floor up top.
+    const t1 = shack(L, 21.4, b, { w: 2.6, h: 2, mat: 'stone', top: 'wood', act: 'read' });
+    const t2 = shack(L, 21.4, t1, { w: 2.6, h: 1.8, size: null });
+    fisherman(L, 22.2, t2, 'captain', { act: 'tea' });
+    crate(L, 12, a);
+    // (The basket: on the low dock, up and over, and down by the captain.)
+    lift(L, 17.1, Math.max(a, b), { h: t2 + 3 - Math.max(a, b), arm: 5.2, stops: [[13.6, a + 0.06, 2.5], [13.6, t2 + 1.4, 0], [20.6, t2 + 1.4, 0], [20.6, t2 + 0.06, 2.5]] });
+  } },
+  // 31. Lighthouse Point: the lighthouse on its rock right in front -- lob
+  // everything -- and a stone hut, nets, a glass one behind.
+  { name: 'Lighthouse Point', fish: ['zip', 'bop', 'dive', 'puff', 'school'], build(L) {
+    rock(L, 9.8, 8.5, { tower: true });
+    const d = dock(L, 14, 24.4, 1.2);
+    shack(L, 15.8, d, { mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'read' });
+    nets(L, 18.4, 20.4, d, { h: 2.8 });
+    shack(L, 22.4, d, { w: 2.2, mat: 'glass', top: 'stone', roofed: true, act: 'nap' });
+    crate(L, 18.4 - 0.8, d, 0.7, 'stone');
+    fisherman(L, 18.4 - 0.8, d + 0.7, 'deckhand', { act: 'spyglass' });
+  } },
+  // 32. The stone quay: an iron post out front, stone all the way up --
+  // every block takes two knocks.
+  { name: 'The Stone Quay', fish: ['puff', 'bop', 'dive', 'zip'], build(L) {
+    const d = dock(L, 11.5, 24, 1);
+    post(L, 'iron', 12.6, d, 2.2);
+    const a = shack(L, 15, d, { w: 2.6, mat: 'stone', top: 'stone', act: 'walk' });
+    shack(L, 15, a, { w: 2.6, mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'tea' });
+    const b = shack(L, 20.2, d, { w: 2.4, mat: 'stone', top: 'stone', act: 'read' });
+    crate(L, 20.2, b, 0.8, 'stone');
+    fisherman(L, 20.2, b + 0.8, 'deckhand', { act: 'spyglass' });
+  } },
+  // 33. Over the wall: nets out front, and the lift taking three up and
+  // over the captain's hut, down onto the far end of the dock.
+  { name: 'Over the Wall', fish: ['zip', 'school', 'bop', 'puff'], build(L) {
+    const d = dock(L, 11, 25, 1);
+    nets(L, 11.8, 13.8, d, { h: 2.8 });
+    const a = shack(L, 19.4, d, { w: 2.6, h: 1.9, mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'read' });
+    lift(L, 19.4, d, { h: a + 3.6 - d, arm: 4.6, riders: ['deckhand', 'captain', 'deckhand'], stops: [[15.8, d + 0.06, 2], [15.8, a + 1.4, 0], [23.4, a + 1.4, 0], [23.4, d + 0.06, 2]] });
+  } },
+  // 34. Swing shift: the crane behind, a stone block, a boat in a sling, and
+  // a stone house with someone pacing inside.
+  { name: 'Swing Shift', fish: ['bop', 'zip', 'dive', 'school'], build(L) {
+    const d = dock(L, 12, 21.4, 1);
+    const up = { h: 5.6, dir: -1, rope: 1.6 };
+    crane(L, 22.1, d, { ...up, arm: 9.6, load: 1.1 });
+    sling(L, 22.1, d, { ...up, arm: 7.2, act: 'spyglass' });
+    shack(L, 17.6, d, { w: 2.6, mat: 'stone', top: 'stone', roofed: true, act: 'walk' });
+    crate(L, 20.4, d, 0.8, 'stone');
+    fisherman(L, 20.4, d + 0.8, 'deckhand', { act: 'tea' });
+  } },
+  // 35. Storm harbour: a rock out front, a glass hut on a boat, an ice tower
+  // on the dock.
+  { name: 'Storm Harbour', fish: ['zip', 'puff', 'bop', 'dive', 'school'], build(L) {
+    rock(L, 9, 7.2);
+    boat(L, 14.4, { w: 3, sway: 1.1, period: 8 }, (top) => {
+      shack(L, 14.4, top, { w: 2, h: 1.4, mat: 'glass', top: 'wood', roofed: true, act: 'tea' });
+    });
+    const d = dock(L, 18.2, 25.6, 1.4);
+    const a = shack(L, 20.2, d, { mat: 'stone', top: 'ice', act: 'read' });
+    crate(L, 20.2, a, 0.8, 'ice');
+    fisherman(L, 20.2, a + 0.8, 'deckhand', { act: 'spyglass' });
+    shack(L, 23.8, d, { w: 2.2, mat: 'ice', top: 'stone', roofed: true, size: 'captain', act: 'walk' });
+  } },
+  // 36. The grand harbour: a boat, a caster, the lookout and its ladder,
   // nets, and the lighthouse.
   { name: 'The Grand Harbour', fish: ['zip', 'school', 'dive', 'bop'], build(L) {
     boat(L, 10, { w: 2.8, sway: 1.2, period: 7.5 }, (top) => {
@@ -572,7 +662,7 @@ export function level(n) {
   ];
   L.start = Math.min(...L.pilings.map((p) => p.x), ...L.boats.map((b) => b.x - b.sway * Math.sin(b.phase) - b.sway - b.w / 2), ...L.cranes.map((c) => c.x + Math.min(0, c.dir * c.arm))) - 1;
   L.end = Math.max(...xs) + 2;
-  L.top = Math.max(...L.rocks.map((r) => r.top + 0.3), ...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
+  L.top = Math.max(...L.boats.filter((b) => b.path).flatMap((b) => b.path.map((q) => q[1] + 2.2)), ...L.rocks.map((r) => r.top + 0.3), ...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
   return L;
 }
 

@@ -855,7 +855,7 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   panics (a "!") and a walker runs for it, fast, the other way, as far as
   his beat goes. Hit, tipped or with nothing under him, he stops walking
   and falls like anything else.
-- **The harbour comes to life** (levels 16 to 30, `world.js`), one new
+- **The harbour comes to life** (levels 16 to 36, `world.js`), one new
   thing at a time, each with a tip the first time (`tip`), and most of
   them together in the last:
   - *Casting* (16): a fisherman with a rod casts out over and over (`CAST`:
@@ -904,10 +904,23 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     front of the docks, as fixed and as hard as the land (`rock`), and
     too tall for any shot under about 45 degrees to get past: lob over.
     The lighthouse's lamp goes round, its beam sweeping the harbour.
+  - *The lift* (30, 33): a crane standing *behind* the docks (drawn in
+    the background: nothing hits it, fish and basket go by in front), its
+    driver at the cab window, its jib both ways. Off it, under a trolley,
+    a wicker basket (`lift`) with two or three fishermen in it: it waits
+    on the low dock, rises, runs along the jib and sets down on top of a
+    tower (or over a hut, onto the far end of the dock), waits, and goes
+    back, for ever (`stops`, eased from each to the next). It's a boat
+    that flies: kinematic, its riders glide with it, and it never breaks
+    -- knock them out of it.
+  - *All together* (31 to 36): the lighthouse to lob over with nets behind
+    it, a quay all of stone and iron, the lift over the captain's hut, a
+    block swinging into a slung boat, a rock and a boat in front of an ice
+    tower, and the grand harbour last.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.
 - **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily),
-  stone (sinks, heavy, hard to break) and, at the very end (28, 30), iron
+  stone (sinks, heavy, hard to break) and, near the end (28, 32, 36), iron
   (dark riveted plate: a fish won't break it at all -- go round, or over).
   Every piece and fisherman has
   hit points -- scaled by size -- that a hard knock takes away (the push of

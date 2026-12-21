@@ -78,8 +78,10 @@ export class Yard {
     // Cranes: a lattice tower on its own pier, and the jib.
     this.cranes = L.cranes.map((c) => {
       const b = this.world.createBody({ position: new PL.Vec2(c.x, c.base + c.h) });
-      b.createFixture(new PL.Box(0.25, (c.base + c.h - SEABED) / 2, new PL.Vec2(0, -(c.base + c.h - SEABED) / 2), 0), { friction: 0.8 });
-      b.createFixture(new PL.Box(c.arm / 2 + 0.25, JIB / 2, new PL.Vec2((c.dir * c.arm) / 2, JIB / 2), 0), { friction: 0.8 });
+      // (A lift's crane stands behind the docks: its basket goes by in
+      // front of it, and so do the fish. Nothing hits it, nothing breaks it.)
+      if (!c.both) b.createFixture(new PL.Box(0.25, (c.base + c.h - SEABED) / 2, new PL.Vec2(0, -(c.base + c.h - SEABED) / 2), 0), { friction: 0.8 });
+      if (!c.both) b.createFixture(new PL.Box(c.arm / 2 + 0.25, JIB / 2, new PL.Vec2((c.dir * c.arm) / 2, JIB / 2), 0), { friction: 0.8 });
       b.setUserData({ kind: 'land', crane: c });
       return { c, body: b };
     });
@@ -95,9 +97,14 @@ export class Yard {
       if (p.shape === 'ball') shape = new PL.Circle(p.w / 2);
       else if (p.shape === 'roof') shape = new PL.Polygon([new PL.Vec2(-p.w / 2, -p.h / 2), new PL.Vec2(p.w / 2, -p.h / 2), new PL.Vec2(0, p.h / 2)]);
       else if (p.shape === 'hull') shape = new PL.Polygon([new PL.Vec2(-p.w / 2 + 0.55, -p.h / 2), new PL.Vec2(p.w / 2 - 0.35, -p.h / 2), new PL.Vec2(p.w / 2, p.h / 2), new PL.Vec2(-p.w / 2, p.h / 2)]);
-      else shape = new PL.Box(p.w / 2, p.h / 2);
-      b.createFixture(shape, { density, friction: m.friction, restitution: p.bounce ?? m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
-      const tough = hung ? 8 : p.hull ? 3 : p.deck ? DECK : 1;
+      else if (p.shape === 'basket') {
+        // (A basket: a floor and two sides, open at the top.)
+        const fix = { density, friction: m.friction, restitution: m.restitution };
+        b.createFixture(new PL.Box(p.w / 2, 0.05, new PL.Vec2(0, -p.h / 2 + 0.05), 0), fix);
+        for (const e of [-1, 1]) b.createFixture(new PL.Box(0.05, p.h / 2, new PL.Vec2(e * (p.w / 2 - 0.05), 0), 0), fix);
+      } else shape = new PL.Box(p.w / 2, p.h / 2);
+      if (shape) b.createFixture(shape, { density, friction: m.friction, restitution: p.bounce ?? m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
+      const tough = p.basket ? Infinity : hung ? 8 : p.hull ? 3 : p.deck ? DECK : 1;
       const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
       b.setUserData(thing);
@@ -188,7 +195,7 @@ export class Yard {
         const t = f.getBody().getUserData();
         if (t && t.alive && (t.kind === 'piece' || t.kind === 'man')) {
           // (A block on a crane never breaks: it swings.)
-          if (t.rope && !t.piece.slung) continue;
+          if ((t.rope && !t.piece.slung) || t.piece?.basket) continue;
           let d = j - TOUCH;
           // A fish smashing into stone only cracks it, however hard: it
           // takes a second fish to break it through. (Not a diving
@@ -266,12 +273,40 @@ export class Yard {
   // far that is from where it started.
   boatAt(B, time = this.time) {
     const { d } = B;
+    if (d.path) return this.pathAt(B, time);
     // (Getting under way gently, over the first two seconds: no jolt.)
     const tau = time < 2 ? (time * time) / 4 : time - 1;
     return {
       x: d.x + d.sway * Math.sin((2 * Math.PI * tau) / d.period + d.phase) - d.sway * Math.sin(d.phase),
       y: B.at.y + 0.05 * (Math.sin((2 * Math.PI * time) / BOB + d.id * 1.7) - Math.sin(d.id * 1.7)),
     };
+  }
+  // A lift's basket: along its stops and back, smoothly from each to the
+  // next, waiting at each as long as it says (its floor at the stop).
+  pathAt(B, time) {
+    const { d } = B;
+    if (!B.legs) {
+      const there = d.path.map(([x, y, wait = 0]) => ({ x, y, wait }));
+      const round = [...there, ...there.slice(1, -1).reverse()];
+      B.legs = round.map((q, k) => {
+        const n = round[(k + 1) % round.length];
+        return { q, n, move: Math.max(0.3, Math.hypot(n.x - q.x, n.y - q.y) / d.speed) };
+      });
+      B.cycle = B.legs.reduce((a, l) => a + l.q.wait + l.move, 0);
+      B.lift0 = B.at.y - there[0].y;
+    }
+    let t = ((time % B.cycle) + B.cycle) % B.cycle;
+    for (const l of B.legs) {
+      if (t < l.q.wait) return { x: l.q.x, y: l.q.y + B.lift0 };
+      t -= l.q.wait;
+      if (t < l.move) {
+        const k = t / l.move;
+        const e = k * k * (3 - 2 * k);
+        return { x: l.q.x + (l.n.x - l.q.x) * e, y: l.q.y + (l.n.y - l.q.y) * e + B.lift0 };
+      }
+      t -= l.move;
+    }
+    return { x: d.path[0][0], y: d.path[0][1] + B.lift0 };
   }
   boatOff(id, time = this.time) {
     const B = this.boats[id];

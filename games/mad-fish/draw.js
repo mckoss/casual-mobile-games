@@ -455,6 +455,7 @@ export function scene(g, v, L, yard, t) {
       if (th.piece.slung) for (const e of [-0.42, 0.42]) rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
       else rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
     }
+    if (th.piece?.basket && th.alive) basket(g, v, th, L.cranes[yard.boats[th.boat].d.lift]);
   }
   for (const N of yard.nets) {
     const stand = [N.a, N.b].find((q) => q.alive && Math.abs(q.body.getAngle()) < 0.35);
@@ -498,26 +499,55 @@ export function crane(g, v, c) {
   g.stroke();
   // The jib, and a bit the other way with the counterweight.
   const tip = c.x + c.dir * c.arm;
+  const back = c.both ? c.x - c.dir * c.arm : c.x - c.dir * 1.1;
   const jy0 = v.sy(top);
   const jy1 = v.sy(top + 0.3);
   g.fillStyle = '#f4a300';
-  g.fillRect(Math.min(v.sx(tip), v.sx(c.x - c.dir * 1.1)), jy1, Math.abs(v.sx(tip) - v.sx(c.x - c.dir * 1.1)), jy0 - jy1);
+  g.fillRect(Math.min(v.sx(tip), v.sx(back)), jy1, Math.abs(v.sx(tip) - v.sx(back)), jy0 - jy1);
   g.strokeStyle = '#b87700';
   g.lineWidth = Math.max(1, s * 0.035);
   g.beginPath();
-  for (let x = Math.min(c.x - c.dir * 1.1, tip); x < Math.max(c.x - c.dir * 1.1, tip); x += 0.4) {
+  for (let x = Math.min(back, tip); x < Math.max(back, tip) - 0.01; x += 0.4) {
     g.moveTo(v.sx(x), jy0);
     g.lineTo(v.sx(x + 0.2), jy1);
     g.lineTo(v.sx(x + 0.4), jy0);
   }
   g.stroke();
-  g.fillStyle = '#5c677d';
-  g.fillRect(v.sx(c.x - c.dir * 1.1) - 0.3 * s, jy1 - 0.1 * s, 0.6 * s, 0.6 * s);
+  if (c.both) {
+    // (A lift's counterweight sits on top, over the tower.)
+    g.fillStyle = '#5c677d';
+    g.fillRect(v.sx(c.x - 0.35), jy1 - 0.45 * s, 0.7 * s, 0.45 * s);
+  } else {
+    g.fillStyle = '#5c677d';
+    g.fillRect(v.sx(c.x - c.dir * 1.1) - 0.3 * s, jy1 - 0.1 * s, 0.6 * s, 0.6 * s);
+  }
   // The cab.
   g.fillStyle = '#e63946';
   g.fillRect(v.sx(c.x - 0.4), v.sy(top - 0.05), 0.8 * s, 0.75 * s);
   g.fillStyle = '#bde0fe';
   g.fillRect(v.sx(c.x - 0.25), v.sy(top - 0.18), 0.5 * s, 0.35 * s);
+  if (c.operator) {
+    // The driver at the window: cap, face, a hand on the lever.
+    const hx = v.sx(c.x + 0.02);
+    const hy = v.sy(top - 0.42);
+    g.fillStyle = '#1d3557';
+    g.fillRect(hx - 0.15 * s, v.sy(top - 0.52), 0.3 * s, 0.2 * s);
+    g.fillStyle = '#f1c27d';
+    g.beginPath();
+    g.arc(hx, hy, 0.11 * s, 0, TAU);
+    g.fill();
+    g.fillStyle = '#f4a300';
+    g.beginPath();
+    g.arc(hx, hy - 0.05 * s, 0.11 * s, Math.PI, TAU);
+    g.fill();
+    g.fillRect(hx - 0.02 * s, hy - 0.08 * s, 0.17 * s, 0.04 * s);
+    g.fillStyle = '#222';
+    g.fillRect(hx + 0.03 * s, hy - 0.01 * s, 0.025 * s, 0.03 * s);
+    g.strokeStyle = 'rgba(255,255,255,0.6)';
+    g.lineWidth = Math.max(1, s * 0.02);
+    g.strokeRect(v.sx(c.x - 0.25), v.sy(top - 0.18), 0.5 * s, 0.35 * s);
+    return;
+  }
   // The pulley at the tip.
   g.fillStyle = '#333';
   g.beginPath();
@@ -675,9 +705,61 @@ export function castLine(g, v, line, time) {
   g.fill();
 }
 // A piece of a dock (or a building): where its body is now.
+// A lift's basket, in front of whoever rides it: the trolley running on
+// the jib over it, two ropes down to its rim, and its wicker sides. (Its
+// inside, behind them, is drawn with the pieces.)
+export function basket(g, v, t, c) {
+  const s = v.s;
+  const p = t.piece;
+  const pos = t.body.getPosition();
+  const top = c.base + c.h;
+  g.fillStyle = '#5c677d';
+  g.fillRect(v.sx(pos.x - 0.3), v.sy(top + 0.02), 0.6 * s, 0.22 * s);
+  for (const e of [-1, 1]) rope(g, v, { x: pos.x + e * 0.15, y: top }, { x: pos.x + e * (p.w / 2 - 0.08), y: pos.y + p.h / 2 });
+  g.save();
+  g.translate(v.sx(pos.x), v.sy(pos.y));
+  const w = p.w * s;
+  const h = p.h * s;
+  g.fillStyle = '#c8963e';
+  g.fillRect(-w / 2, -h / 2 + h * 0.35, w, h * 0.65);
+  g.strokeStyle = '#8a5a2b';
+  g.lineWidth = Math.max(1, s * 0.03);
+  g.beginPath();
+  for (let k = 1; k < 3; k++) {
+    const y = -h / 2 + h * 0.35 + (h * 0.65 * k) / 3;
+    g.moveTo(-w / 2, y);
+    g.lineTo(w / 2, y);
+  }
+  for (let x = -w / 2 + 0.2 * s; x < w / 2; x += 0.2 * s) {
+    g.moveTo(x, -h / 2 + h * 0.35);
+    g.lineTo(x, h / 2);
+  }
+  g.stroke();
+  g.fillStyle = '#8a5a2b';
+  g.fillRect(-w / 2 - s * 0.04, -h / 2 + h * 0.3, w + s * 0.08, s * 0.08);
+  g.restore();
+}
+
 export function piece(g, v, t, pos, angle) {
   const p = t.piece;
   const s = v.s;
+  if (p.shape === 'basket') {
+    // (A lift's basket from behind: its back wall and floor, and its
+    // corner posts up to the rim. The front's drawn over the riders.)
+    g.save();
+    g.translate(v.sx(pos.x), v.sy(pos.y));
+    g.rotate(-angle);
+    const w = p.w * s;
+    const h = p.h * s;
+    g.fillStyle = '#7a5230';
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.fillStyle = '#8a5a2b';
+    g.fillRect(-w / 2, -h / 2, s * 0.1, h);
+    g.fillRect(w / 2 - s * 0.1, -h / 2, s * 0.1, h);
+    g.fillRect(-w / 2 - s * 0.04, -h / 2, w + s * 0.08, s * 0.08);
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(v.sx(pos.x), v.sy(pos.y));
   g.rotate(-angle);
