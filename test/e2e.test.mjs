@@ -4195,6 +4195,44 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
   }
 });
 
+test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    for (const [w, h, deg] of [[844, 390, 84], [844, 390, 28], [390, 760, 80]]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+      await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+      await page.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+      await page.evaluate(() => window.__madfish.skipIntro());
+      await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
+      await page.evaluate((deg) => { const a = (deg * Math.PI) / 180; window.__madfish.shoot(-Math.cos(a), Math.sin(a), 1); }, deg);
+      // (Watched frame by frame while it flies: always in sight.)
+      const worst = await page.evaluate(() => new Promise((done) => {
+        const P = window.__madfish;
+        const f = P.flying[0];
+        let out = 0, least = Infinity, most = 0;
+        const look = () => {
+          if (!f.alive || P.state !== 'fly') return done({ out, least, most });
+          const q = f.body.getPosition();
+          const x = P.v.sx(q.x), y = P.v.sy(q.y);
+          if (x < 0 || x > P.v.W || y < 0 || y > P.v.H) out++;
+          least = Math.min(least, P.v.s);
+          most = Math.max(most, P.v.s);
+          requestAnimationFrame(look);
+        };
+        look();
+      }));
+      assert.equal(worst.out, 0, `${w}x${h} at ${deg} degrees: off the screen ${worst.out} frames`);
+      if (deg > 60) assert.ok(worst.least < worst.most * 0.7, `went out: ${JSON.stringify(worst)}`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

@@ -9,6 +9,10 @@ import * as D from './draw.js';
 
 const SETTLED = 1.2; // (a shot is over once everything's still, this long after)
 const MAX_FLIGHT = 10;
+const FLY_MARGIN = 1; // (metres kept round a fish's way when the camera fits it in)
+const EDGE = 24; // (and pixels at the sides,
+const TOP = 72; // at the top, clear of the score,
+const SKY = 0.88; // and the waterline no higher than this far down)
 const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
 
 export class Play {
@@ -80,6 +84,11 @@ export class Play {
     const close = this.state === 'fly' || (this.state === 'intro' && this.introT < 1.4);
     let s = (close ? Math.max(this.sFit, this.sMin) : this.sFit) * this.zoom;
     s = Math.min(400, s);
+    // A fish flying: out as far as it takes to see the whole of its way
+    // so far -- however high, however far on (or back). (Needing the
+    // height, the waterline goes down the screen: see updateCamera.)
+    const fit = this.state === 'fly' && this.flight;
+    if (fit) s = Math.min(s, this.fitScale(fit));
     const span = W / s;
     const tall = H / s;
     const need = Math.max(L.top + 2.5, 8) + 1.4;
@@ -97,7 +106,18 @@ export class Play {
     const lo = -6 + span / 2;
     const hi = Math.max(lo, L.end + 1 - span / 2);
     centre = Math.min(hi, Math.max(lo, centre));
+    // ...but the whole of a fish's way, however far off the ends it goes.
+    if (fit) {
+      const pad = FLY_MARGIN + EDGE / s;
+      centre = Math.min(fit.x0 - pad + span / 2, Math.max(fit.x1 + pad - span / 2, centre));
+    }
     return { x0: centre - span / 2, y0, s };
+  }
+
+  // How close the camera can be and still see the box round a fish's way.
+  fitScale(B) {
+    const { W, H } = this.v;
+    return Math.min((W - 2 * EDGE) / (B.x1 - B.x0 + 2 * FLY_MARGIN), (H * SKY - TOP) / (B.top + FLY_MARGIN));
   }
 
   updateCamera(dt) {
@@ -109,6 +129,19 @@ export class Play {
     const m = mid(this.cam) + (mid(g) - mid(this.cam)) * k;
     this.cam.x0 = m - this.v.W / this.cam.s / 2;
     this.cam.y0 += (g.y0 - this.cam.y0) * k;
+    // (Eased in, the camera lags a fast fish: but it's never let off the
+    // screen. Out at once, as far as it takes.)
+    const B = this.state === 'fly' && this.flight;
+    if (B) {
+      const { W, H } = this.v;
+      const c = this.cam;
+      c.s = Math.min(c.s, this.fitScale(B));
+      let m = mid(c);
+      const pad = FLY_MARGIN + EDGE / c.s;
+      m = Math.min(B.x0 - pad + W / c.s / 2, Math.max(B.x1 + pad - W / c.s / 2, m));
+      c.x0 = m - W / c.s / 2;
+      c.y0 = Math.max(c.y0, B.top + FLY_MARGIN + TOP / c.s - H / c.s);
+    }
     Object.assign(this.v, this.cam);
   }
 
@@ -230,6 +263,8 @@ export class Play {
     this.stillT = 0;
     this.lastTrail = this.trail;
     this.trail = [];
+    // (From the pouch: the box round the fish's way so far.)
+    this.flight = { x0: s.x, x1: s.x, top: s.y };
     this.zoom = 1;
     this.pan = 0;
     this.hooks.sfx?.('twang');
@@ -374,6 +409,13 @@ export class Play {
         if (!f.alive) continue;
         const p = f.body.getPosition();
         if (f === this.flying[0] && (!this.trail.length || Math.hypot(p.x - this.trail.at(-1).x, p.y - this.trail.at(-1).y) > 0.5)) this.trail.push({ x: p.x, y: p.y });
+        // (The whole way it's been, for the camera: up, back or on.)
+        if (p.y > WATER - 1) {
+          const B = this.flight;
+          B.x0 = Math.min(B.x0, p.x);
+          B.x1 = Math.max(B.x1, p.x);
+          B.top = Math.max(B.top, p.y);
+        }
       }
       // Over once everything's still (or it's gone on long enough), or
       // every fisherman's in.

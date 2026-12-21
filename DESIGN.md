@@ -915,7 +915,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
 - **The camera:** at the start a look along the docks, then the whole level
   while aiming; following the fish in closer while it flies. On a phone
   held upright the waterline comes up and the sea and the sand under it
-  fill the bottom.
+  fill the bottom. A fish is never off the screen: the camera keeps a box
+  round its whole way since the slingshot (every fish of a school) and
+  goes out at once, as far as it takes, to keep it in sight -- however
+  high it goes, or far on, or back (`fitScale`) -- clear of the score at
+  the top, the waterline going down the screen to make room.
 - **The shot ends** when everything's still (or after ten seconds); the
   level's won when every fisherman's in, and every fish left over hops up
   for 1,000. Stars: one for winning, two and three for the fishermen and a
