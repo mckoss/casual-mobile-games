@@ -645,8 +645,15 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   the three, each with its picture -- kept): **Crayons** (the palette),
   the box to pick from; the **magic crayon** (a wand): no crayons to pick
   -- a finger down on a part colours it in the picture's own colour for it
-  (`own`), each part picked separately, still the child's scribbling that
-  colours it in; and **baby mode** (a baby's face), for the littlest: a
+  (`own`), still the child's scribbling that colours it in. A finger down
+  on the paper, a line or just off the picture takes the nearest part still
+  to colour within a fingertip (`magicPart`, `MAGIC_REACH`, 36 pixels on
+  the screen); none near, nothing yet -- but scraping round, the first part
+  still to colour it comes that near is the one (no more scrubbing about
+  with nothing happening). The stroke stays in its part, and carries on
+  into any other part in the same colour it goes over (`alike`) -- the
+  little spots on a wing, a stripe broken by a line -- each counted, and
+  one undo for the lot; and **baby mode** (a baby's face), for the littlest: a
   tap fills a whole part in its own colour, straight away -- and a baby's
   aim is forgiven (`babyPart`): in a part still to colour, that one (a good
   aim pays); anywhere else -- a line, a part done, the paper just off the

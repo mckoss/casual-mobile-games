@@ -3864,6 +3864,69 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     assert.deepEqual(magic.got, [magic.want]);
     await page.locator('[data-act=undo]').click();
     assert.equal((await painted()).mine, 0);
+    // A stroke across a line into another part the same colour colours that
+    // one too (and one undo takes both back); not the parts in between.
+    const pair = await page.evaluate(() => {
+      const pl = window.__colorme;
+      const P = pl.P;
+      const { n, part, parts } = P;
+      const ok = (a) => a >= 0 && !parts[a].ink && !parts[a].paper;
+      for (let y = 4; y < n - 4; y += 3) {
+        for (let x = 4; x < n - 30; x++) {
+          const a = part[y * n + x];
+          if (!ok(a) || P.line[y * n + x]) continue;
+          for (let k = 2; k < 30; k++) {
+            const b = part[y * n + x + k];
+            if (b === a) break;
+            if (ok(b) && parts[b].color === parts[a].color && !P.line[y * n + x + k]) {
+              return { a, b, from: pl.toScreen(x - 1, y), to: pl.toScreen(x + k + 1, y) };
+            }
+          }
+        }
+      }
+      return null;
+    });
+    assert.ok(pair, 'two parts the same colour, side by side');
+    await page.mouse.move(box2.x + pair.from[0], box2.y + pair.from[1]);
+    await page.mouse.down();
+    await page.mouse.move(box2.x + pair.to[0], box2.y + pair.to[1], { steps: 8 });
+    await page.mouse.up();
+    const across = await page.evaluate(({ a, b }) => {
+      const P = window.__colorme.P;
+      const got = new Set();
+      for (let i = 0; i < P.n * P.n; i++) if (P.paint[i] >= 0) got.add(P.part[i]);
+      return { got: [...got], undos: window.__colorme.undos.length };
+    }, pair);
+    assert.deepEqual(across.got.sort(), [pair.a, pair.b].sort());
+    await page.locator('[data-act=undo]').click();
+    assert.equal((await painted()).mine, 0);
+    // Down on nothing at all, out of reach of any part: nothing; scraping
+    // round, the first part still to colour it comes near is the one.
+    const scrape = await page.evaluate(async () => {
+      const m = await import('/games/color-me/model.js');
+      const pl = window.__colorme;
+      const c = pl.canvas || document.querySelector('canvas.board');
+      const W = c.clientWidth;
+      const H = c.clientHeight;
+      for (let sy = 4; sy < H - 4; sy += 6) {
+        for (let sx = 4; sx < W - 4; sx += 6) {
+          const [x, y] = pl.toPic(sx, sy);
+          if (m.magicPart(pl.P, x, y, pl.reach()) < 0) return { at: [sx, sy] };
+        }
+      }
+      return null;
+    });
+    assert.ok(scrape, "somewhere out of reach of any part");
+    {
+      await page.mouse.move(box2.x + scrape.at[0], box2.y + scrape.at[1]);
+      await page.mouse.down();
+      assert.equal((await painted()).mine, 0, 'nothing near: nothing');
+      await page.mouse.move(box2.x + pair.from[0], box2.y + pair.from[1], { steps: 12 });
+      await page.mouse.up();
+      assert.ok((await painted()).mine > 0, 'came near one: coloured');
+      await page.locator('[data-act=undo]').click();
+    }
+    assert.equal((await painted()).mine, 0);
     // Start again: a clean page; undo, and it's back.
     await page.mouse.move(box2.x + at[0], box2.y + at[1] + 2);
     await page.mouse.down();

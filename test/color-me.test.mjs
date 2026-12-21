@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, sheets, PER_SHEET, babyPart, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
+import { PICTURES, palette, crayons, page, partAt, scribble, finish, progress, render, distance, snapshot, restore, own, sample, clear, pack, unpack, sheets, PER_SHEET, babyPart, magicPart, alike, SAME, FILL, EMPTY, EXTRA, BRUSH, ERASER } from '../games/color-me/model.js';
 import { SURPRISES } from '../games/chop/model.js';
 
 // A test picture, n x n: a red disc on a blue square, a yellow dot in the
@@ -311,4 +311,46 @@ test('color me: baby mode -- a tap in a part still to colour fills it; anywhere 
   // Nothing near at all: nothing.
   const Q = page(picture(n), n);
   assert.equal(babyPart(Q, -500, -500, 10), -1);
+});
+
+// Two blue halves, either side of a black line, a yellow dot in the left
+// one, and white paper round the edge.
+function halves(n = 100) {
+  const px = new Uint8ClampedArray(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const i = (y * n + x) * 4;
+      const c = x < 10 || x >= n - 10 || y < 10 || y >= n - 10 ? [255, 255, 255]
+        : Math.abs(x - n / 2) < 3 ? [10, 10, 10]
+          : Math.hypot(x - 28, y - 50) < 7 ? [250, 210, 30] : [40, 90, 220];
+      px.set([...c, 255], i);
+    }
+  }
+  return px;
+}
+
+test('color me: the magic crayon -- a finger down near a part still to colour picks it; a stroke carries on into parts the same colour', () => {
+  const n = 100;
+  const P = page(halves(n), n);
+  const left = P.part[30 * n + 20];
+  const right = P.part[30 * n + 80];
+  const dot = P.part[50 * n + 28];
+  const paper = P.part[3 * n + 3];
+  assert.ok(left >= 0 && right >= 0 && left !== right, 'two halves');
+  assert.equal(P.parts[left].color, P.parts[right].color, 'the same blue');
+  assert.ok(P.parts[paper].paper);
+  // In a part: that one, done or not.
+  assert.equal(magicPart(P, 28, 50, 8), dot);
+  P.parts[dot].filled = true;
+  assert.equal(magicPart(P, 28, 50, 8), dot);
+  // On the paper near the picture: the nearest still to colour.
+  assert.equal(magicPart(P, 20, 6, 8), left);
+  // Nothing near: nothing (yet).
+  assert.equal(magicPart(P, 2, 2, 4), -1);
+  // Across the line, from the left half: the right half's the same blue;
+  // the yellow dot isn't, nor the paper.
+  assert.deepEqual([...alike(P, left, 50, 30, 6)], [right]);
+  assert.deepEqual([...alike(P, left, 28, 50, 9)], []);
+  assert.deepEqual([...alike(P, left, 12, 12, 6)], []);
+  assert.deepEqual([...alike(P, paper, 50, 30, 6)], [], 'the paper carries on into nothing');
 });

@@ -5,7 +5,7 @@
 // pinch to zoom in (and the brush gets finer) and move about; every
 // scribble can be undone, back to the start. (The crayons and the eraser
 // are buttons, outside: `pick(k)` picks one.)
-import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, babyPart, BRUSH, ERASER } from './model.js';
+import { page, partAt, scribble, finish, progress, render, snapshot, restore, own, sample, clear, unpack, babyPart, magicPart, alike, closest, open, BRUSH, ERASER } from './model.js';
 import { emojiURL } from '../benji/emoji.js';
 
 const TAU = Math.PI * 2;
@@ -13,6 +13,9 @@ export const ZOOM = 5; // (as far in as two fingers go)
 const UNDOS = 60; // (scribbles kept to undo)
 // Baby mode's reach round a tap, on the screen (CSS pixels).
 const BABY_REACH = 70;
+// The magic crayon's reach (CSS pixels): a finger down this near a part
+// still to colour -- or coming this near it, scraping round -- colours it.
+const MAGIC_REACH = 36;
 
 // The picture's pixels, n across: drawn from its SVG.
 export function pixels(ch, n) {
@@ -154,10 +157,15 @@ export class Play {
   }
 
   // Before a scribble on part `id`: kept, to undo it.
+  // (One undo can be a few parts: the magic crayon's stroke carries on
+  // into the parts in its colour -- each kept, as it gets to it.)
   keep(id) {
-    this.undos.push(snapshot(this.P, id));
+    this.undos.push([snapshot(this.P, id)]);
     if (this.undos.length > UNDOS) this.undos.shift();
     this.hooks.onUndos?.(this.undos.length);
+  }
+  keepMore(id) {
+    this.undos.at(-1)?.push(snapshot(this.P, id));
   }
 
   // Start again: a clean page (and undo brings it all back).
@@ -171,9 +179,9 @@ export class Play {
 
   // Back a scribble.
   undo() {
-    const snap = this.undos.pop();
-    if (!snap) return false;
-    this.show(restore(this.P, snap));
+    const snaps = this.undos.pop();
+    if (!snaps) return false;
+    for (const snap of snaps.reverse()) this.show(restore(this.P, snap));
     if (!this.P.done) this.doneAt = null;
     this.hooks.onUndos?.(this.undos.length);
     return true;
@@ -183,6 +191,12 @@ export class Play {
   start(px, py) {
     if (!this.P) return -1;
     const [x, y] = this.toPic(px, py);
+    if (this.auto) {
+      const id = magicPart(this.P, x, y, this.reach());
+      const k = own(this.P, id);
+      if (k >= 0) this.k = k;
+      return id;
+    }
     // (Just on a line: the part nearest, a step or two off it.)
     // (A baby's tap: the part nearest, a good way round.)
     let id = partAt(this.P, x, y);
@@ -200,8 +214,24 @@ export class Play {
     return id;
   }
 
-  // Colour part `id` along a stroke from (ax, ay) to (bx, by), on the page.
-  stroke(id, ax, ay, bx, by) {
+  reach() {
+    return Math.min(this.P.n * 0.1, (MAGIC_REACH * this.P.n) / this.vs);
+  }
+
+  // The magic crayon, scraping round with nothing to colour yet: the part
+  // still to colour it's come near enough to (or -1).
+  near(px, py) {
+    if (!this.P) return -1;
+    const id = closest(this.P, ...this.toPic(px, py), this.reach(), (a) => open(this.P, a));
+    const k = own(this.P, id);
+    if (k >= 0) this.k = k;
+    return id;
+  }
+
+  // Colour part `id` along a stroke from (ax, ay) to (bx, by), on the page
+  // -- and, given `also` (the magic crayon), on into any other part in the
+  // same colour it goes over (added to `also`, kept for undo).
+  stroke(id, ax, ay, bx, by, also = null) {
     const P = this.P;
     if (!P || id < 0) return;
     const [x0, y0] = this.toPic(ax, ay);
@@ -211,8 +241,22 @@ export class Play {
     let box = null;
     for (let s = 0; s <= steps; s++) {
       const k = s / steps;
-      const b = scribble(P, id, this.k, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, r);
-      if (b) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
+      const cx = x0 + (x1 - x0) * k;
+      const cy = y0 + (y1 - y0) * k;
+      const ids = [id];
+      if (also) {
+        for (const a of alike(P, id, cx, cy, r)) {
+          if (!also.has(a)) {
+            also.add(a);
+            this.keepMore(a);
+          }
+          ids.push(a);
+        }
+      }
+      for (const a of ids) {
+        const b = scribble(P, a, this.k, cx, cy, r);
+        if (b) box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b;
+      }
     }
     if (box) this.show(box);
   }
@@ -351,7 +395,7 @@ export class Play {
         // did, if only just begun, undone.
         if (cur) {
           if (cur.part >= 0 && this.t - cur.t0 < 0.4 && cur.moved < 30) this.undo();
-          else this.lift(cur.part);
+          else lift(cur);
           cur = null;
         }
         const { m, d } = two();
@@ -372,9 +416,14 @@ export class Play {
         }
         return;
       }
-      cur = { id: e.pointerId, p, part: this.start(...p), t0: this.t, moved: 0 };
+      cur = { id: e.pointerId, p, part: this.start(...p), t0: this.t, moved: 0, also: this.auto ? new Set() : null };
       if (cur.part >= 0) this.keep(cur.part);
-      this.stroke(cur.part, ...p, ...p);
+      this.stroke(cur.part, ...p, ...p, cur.also);
+    };
+    // (A stroke done: each part it coloured, filled in?)
+    const lift = (c) => {
+      this.lift(c.part);
+      c.also?.forEach((a) => this.lift(a));
     };
     const move = (e) => {
       if (!fingers.has(e.pointerId)) return;
@@ -388,16 +437,22 @@ export class Play {
       }
       if (!cur || e.pointerId !== cur.id) return;
       cur.moved += Math.hypot(p[0] - cur.p[0], p[1] - cur.p[1]);
-      this.stroke(cur.part, ...cur.p, ...p);
+      if (cur.part < 0 && this.auto) {
+        // (Down with nothing near: the first part still to colour it comes
+        // near, that's the one.)
+        cur.part = this.near(...p);
+        if (cur.part >= 0) this.keep(cur.part);
+      }
+      this.stroke(cur.part, ...cur.p, ...p, cur.also);
       cur.p = p;
     };
     const up = (e) => {
       fingers.delete(e.pointerId);
       if (fingers.size === 0) pinch = null;
       if (!cur || e.pointerId !== cur.id) return;
-      const { part } = cur;
+      const was = cur;
       cur = null;
-      this.lift(part);
+      lift(was);
       this.hooks.onStroke?.();
     };
     // (A mouse wheel zooms, too.)

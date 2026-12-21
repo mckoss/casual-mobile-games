@@ -321,30 +321,69 @@ export function partAt(P, x, y) {
 // the part under the finger, or the nearest any; -1 for nothing near at
 // all. (A white part's the paper: never one still to colour.)
 export function babyPart(P, x, y, r) {
-  const { n, part, parts } = P;
-  const open = (a) => a >= 0 && !parts[a].ink && !parts[a].paper && !parts[a].filled;
+  const { parts } = P;
   const under = partAt(P, x, y);
-  if (open(under)) return under;
+  if (open(P, under)) return under;
+  const near = closest(P, x, y, r, (a) => open(P, a));
+  if (near >= 0) return near;
+  if (under >= 0) return under;
+  return closest(P, x, y, r, (a) => a >= 0 && !parts[a].ink);
+}
+
+// A part still to colour: not a line, not the paper, not filled in.
+export const open = (P, a) => a >= 0 && !P.parts[a].ink && !P.parts[a].paper && !P.parts[a].filled;
+
+// The part nearest (x, y), within r, that `ok` says will do (or -1).
+export function closest(P, x, y, r, ok) {
+  const { n, part } = P;
   const xi = Math.round(x);
   const yi = Math.round(y);
   const R = Math.ceil(r);
-  const nearest = (ok) => {
-    let best = R * R + 1;
-    let id = -1;
-    for (let yy = Math.max(0, yi - R); yy <= Math.min(n - 1, yi + R); yy++) {
-      for (let xx = Math.max(0, xi - R); xx <= Math.min(n - 1, xi + R); xx++) {
-        const d = (xx - xi) ** 2 + (yy - yi) ** 2;
-        if (d >= best) continue;
-        const a = part[yy * n + xx];
-        if (ok(a)) [best, id] = [d, a];
-      }
+  let best = R * R + 1;
+  let id = -1;
+  for (let yy = Math.max(0, yi - R); yy <= Math.min(n - 1, yi + R); yy++) {
+    for (let xx = Math.max(0, xi - R); xx <= Math.min(n - 1, xi + R); xx++) {
+      const d = (xx - xi) ** 2 + (yy - yi) ** 2;
+      if (d >= best) continue;
+      const a = part[yy * n + xx];
+      if (ok(a)) [best, id] = [d, a];
     }
-    return id;
-  };
-  const near = nearest(open);
-  if (near >= 0) return near;
-  if (under >= 0) return under;
-  return nearest((a) => a >= 0 && !parts[a].ink);
+  }
+  return id;
+}
+
+// The magic crayon's finger down at (x, y): the part it colours (or -1,
+// for nothing yet). A part under the finger, that one -- unless it's the
+// paper: then (or off the picture, or on a line) the nearest part still to
+// colour within r.
+export function magicPart(P, x, y, r) {
+  const under = partAt(P, x, y);
+  if (under >= 0 && !P.parts[under].paper) return under;
+  return closest(P, x, y, r, (a) => open(P, a));
+}
+
+// The parts other than `id` in the circle at (cx, cy), radius r, in the
+// same colour as it (and none for the paper): the magic crayon's stroke
+// carries on into them.
+export function alike(P, id, cx, cy, r) {
+  const { n, part, parts } = P;
+  const A = parts[id];
+  const found = new Set();
+  if (!A || A.ink || A.paper) return found;
+  const x0 = Math.max(0, Math.floor(cx - r));
+  const x1 = Math.min(n - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r));
+  const y1 = Math.min(n - 1, Math.ceil(cy + r));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const a = part[y * n + x];
+      if (a < 0 || a === id || found.has(a)) continue;
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+      const B = parts[a];
+      if (!B.ink && !B.paper && B.color === A.color) found.add(a);
+    }
+  }
+  return found;
 }
 
 // Colour with crayon k (or rub out, k = ERASER) in a circle at (cx, cy),
