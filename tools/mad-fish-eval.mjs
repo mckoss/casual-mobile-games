@@ -359,7 +359,7 @@ export function evaluate(n, scale = 1, log = () => {}) {
       return s;
     };
     for (let angle = lo; angle <= hi + 1e-9; angle += 3) {
-      for (let p = 0.3; p <= 1.0001; p += 0.1) { N++; shoot(angle, Math.min(1, p)); }
+      for (let p = 0.3; p <= 1.0001; p += 0.1) if (shoot(angle, Math.min(1, p))) N++;
     }
     const grid = pool.slice();
     const hits = grid.filter((s) => s.d.length);
