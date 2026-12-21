@@ -39,12 +39,25 @@ CRIES = {
     # English one, some pitched up or down to make a crowd of them).
     "wrong-way": ("Oh no, wrong way!", "en-US-AnaNeural", "+0Hz", "+0%", None),
     "stronger": ("A little stronger!", "en-US-AnaNeural", "+0Hz", "-5%", None),
-    "cheer-1": ("Yay!", "en-US-AnaNeural", "+0Hz", "+0%", None),
-    "cheer-2": ("Hooray!", "en-GB-MaisieNeural", "+0Hz", "+0%", None),
-    "cheer-3": ("We got them!", "en-US-AnaNeural", "+30Hz", "+10%", None),
-    "cheer-4": ("We did it!", "en-GB-MaisieNeural", "-20Hz", "+0%", None),
-    "cheer-5": ("Woo-hoo!", "en-US-AnaNeural", "-25Hz", "+0%", None),
-    "cheer-6": ("Yippee!", "en-GB-MaisieNeural", "+35Hz", "+10%", None),
+    # Each kind of fish cheers in its own voice, two ways (cheer-<kind>-1, -2):
+    # the clownfish an ordinary child; the little ones -- the darting zip and
+    # the tiny tetras of the school -- higher and quicker; the pufferfish a
+    # big booming grown-up; the anglerfish from the deep, deepest of all.
+    "cheer-bop-1": ("Yay!", "en-US-AnaNeural", "+0Hz", "+0%", None),
+    "cheer-bop-2": ("We did it!", "en-US-AnaNeural", "-10Hz", "+0%", None),
+    "cheer-zip-1": ("Woo-hoo!", "en-GB-MaisieNeural", "+40Hz", "+20%", None),
+    "cheer-zip-2": ("Wheee!", "en-GB-MaisieNeural", "+45Hz", "+20%", None),
+    "cheer-school-1": ("Yippee!", "en-US-AnaNeural", "+60Hz", "+25%", None),
+    "cheer-school-2": ("Hooray!", "en-GB-MaisieNeural", "+60Hz", "+25%", None),
+    "cheer-puff-1": ("HOORAY!", "en-US-GuyNeural", "-12Hz", "-10%", None),
+    "cheer-puff-2": ("Ha ha! We got them!", "en-US-GuyNeural", "-10Hz", "-5%", None),
+    "cheer-dive-1": ("We got them!", "en-US-ChristopherNeural", "-28Hz", "-15%", None),
+    "cheer-dive-2": ("Well done, everyone!", "en-US-ChristopherNeural", "-28Hz", "-15%", None),
+}
+# Extra sound on some: the pufferfish booms (a short echo, the low end up).
+FX = {
+    "cheer-puff-1": "bass=g=6,aecho=0.8:0.6:60|120:0.35|0.2",
+    "cheer-puff-2": "bass=g=6,aecho=0.8:0.6:60|120:0.35|0.2",
 }
 SR = 24000
 LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11"
@@ -58,14 +71,14 @@ async def speak(text: str, voice: str, pitch: str, rate: str, dest: Path) -> Non
     await edge_tts.Communicate(text, voice, pitch=pitch, rate=rate, proxy=proxy).save(str(dest))
 
 
-def polish(raw: Path, dest: Path) -> None:
+def polish(raw: Path, dest: Path, fx: str | None = None) -> None:
     if not shutil.which("ffmpeg"):
         print("  (no ffmpeg: kept as it came)")
         shutil.copy(str(raw), str(dest))
         return
     subprocess.run(
         ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(raw),
-         "-af", f"{TRIM},areverse,{TRIM},areverse,{LOUDNORM}",
+         "-af", f"{TRIM},areverse,{TRIM},areverse,{fx + ',' if fx else ''}{LOUDNORM}",
          "-ac", "1", "-ar", "24000", "-b:a", "48k", str(dest)],
         check=True, stdin=subprocess.DEVNULL, timeout=30,
     )
@@ -134,7 +147,7 @@ def main() -> None:
                 polish(raw, trimmed)
                 rise(trimmed, OUT / f"{name}.mp3", *up)
             else:
-                polish(raw, OUT / f"{name}.mp3")
+                polish(raw, OUT / f"{name}.mp3", FX.get(name))
             print(f"{name}: {text} ({voice})")
 
 

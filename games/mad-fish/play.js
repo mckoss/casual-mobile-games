@@ -13,7 +13,17 @@ const FLY_MARGIN = 1; // (metres kept round a fish's way when the camera fits it
 const EDGE = 24; // (and pixels at the sides,
 const TOP = 72; // at the top, clear of the score,
 const SKY = 0.88; // and the waterline no higher than this far down)
-const CHEERS = ['cheer-1', 'cheer-2', 'cheer-3', 'cheer-4', 'cheer-5', 'cheer-6'];
+// Each kind of fish cheers in its own voice (tools/mad-fish-voice.py): two
+// lines each, with how long each is (s); and how fast it bounces while it
+// cheers -- the little ones quick, the big ones slow.
+const CHEERS = {
+  bop: [['cheer-bop-1', 0.46], ['cheer-bop-2', 0.7]],
+  zip: [['cheer-zip-1', 0.58], ['cheer-zip-2', 0.43]],
+  school: [['cheer-school-1', 0.48], ['cheer-school-2', 0.5]],
+  puff: [['cheer-puff-1', 0.82], ['cheer-puff-2', 2.59]],
+  dive: [['cheer-dive-1', 0.91], ['cheer-dive-2', 1.75]],
+};
+const BOUNCE = { school: 0.17, zip: 0.19, bop: 0.24, puff: 0.32, dive: 0.38 };
 const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
 
 export class Play {
@@ -482,15 +492,22 @@ export class Play {
   win() {
     this.state = 'done';
     const spare = this.queue.length;
-    // The fish left over cheer, each as it hops -- a crowd of them, over
-    // each other. (None left: just the one "Yay!")
-    const cheers = CHEERS.slice().sort(() => Math.random() - 0.5);
+    // The fish left over cheer, each in its own voice, bouncing as long as
+    // it's saying it -- a crowd of them, over each other. (Two of a kind say
+    // different things.) None left: just the one "Yay!"
     if (!spare) setTimeout(() => !this.dead && this.hooks.voice?.('yay'), 500);
+    const first = Math.floor(Math.random() * 2);
+    const seen = {};
+    let last = 0;
     this.queue.forEach((q, k) => {
+      const n = (seen[q.kind] = (seen[q.kind] ?? first - 1) + 1);
+      const [line, secs] = CHEERS[q.kind][n % 2];
+      last = Math.max(last, 400 + k * 450 + secs * 1000);
       setTimeout(() => {
         if (this.dead) return;
-        this.hooks.voice?.(cheers[k % cheers.length]);
+        this.hooks.voice?.(line);
         q.hop = this.time;
+        q.hopFor = secs;
         this.score += SPARE;
         this.popup(q.x, BEACH + 1.4, `${SPARE}`, true);
         this.hooks.sfx?.('star');
@@ -500,7 +517,7 @@ export class Play {
     this.hooks.sfx?.('win');
     setTimeout(() => {
       if (!this.dead) this.hooks.onEnd?.({ won: true, score: this.score, spare });
-    }, 600 + spare * 450 + 500);
+    }, Math.max(600 + spare * 450, last) + 500);
   }
 
   tickEffect(e, dt) {
@@ -596,7 +613,13 @@ export class Play {
     D.beach(g, v, t);
     // The fish waiting their turn on the sand, flapping.
     this.queue.forEach((q, k) => {
-      const hop = q.hop ? Math.max(0, Math.sin((t - q.hop) * 9)) * 0.8 * Math.max(0, 1 - (t - q.hop) / 1.2) : Math.max(0, Math.sin(t * 4 + k * 1.3)) * 0.15;
+      // (Cheering: a bounce every BOUNCE s while its voice lasts, the last
+      // one dying away. Waiting: a little flap.)
+      const since = t - q.hop;
+      const beats = q.hop ? Math.max(1, Math.round(q.hopFor / BOUNCE[q.kind])) * BOUNCE[q.kind] : 0;
+      const hop = q.hop
+        ? since < beats + 0.3 ? Math.abs(Math.sin((Math.PI * since) / BOUNCE[q.kind])) * (BOUNCE[q.kind] * 2.6) * Math.min(1, Math.max(0.15, (beats + 0.3 - since) / 0.6)) : 0
+        : Math.max(0, Math.sin(t * 4 + k * 1.3)) * 0.15;
       const r = KINDS[q.kind].r;
       D.fish(g, v, q.kind, q.x, BEACH + r + hop, r, 0, t + k);
     });

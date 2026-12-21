@@ -964,8 +964,12 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   is let go too short or a fish comes down short of the docks (each no
   more than once in five seconds). Out of fish, a sad trombone -- wah, wah,
   wah, waaah (`womp`, made in `js/lib/audio.js`). Won, each fish left over
-  cheers as it hops ("Yay!", "Hooray!", "We got them!"...: a different one
-  each, over each other); none left, Benji's Town's "Yay!".
+  cheers in its own kind's voice, bouncing for as long as it's speaking
+  (`CHEERS`, `BOUNCE`): the clownfish an ordinary child ("Yay!"), the zip
+  and the tiny tetras higher and quicker, bouncing fast ("Woo-hoo!",
+  "Yippee!"), the pufferfish a big booming grown-up ("HOORAY!"), the
+  anglerfish deepest and slowest ("Well done, everyone!"). Two of a kind
+  say different things, over each other. None left, Benji's Town's "Yay!".
 - **Stuck:** out of fish on the same level three times (`SKIP_AFTER`;
   counted per level, `fails`, cleared by a win), and the dialog offers
   *Skip level* as well as *Try again*: the next level opens and you're on

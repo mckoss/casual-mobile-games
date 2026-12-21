@@ -18,7 +18,7 @@ const CAPTAIN = '<svg viewBox="0 0 24 24"><path d="M5 24c0-6 3-8.5 7-8.5s7 2.5 7
 const sound = (name) => new URL(`./sounds/${name}.mp3`, import.meta.url).href;
 const CRIES = { oof: sound('oof'), oy: sound('oy') };
 const VOICES = {
-  ...Object.fromEntries(['wrong-way', 'stronger', 'cheer-1', 'cheer-2', 'cheer-3', 'cheer-4', 'cheer-5', 'cheer-6'].map((n) => [n, sound(n)])),
+  ...Object.fromEntries(['wrong-way', 'stronger', ...['bop', 'zip', 'school', 'puff', 'dive'].flatMap((k) => [`cheer-${k}-1`, `cheer-${k}-2`])].map((n) => [n, sound(n)])),
   yay: new URL('../benji/sounds/yay.mp3', import.meta.url).href,
 };
 const FIRST = {};
