@@ -26,6 +26,7 @@ export class Play {
     this.yard = new Yard(L, {
       onBreak: (t) => this.broke(t),
       onDunk: (t) => this.dunked(t),
+      onHurt: (t) => this.cry(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
       onCatch: (f, t) => this.caught(f, t),
       onNet: (f) => this.netted(f),
@@ -284,9 +285,23 @@ export class Play {
     this.effects.push({ type: 'swimmer', x: t.at.x, y: WATER, size: t.size, t0: this.time });
     this.popup(t.at.x, Math.max(t.at.y, WATER) + 1, `SPLASH! ${pts}`, true);
     this.hooks.sfx?.('splash');
+    this.cry(t, true);
     this.hooks.haptic?.(40);
     this.hooks.onScore?.(this.score);
     this.hooks.onDunk?.(this.yard.menLeft(), t);
+  }
+
+  // A fisherman cries out -- "Oof!", or the captain's "Oy!" -- when he's
+  // knocked or goes in. Not over and over: once a second each, and not
+  // two at once (going in, he says it even if he's just been knocked).
+  cry(t, dunk = false) {
+    const now = this.time;
+    if (!dunk && now - (t.cried ?? -9) < 1) return;
+    if (now - (this.lastCry ?? -9) < 0.25) return;
+    if (dunk && now - (t.cried ?? -9) < 0.5) return;
+    t.cried = now;
+    this.lastCry = now;
+    this.hooks.cry?.(t.size === 'captain' ? 'oy' : 'oof');
   }
 
   // A fish caught on a line: reeled in, and tossed back in the sea.

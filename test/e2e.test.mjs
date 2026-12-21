@@ -4266,12 +4266,18 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     // with a fish to spare.
     await page.evaluate(() => {
       const P = window.__madfish;
+      // (Listening for what he cries out.)
+      const cry = P.hooks.cry;
+      P.cries = [];
+      P.hooks.cry = (name) => (P.cries.push(name), cry(name));
       const m = P.yard.things.find((t) => t.kind === 'man' && t.alive).body.getPosition();
       const a = P.aimAt(m.x, m.y);
       P.shoot(a.dx, a.dy, a.p);
     });
     await page.waitForFunction(() => window.__madfish.yard.menLeft() === 0, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelector('.mf-men i.in'), null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.__madfish.cries)]), ['oof'], 'a deckhand: "Oof!"');
+    assert.deepEqual(await page.evaluate(async () => (await Promise.all(['oof', 'oy'].map((n) => fetch(`/games/mad-fish/sounds/${n}.mp3`)))).map((r) => r.ok)), [true, true]);
     await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
     const end = await page.evaluate(() => ({ score: window.__madfish.score, hud: document.querySelector('.mf-score b').textContent }));
     assert.ok(end.score >= 500 + 1000, JSON.stringify(end));

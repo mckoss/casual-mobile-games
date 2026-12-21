@@ -13,6 +13,7 @@ import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
+const OUCH = 1.5; // past that, a fisherman cries out
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
 const JIB = 0.3; // a crane's jib, thick
@@ -181,6 +182,8 @@ export class Yard {
           t.hp -= j - TOUCH;
           t.hit = this.time;
           if (t.hp <= 0) this.gone.push(t);
+          // (A fisherman who takes a real knock and stays up says so.)
+          else if (t.kind === 'man' && j - TOUCH > OUCH) this.hooks.onHurt?.(t);
         }
       }
     });
