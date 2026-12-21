@@ -6,6 +6,15 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.146.0
+- Mad Fish: the fishermen cry out when they're knocked or go in the water --
+  "Oof!" -- and the captain says "Oy!".
+- Mad Fish: a fish flung way up high, or far off past the end, never leaves
+  the screen: the camera zooms out to keep its whole flight in sight.
+- The Chopping Game and Benji's Town have a full-screen button, like Color
+  Me: no browser bars, and no home and back buttons at the edge for little
+  fingers to hit.
+
 ## 1.145.0
 - Mad Fish: from level 12 the buildings are harder to knock down, with a
   weak point to find -- stone standing on wooden props, a stone sea wall
