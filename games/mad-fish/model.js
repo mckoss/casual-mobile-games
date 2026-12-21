@@ -666,6 +666,64 @@ export function level(n) {
   return L;
 }
 
+// The level's useful angles: the flattest and the steepest launch whose
+// plain arc (at some pull) meets anything there is to hit -- a piece, a
+// fisherman, a boat anywhere it sails, a lift's basket anywhere it goes --
+// before the water or a rock. Every other angle does nothing at all.
+// (A fish's trick can stretch it: a dive drops from an arc that passes
+// over, a zip shoots on along a flat one.) Worked out on first use, from
+// the arcs alone (no physics): { min, max } in degrees, or null.
+const AIMS = new WeakMap();
+export function aimWindow(L) {
+  if (AIMS.has(L)) return AIMS.get(L);
+  const R = 0.3; // (about a fish's size)
+  const boxes = [];
+  const box = (x0, x1, y0, y1) => boxes.push([x0 - R, x1 + R, y0 - R, y1 + R]);
+  for (const p of L.pieces) {
+    const b = p.boat != null ? L.boats[p.boat] : null;
+    const reach = b ? (b.path ? 0 : b.sway) : 0;
+    if (b?.path) for (const [x, y] of b.path) box(x - p.w / 2, x + p.w / 2, y, y + p.h + 1.4);
+    else box(p.x - p.w / 2 - reach, p.x + p.w / 2 + reach, p.y - p.h / 2, p.y + p.h / 2);
+  }
+  for (const g of L.fishermen) {
+    const k = FISHERMEN[g.size];
+    const b = g.boat != null ? L.boats[g.boat] : null;
+    const reach = b && !b.path ? b.sway : 0;
+    const xs = g.route ? g.route.map((q) => q[0]) : [g.x];
+    box(Math.min(...xs) - k.w / 2 - reach, Math.max(...xs) + k.w / 2 + reach, g.y - k.h / 2, g.y + k.h / 2);
+  }
+  const rocks = L.rocks.map(rockShape);
+  const inside = (poly, x, y) => poly.every(([ax, ay], i) => {
+    const [bx, by] = poly[(i + 1) % poly.length];
+    return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
+  });
+  const hits = (angle, p) => {
+    const a = (angle * Math.PI) / 180;
+    const s = { x: POUCH.x - Math.cos(a) * BAND * p, y: POUCH.y - Math.sin(a) * BAND * p, vx: Math.cos(a) * VMAX * p, vy: Math.sin(a) * VMAX * p };
+    for (let t = 0; t < 8; t += 1 / 30) {
+      const x = s.x + s.vx * t;
+      const y = s.y + s.vy * t - (G * t * t) / 2;
+      if (y < WATER || x > L.end + 2) return false;
+      if (rocks.some((r) => inside(r, x, y))) return false;
+      if (boxes.some(([x0, x1, y0, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return true;
+    }
+    return false;
+  };
+  let min = null;
+  let max = null;
+  for (let angle = 0; angle <= 85; angle++) {
+    for (let p = MIN_PULL; p <= 1.0001; p += 0.05) {
+      if (!hits(angle, p)) continue;
+      if (min == null) min = angle;
+      max = angle;
+      break;
+    }
+  }
+  const w = min == null ? null : { min, max };
+  AIMS.set(L, w);
+  return w;
+}
+
 // The pull on the slingshot -- a direction (dx, dy on the screen: y down)
 // and how far, p, 0..1 of a full pull -- as where the fish leaves from and
 // how fast. Too small a pull isn't a shot (null).
