@@ -6,6 +6,7 @@ import { level, SURPRISES } from './model.js';
 import { Play } from './play.js';
 import { preload } from '../benji/emoji.js';
 import { ICON } from '../../js/lib/campaign.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
 
 // The cheer: Benji's Town's "yay" (from the letter tracer).
 const YAY = new URL('../benji/sounds/yay.mp3', import.meta.url).href;
@@ -40,6 +41,7 @@ export function mount(root, ctx) {
     }
   };
 
+  let unwatch = null;
   function teardown() {
     timers.forEach(clearTimeout);
     timers = [];
@@ -47,6 +49,8 @@ export function mount(root, ctx) {
     play = null;
     if (onResize) window.removeEventListener('resize', onResize);
     onResize = null;
+    unwatch?.();
+    unwatch = null;
   }
 
   function show() {
@@ -57,6 +61,7 @@ export function mount(root, ctx) {
           <button class="icon-btn" data-act="home" aria-label="Home">${ICON.back}</button>
           <h2>The Chopping Game</h2>
           <span class="pill">${found.length}</span>
+          ${FULL_BUTTON}
         </header>
         <div class="stage"><canvas class="board"></canvas>
           <button class="ch-next" data-act="next" aria-label="Next block" hidden>${NEXT}</button>
@@ -98,6 +103,9 @@ export function mount(root, ctx) {
     onResize = () => play?.resize();
     window.addEventListener('resize', onResize);
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
+    // (The whole screen: no home and back buttons at the edge for little
+    // fingers to hit.)
+    unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
     next.onclick = () => {
       ctx.sfx('tap');
       show();
@@ -109,5 +117,11 @@ export function mount(root, ctx) {
   }
 
   route();
-  return { route, destroy: teardown };
+  return {
+    route,
+    destroy: () => {
+      teardown();
+      exitFullscreen(); // (it was the Chopping Game's whole screen, not the arcade's)
+    },
+  };
 }

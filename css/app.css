@@ -480,6 +480,9 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .bt-mode svg[fill="currentColor"] { fill: currentColor; }
 .bt-mode[hidden] { display: none; }
 .bt-day { cursor: pointer; user-select: none; }
+/* (Five buttons and the title: on a narrow phone the title gives way.) */
+.bt-screen .bar h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) { .bt-screen .bar { gap: 8px; } .bt-screen .bar h2 { font-size: 17px; } }
 .bt-caret { font-size: 0.6em; margin-left: 4px; opacity: 0.7; vertical-align: middle; }
 .dialog-btns.bt-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-height: 50vh; overflow-y: auto; }
 .dialog-btns.bt-days .btn { min-width: 0; padding: 10px 0; font-size: 20px; }

@@ -703,7 +703,8 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   on Android no browser bars and no home and back buttons at the edge for
   little fingers to find (they take a swipe in from the edge to bring
   back). It stays through the pictures; leaving Color Me leaves it. Not
-  shown where the browser can't (an iPhone). Mad Fish has the same button.
+  shown where the browser can't (an iPhone). Mad Fish, the Chopping Game
+  and Benji's Town (the other games for little ones) have the same button.
 
 ## Carnival Shoot-Out
 

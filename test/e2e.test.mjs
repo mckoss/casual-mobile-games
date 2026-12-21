@@ -4195,6 +4195,35 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
   }
 });
 
+test('the games for little ones take the whole screen and give it back: the Chopping Game and Benji\'s Town too', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    for (const g of ['chop', 'benji']) {
+      await page.goto(`http://localhost:${server.address().port}/#/${g}`);
+      const full = page.locator('[data-act=full]');
+      await full.waitFor({ timeout: 30000 });
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      assert.equal(await full.getAttribute('aria-pressed'), 'true', g);
+      await full.click();
+      await page.waitForFunction(() => !document.fullscreenElement);
+      // Leaving the game leaves the whole screen.
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      await page.locator('[data-act=home]').click();
+      await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
