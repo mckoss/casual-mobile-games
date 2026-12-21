@@ -194,10 +194,11 @@ for that output; the clips are committed at the project owner's direction,
 knowing that. If that needs undoing: a paid voice service whose terms allow
 redistribution, or recordings of a real child.
 
-Mad Fish's two cries (`games/mad-fish/sounds/oof.mp3` and `oy.mp3`) were
-recorded the same way, by `tools/mad-fish-voice.py`, in Edge's en-US-GuyNeural
-and en-GB-RyanNeural voices (the captain's then bent to a rising pitch), with
-the same caveat.
+Mad Fish's voices (`games/mad-fish/sounds/*.mp3`) were recorded the same
+way, by `tools/mad-fish-voice.py`: the fishermen's cries in Edge's
+en-US-GuyNeural and en-GB-RyanNeural voices (the captain's then bent to a
+rising pitch), the fish's cheers and words in the child voices
+en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat.
 
 Benji's Town's pictures of emoji (`games/benji/emoji/*.svg`) are Google's
 [Noto Emoji](https://github.com/googlefonts/noto-emoji), Apache License

@@ -68,7 +68,7 @@ export const KINDS = {
   bop: { name: 'Bop', r: 0.45, density: 3, colors: ['#ff7b00', '#ffffff'], about: 'A clownfish: just a good, solid bop.' },
   school: { name: 'School', r: 0.32, density: 3, colors: ['#3a86ff', '#ef233c'], about: 'A little neon tetra. Tap while it flies and it turns into a whole school of them!' },
   zip: { name: 'Zip', r: 0.4, density: 3, colors: ['#9b5de5', '#ffd60a'], about: 'A royal gramma. Tap while it flies and it darts ahead, super fast -- great through wood.' },
-  puff: { name: 'Puff', r: 0.6, density: 2.4, colors: ['#e9c46a', '#8d5524'], ink: '#a86a1e', about: 'A pufferfish. Tap while it flies and it puffs up, spiky and twice as big!' },
+  puff: { name: 'Puff', r: 0.6, density: 2.4, colors: ['#e9c46a', '#8d5524'], ink: '#a86a1e', about: 'A pufferfish. Tap while it flies and it puffs up, spiky and half as big again!' },
   dive: { name: 'Dive', r: 0.62, density: 3.4, colors: ['#22223b', '#ffd166'], about: 'A big anglerfish from the deep. Tap while it flies and it dives straight down, heavy as stone.' },
 };
 
@@ -203,6 +203,26 @@ function crane(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, load = 1.1
 // hanging `arm` out, `w` long, a fisherman standing in it (if `size`):
 // set it swinging -- with a fish, or with whatever's hanging next to it --
 // and out he tips.
+// A rock: a crag standing up out of the sea, as much the land as the beach
+// -- nothing breaks it or moves it. Too tall to get a flat shot past: lob
+// over it. (x its middle, top its height, w its width up top; its sides
+// slope out to the seabed.)
+// (tower: a lighthouse on it -- a great striped tower on a rocky foot, its
+// lamp turning; as hard and as fixed as the rock.)
+function rock(L, x, top, { w = 1.6, tower = false } = {}) {
+  L.rocks.push(tower ? { x, top, w: 1.5, foot: 2.1, tower } : { x, top, w, foot: w / 2 + 1.4 + top * 0.12 });
+}
+// The outline of a rock, round from the seabed (it's convex). A
+// lighthouse's: its tower, tapering, and the cap.
+export function rockShape(r) {
+  if (r.tower) {
+    return [[r.x - r.foot, SEABED], [r.x + r.foot, SEABED], [r.x + r.w / 2, r.top - 0.9], [r.x + 0.25, r.top], [r.x - 0.25, r.top], [r.x - r.w / 2, r.top - 0.9]];
+  }
+  return [
+    [r.x - r.foot, SEABED], [r.x + r.foot, SEABED], [r.x + r.w / 2 + 0.35, r.top - 1.1],
+    [r.x + r.w / 4, r.top], [r.x - r.w / 3, r.top - 0.15], [r.x - r.w / 2 - 0.3, r.top - 0.9],
+  ];
+}
 function sling(L, x, base, { h = 4.6, arm = 2.6, dir = 1, rope = 1.5, w = 2.4, size = 'deckhand', act = 'tea', face = -1 } = {}) {
   const c = L.cranes.length;
   const top = base + h - rope;
@@ -292,9 +312,11 @@ export const LEVELS = [
     shack(L, 21.6, d, { mat: 'stone', top: 'wood', roofed: true, act: 'walk' });
   } },
   // 10. The lighthouse.
-  { name: 'The Lighthouse', fish: ['school', 'zip', 'bop', 'bop'], build(L) {
+  { name: 'The Lighthouse', fish: ['school', 'zip', 'bop', 'bop'], tip: 'The <b>lighthouse</b> is in the way -- nothing gets through that! Aim <b>high</b> and lob it over.', build(L) {
+    // (The lighthouse out on its rock; the keepers' cottage on the dock.)
+    rock(L, 9.6, 8.5, { tower: true });
     const d = dock(L, 14, 21.2, 1.5);
-    lighthouse(L, 18.2, d, 2);
+    roof(L, 'wood', 18.6, shack(L, 18.6, d, { w: 2.6, h: 1.8, mat: 'stone', top: 'wood', act: 'read' }), 2.9);
     shack(L, 15.4, d, { h: 1.4, roofed: true, act: 'tea' });
   } },
   // 11. The harbour steps: three docks, each higher than the last.
@@ -447,6 +469,7 @@ export const LEVELS = [
   } },
   // 24. The lookout tower: two ladders, up to the top -- and down.
   { name: 'The Lookout', fish: ['zip', 'dive', 'bop'], build(L) {
+    rock(L, 8.4, 8.5);
     const d = dock(L, 12, 21, 1);
     const a = shack(L, 17, d, { h: 1.8, mat: 'stone', act: 'read' });
     const b = shack(L, 17.4, a, { w: 1.8, h: 1.8, act: 'nap' });
@@ -540,7 +563,7 @@ export const COUNT = LEVELS.length;
 // A level built: its pieces, fishermen and pilings (and its fish).
 export function level(n) {
   const def = LEVELS[n - 1];
-  const L = { n, name: def.name, tip: def.tip, pieces: [], fishermen: [], pilings: [], boats: [], nets: [], cranes: [], fish: def.fish.slice() };
+  const L = { n, name: def.name, tip: def.tip, pieces: [], fishermen: [], pilings: [], boats: [], nets: [], cranes: [], rocks: [], fish: def.fish.slice() };
   def.build(L);
   const xs = [
     ...L.pieces.map((p) => p.x + p.w / 2), ...L.pilings.map((p) => p.x), ...L.fishermen.map((g) => g.x + 1),
@@ -549,7 +572,7 @@ export function level(n) {
   ];
   L.start = Math.min(...L.pilings.map((p) => p.x), ...L.boats.map((b) => b.x - b.sway * Math.sin(b.phase) - b.sway - b.w / 2), ...L.cranes.map((c) => c.x + Math.min(0, c.dir * c.arm))) - 1;
   L.end = Math.max(...xs) + 2;
-  L.top = Math.max(...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
+  L.top = Math.max(...L.rocks.map((r) => r.top + 0.3), ...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
   return L;
 }
 

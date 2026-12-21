@@ -9,11 +9,13 @@
 // catches a fish it meets, and so do nets hung up to dry. No drawing here:
 // it runs in node too (the tests, and tools/mad-fish-solve.mjs).
 import * as PL from './lib/planck.js';
-import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD, CLIMB, BOB } from './model.js';
+import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD, CLIMB, BOB, rockShape } from './model.js';
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
 const OUCH = 1.5; // past that, a fisherman cries out
+const PUFF = 1.5; // (puffed up: half as big again)
+const CRACK = 0.6; // the most of a stone piece one fish can knock off
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
 const JIB = 0.3; // a crane's jib, thick
@@ -66,6 +68,12 @@ export class Yard {
       const b = this.world.createBody({ position: new PL.Vec2(p.x, p.y) });
       b.createFixture(new PL.Box(p.w / 2, p.h / 2), { friction: 0.8 });
       b.setUserData({ kind: 'land' });
+    }
+    // Rocks: the land, standing up out of the sea.
+    for (const r of L.rocks || []) {
+      const b = this.world.createBody();
+      b.createFixture(new PL.Polygon(rockShape(r).map(([x, y]) => new PL.Vec2(x, y))), { friction: 0.8 });
+      b.setUserData({ kind: 'land', rock: r });
     }
     // Cranes: a lattice tower on its own pier, and the jib.
     this.cranes = L.cranes.map((c) => {
@@ -179,7 +187,20 @@ export class Yard {
       for (const f of [contact.getFixtureA(), contact.getFixtureB()]) {
         const t = f.getBody().getUserData();
         if (t && t.alive && (t.kind === 'piece' || t.kind === 'man')) {
-          t.hp -= j - TOUCH;
+          // (A block on a crane never breaks: it swings.)
+          if (t.rope && !t.piece.slung) continue;
+          let d = j - TOUCH;
+          // A fish smashing into stone only cracks it, however hard: it
+          // takes a second fish to break it through. (Not a diving
+          // anglerfish, heavy as stone itself: that's what it's for.)
+          const o = (f === contact.getFixtureA() ? contact.getFixtureB() : contact.getFixtureA()).getBody().getUserData();
+          if (t.mat === 'stone' && o?.kind === 'fish' && !(o.type === 'dive' && o.used)) {
+            const blow = t.blow?.fish === o ? t.blow : (t.blow = { fish: o, dmg: 0 });
+            d = Math.max(0, Math.min(d, t.max * CRACK - blow.dmg));
+            blow.dmg += d;
+            if (!d) continue;
+          }
+          t.hp -= d;
           t.hit = this.time;
           if (t.hp <= 0) this.gone.push(t);
           // (A fisherman who takes a real knock and stays up says so.)
@@ -309,7 +330,7 @@ export class Yard {
       this.resize(fish, fish.r, 10);
       b.setLinearVelocity(new PL.Vec2(v.x * 0.15, -22));
     } else if (fish.type === 'puff') {
-      this.resize(fish, fish.r * 2, 1.2);
+      this.resize(fish, fish.r * PUFF, 1.2);
     }
     return [];
   }

@@ -3,7 +3,7 @@
 // letting go, the trick on a tap in flight, the turns -- fish after fish
 // till every fisherman's in the sea, or the fish have all gone -- and the
 // splashes, splinters and points.
-import { POUCH, BAND, WATER, BEACH, SEABED, SHORE, KINDS, MATS, FISHERMEN, SPARE, launch, arc, shown } from './model.js';
+import { POUCH, BAND, WATER, BEACH, SEABED, SHORE, KINDS, MATS, FISHERMEN, SPARE, MIN_PULL, launch, arc, shown } from './model.js';
 import { Yard } from './world.js';
 import * as D from './draw.js';
 
@@ -13,6 +13,7 @@ const FLY_MARGIN = 1; // (metres kept round a fish's way when the camera fits it
 const EDGE = 24; // (and pixels at the sides,
 const TOP = 72; // at the top, clear of the score,
 const SKY = 0.88; // and the waterline no higher than this far down)
+const CHEERS = ['cheer-1', 'cheer-2', 'cheer-3', 'cheer-4', 'cheer-5', 'cheer-6'];
 const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
 
 export class Play {
@@ -194,7 +195,11 @@ export class Play {
       if (this.pull && e.pointerId === this.pull.id) {
         const { dx, dy, p } = this.pull;
         this.pull = null;
-        if (!this.shoot(dx, dy, p)) this.hooks.sfx?.('tap');
+        if (!this.shoot(dx, dy, p)) {
+          this.hooks.sfx?.('tap');
+          // (Pulled, but not far enough to count: say so -- not for a tap.)
+          if (p > MIN_PULL * 0.4) this.say('stronger');
+        }
       }
     };
     c.addEventListener('pointerdown', this.onDown);
@@ -271,6 +276,8 @@ export class Play {
     this.hooks.sfx?.('whoosh');
     this.hooks.haptic?.(20);
     this.hooks.onShot?.(this.queue.length);
+    // (Flung backwards, up the beach: oh no!)
+    if (s.vx < 0) this.say('wrong-way');
     return true;
   }
 
@@ -337,6 +344,16 @@ export class Play {
     t.cried = now;
     this.lastCry = now;
     this.hooks.cry?.(t.size === 'captain' ? 'oy' : 'oof');
+  }
+
+  // A word from the fish (the children's voices): not over each other, and
+  // not the same thing again and again.
+  say(name) {
+    const now = performance.now();
+    if (now - (this.saidAt?.[name] ?? -1e9) < 5000 || now - (this.lastSaid ?? -1e9) < 1200) return;
+    this.saidAt = { ...this.saidAt, [name]: now };
+    this.lastSaid = now;
+    this.hooks.voice?.(name);
   }
 
   // A fish caught on a line: reeled in, and tossed back in the sea.
@@ -445,11 +462,15 @@ export class Play {
         this.yard.drop(f);
       }
     }
+    // (Forwards, but down short of the docks: a little stronger next time.)
+    const B = this.flight;
+    if (B && B.x0 >= POUCH.x - 1 && B.x1 < this.L.start - 0.5 && this.yard.menLeft() > 0 && this.queue.length) this.say('stronger');
     this.flying = [];
     if (this.yard.menLeft() === 0) return this.win();
     if (!this.queue.length) {
       this.state = 'done';
-      this.hooks.sfx?.('lose');
+      // Wah, wah, wah, waaah.
+      this.hooks.sfx?.('womp');
       this.hooks.onEnd?.({ won: false, score: this.score, left: this.yard.menLeft() });
       return;
     }
@@ -461,9 +482,14 @@ export class Play {
   win() {
     this.state = 'done';
     const spare = this.queue.length;
+    // The fish left over cheer, each as it hops -- a crowd of them, over
+    // each other. (None left: just the one "Yay!")
+    const cheers = CHEERS.slice().sort(() => Math.random() - 0.5);
+    if (!spare) setTimeout(() => !this.dead && this.hooks.voice?.('yay'), 500);
     this.queue.forEach((q, k) => {
       setTimeout(() => {
         if (this.dead) return;
+        this.hooks.voice?.(cheers[k % cheers.length]);
         q.hop = this.time;
         this.score += SPARE;
         this.popup(q.x, BEACH + 1.4, `${SPARE}`, true);
@@ -544,31 +570,7 @@ export class Play {
     D.sky(g, v, t);
     D.seaBack(g, v);
     D.seabed(g, v, t);
-    for (const p of this.L.pilings) D.piling(g, v, p);
-    for (const c of this.L.cranes) D.crane(g, v, c);
-    // The docks and the fishermen.
-    for (const th of this.yard.things) {
-      if (!th.alive) continue;
-      const pos = th.body.getPosition();
-      const a = th.body.getAngle();
-      if (th.kind === 'piece') D.piece(g, v, th, pos, a);
-      else D.fisherman(g, v, th, pos, a, t);
-    }
-    // Ropes off the cranes, nets, and the lines cast out.
-    for (const th of this.yard.things) {
-      if (th.rope && th.alive) {
-        const c = th.rope.c;
-        const hook = { x: c.x + c.dir * c.arm, y: c.base + c.h };
-        // (A boat's in a sling: a rope to each end of it.)
-        if (th.piece.slung) for (const e of [-0.42, 0.42]) D.rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
-        else D.rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
-      }
-    }
-    for (const N of this.yard.nets) {
-      const stand = [N.a, N.b].find((q) => q.alive && Math.abs(q.body.getAngle()) < 0.35);
-      D.net(g, v, this.yard.netBox(N), { up: N.up, torn: N.torn && N.stands !== false, hoist: !!N.n.hoist, time: t, heap: stand && { x: stand.body.getPosition().x, y: stand.body.getPosition().y - stand.piece.h / 2 } });
-    }
-    for (const th of this.yard.things) if (th.alive && th.line) D.castLine(g, v, th.line, t);
+    D.scene(g, v, this.L, this.yard, t);
     for (const e of this.effects) {
       if (e.type === 'caught' && e.px != null) {
         g.strokeStyle = 'rgba(255,255,255,0.85)';

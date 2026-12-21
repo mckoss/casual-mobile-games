@@ -467,6 +467,32 @@ test('a knocked fisherman cries out (a deckhand "Oof!", the captain "Oy!"), and 
   assert.ok(quiet > 0);
 });
 
+test('stone cracks under a fish, and breaks under a second; a block on a crane never breaks', () => {
+  // A stone block alone on a dock, and a clownfish flung at it as hard as can be, twice.
+  const L = { n: 0, name: 't', pieces: [], fishermen: [], pilings: [], boats: [], nets: [], cranes: [], fish: ['bop', 'bop'] };
+  L.pilings.push({ x: 13, y: -1, w: 6, h: 2 });
+  L.pieces.push({ mat: 'stone', x: 13, y: 0.55, w: 1.1, h: 1.1, shape: 'box' });
+  L.start = 10; L.end = 16; L.top = 2;
+  const y = new Yard(L, {});
+  for (let k = 0; k < 240; k++) y.step(1 / 60);
+  const block = y.things.find((t) => t.mat === 'stone');
+  const hard = (from) => { const b = block.body.getPosition(); y.fling('bop', { x: b.x - 3, y: b.y + 0.1, vx: 40, vy: 0 }); for (let k = 0; k < 90; k++) y.step(1 / 60); };
+  hard();
+  assert.ok(block.alive && block.hp < block.max * 0.6, `cracked: ${block.hp.toFixed(1)} of ${block.max.toFixed(1)}`);
+  hard();
+  assert.ok(!block.alive, 'and through, the second time');
+  // The crane's block: hit as hard as you like, it swings and stays whole.
+  const z = new Yard(level(20), {});
+  for (let k = 0; k < 240; k++) z.step(1 / 60);
+  const hung = z.things.find((t) => t.rope);
+  for (let n = 0; n < 4; n++) {
+    const b = hung.body.getPosition();
+    z.fling('bop', { x: b.x - 2, y: b.y, vx: 45, vy: 0 });
+    for (let k = 0; k < 60; k++) z.step(1 / 60);
+  }
+  assert.ok(hung.alive && hung.hp === hung.max);
+});
+
 test('iron: the hardest thing in the harbour, only at the very end', () => {
   assert.ok(MATS.iron.hp > 3 * MATS.stone.hp && MATS.iron.density > MATS.stone.density);
   const first = all().findIndex((L) => L.pieces.some((p) => p.mat === 'iron')) + 1;
@@ -551,7 +577,7 @@ test('the tricks: the school splits into five, the gramma darts, the angler dive
   assert.ok(d.body.getLinearVelocity().y < -20);
   const p = go('puff');
   y.power(p);
-  assert.equal(p.r, KINDS.puff.r * 2);
+  assert.equal(p.r, KINDS.puff.r * 1.5, 'half as big again (it was twice: too much)');
 });
 
 test('a good shot knocks the fisherman in, and every early level can be won with the fish it gives you', () => {
@@ -583,7 +609,7 @@ test('how hard: the evaluator plays by the game\'s rules, scores 0 to 100, and a
   assert.equal(difficulty({ skill: 0, flail: 0, hit: 0 }), 100);
   // The line: up all the way, but for a dip where there's a new fish or a tip.
   const news = Array.from({ length: COUNT }, (_, i) => i + 1).filter(isNew);
-  assert.deepEqual(news, [4, 6, 8, 9, 12, 14, 16, 17, 18, 19, 20, 22, 23, 25, 27]);
+  assert.deepEqual(news, [4, 6, 8, 9, 10, 12, 14, 16, 17, 18, 19, 20, 22, 23, 25, 27]);
   for (let n = 2; n <= COUNT; n++) if (!isNew(n) && !isNew(n - 1)) assert.ok(target(n) > target(n - 1));
   for (const n of news) if (!isNew(n - 1)) assert.ok(target(n) < target(n - 1), `level ${n}: a breather`);
   assert.ok(target(COUNT) > target(1) + 30);

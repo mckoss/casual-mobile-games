@@ -804,8 +804,9 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     round the way it's going -- for spreading the damage.
   - *Zip*, a royal gramma (purple to yellow): darts off at twice the speed
     -- for punching through.
-  - *Puff*, a pufferfish: puffs up spiky and twice the size -- for shoving
-    a whole storey off its dock.
+  - *Puff*, a pufferfish: puffs up spiky and half as big again (`PUFF`;
+    it was twice, and shoved too much aside) -- for shoving a storey off
+    its dock.
   - *Dive*, a big dark anglerfish with a glowing lure: turns heavy as stone
     and dives straight down -- for stone roofs.
   Each new fish comes with a card saying what it does, until you've used
@@ -884,7 +885,7 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     (in front, its tower would be a wall no flat shot gets past), its jib
     reaching back over the roofs, a great stone block hanging off it on
     a rope in front of the shop, three times a clownfish's weight
-    (`HUNG`). A fish sets it swinging, and it goes on swinging (hardly
+    (`HUNG`), that never breaks: it only swings. A fish sets it swinging, and it goes on swinging (hardly
     damped), shoving through whatever it meets, while you aim the next
     fish too -- which swings it higher if it hits with the swing, and
     checks it if against. A shot is over when everything *else* is
@@ -899,6 +900,10 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     row after a stone block. Swing the block and the boats bang together
     and tip their fishermen out.
   - *Ice* (23): floats, light and very slippery.
+  - *A lighthouse on its rock* (10) and *a rock* (24): out in the sea in
+    front of the docks, as fixed and as hard as the land (`rock`), and
+    too tall for any shot under about 45 degrees to get past: lob over.
+    The lighthouse's lamp goes round, its beam sweeping the harbour.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.
 - **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily),
@@ -909,7 +914,9 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   a contact over a threshold, when the two were coming together fast
   enough: weight just resting doesn't count, so a tall stack doesn't crush
   itself); at none, a piece breaks into splinters for
-  points. A fisherman is in when he's in the water past the shore (or he's
+  points. Stone only cracks under a fish, however hard it's flung: one
+  fish takes off at most `CRACK` of it, and it takes a second to break it
+  through (not a diving anglerfish -- heavy as stone, that's its job). A fisherman is in when he's in the water past the shore (or he's
   knocked out). Fishermen get dizzy-eyed when they're hurt, and cry out
   when they take a real knock (`OUCH`) or go in: a deckhand "Oof!", the
   captain a rising, alarmed "Oy?!" (bent up from the read-aloud voice's
@@ -938,6 +945,14 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   button in the bar) in the browser -- it's held sideways (a phone locked
   by hand locks upright); held upright anyway, a card says to turn it, and
   how to keep it so (a tap puts it away). A tablet plays either way.
+- **Voices:** the fish are children (the read-aloud voices of an American
+  girl and an English one, some pitched up or down for a crowd): "Oh no,
+  wrong way!" when one's flung backwards, "A little stronger!" when a pull
+  is let go too short or a fish comes down short of the docks (each no
+  more than once in five seconds). Out of fish, a sad trombone -- wah, wah,
+  wah, waaah (`womp`, made in `js/lib/audio.js`). Won, each fish left over
+  cheers as it hops ("Yay!", "Hooray!", "We got them!"...: a different one
+  each, over each other); none left, Benji's Town's "Yay!".
 - **Stuck:** out of fish on the same level three times (`SKIP_AFTER`;
   counted per level, `fails`, cleared by a win), and the dialog offers
   *Skip level* as well as *Try again*: the next level opens and you're on

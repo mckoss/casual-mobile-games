@@ -75,6 +75,55 @@ function tone(type, f0, f1, dur, vol, at = 0, filter = 0) {
   o.stop(t + dur + 0.05);
 }
 
+// A sad trombone: wah, wah, wah, waaah -- four notes sliding down, each one
+// a brassy buzz (two detuned saws) through a filter that opens and shuts
+// like a plunger mute, the last one long, with a wobble.
+function trombone(vol = 0.16) {
+  const notes = [[293.7, 0.42], [277.2, 0.42], [261.6, 0.42], [246.9, 1.25]];
+  let t = ac.currentTime + 0.05;
+  notes.forEach(([f, dur], k) => {
+    const last = k === notes.length - 1;
+    const out = ac.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+    out.gain.setValueAtTime(vol, t + dur * 0.7);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const mute = ac.createBiquadFilter();
+    mute.type = 'lowpass';
+    mute.Q.value = 6;
+    // (Wah: shut, open, shut again.)
+    mute.frequency.setValueAtTime(350, t);
+    mute.frequency.exponentialRampToValueAtTime(1500, t + Math.min(0.18, dur * 0.4));
+    mute.frequency.exponentialRampToValueAtTime(last ? 500 : 420, t + dur);
+    mute.connect(out);
+    out.connect(master);
+    for (const detune of [-7, 7]) {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.detune.value = detune;
+      // (Each note slides in from a little above, and the last sags.)
+      o.frequency.setValueAtTime(f * 1.04, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
+      if (last) o.frequency.exponentialRampToValueAtTime(f * 0.97, t + dur);
+      if (last) {
+        const lfo = ac.createOscillator();
+        const depth = ac.createGain();
+        lfo.frequency.value = 5.5;
+        depth.gain.setValueAtTime(0, t);
+        depth.gain.linearRampToValueAtTime(f * 0.03, t + 0.4);
+        lfo.connect(depth);
+        depth.connect(o.frequency);
+        lfo.start(t);
+        lfo.stop(t + dur + 0.05);
+      }
+      o.connect(mute);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+    t += dur + 0.06;
+  });
+}
+
 // A burst of noise through a band-pass filter: a knock, a crack.
 function knock(vol, dur, freq, q, at = 0) {
   const t = ac.currentTime + at;
@@ -285,6 +334,7 @@ function siren(kind, n = 1, vol = 1) {
 
 const SFX = {
   tap: () => tone('sine', 660, 880, 0.08, 0.15),
+  womp: () => trombone(),
   // (Pitched high enough for phone speakers, which can't play deep bass.)
   vroom: () => {
     tone('sawtooth', 130, 290, 0.3, 0.09, 0, 1700);

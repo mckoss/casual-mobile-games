@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Record Mad Fish's two cries: a fisherman's "Oof!" and the captain's "Oy!".
+"""Record Mad Fish's voices: the fishermen's cries ("Oof!", the captain's
+"Oy?!"), and children -- the fish -- cheering, and helping ("A little stronger!").
 
 A BUILD-TIME tool, like tools/benji-voice.py: it calls Microsoft Edge's online
 read-aloud service (through the community ``edge-tts`` wrapper) and writes
@@ -34,6 +35,16 @@ OUT = ROOT / "games" / "mad-fish" / "sounds"
 CRIES = {
     "oof": ("Oof!", "en-US-GuyNeural", "+0Hz", "+0%", None),
     "oy": ("Oy?!", "en-GB-RyanNeural", "+15Hz", "+0%", (190, 340, 1.3)),
+    # The fish are children (the read-aloud voices of an American girl and an
+    # English one, some pitched up or down to make a crowd of them).
+    "wrong-way": ("Oh no, wrong way!", "en-US-AnaNeural", "+0Hz", "+0%", None),
+    "stronger": ("A little stronger!", "en-US-AnaNeural", "+0Hz", "-5%", None),
+    "cheer-1": ("Yay!", "en-US-AnaNeural", "+0Hz", "+0%", None),
+    "cheer-2": ("Hooray!", "en-GB-MaisieNeural", "+0Hz", "+0%", None),
+    "cheer-3": ("We got them!", "en-US-AnaNeural", "+30Hz", "+10%", None),
+    "cheer-4": ("We did it!", "en-GB-MaisieNeural", "-20Hz", "+0%", None),
+    "cheer-5": ("Woo-hoo!", "en-US-AnaNeural", "-25Hz", "+0%", None),
+    "cheer-6": ("Yippee!", "en-GB-MaisieNeural", "+35Hz", "+10%", None),
 }
 SR = 24000
 LOUDNORM = "loudnorm=I=-16:TP=-1.5:LRA=11"
