@@ -4195,6 +4195,73 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
   }
 });
 
+test('the games for little ones take the whole screen and give it back: the Chopping Game and Benji\'s Town too', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    for (const g of ['chop', 'benji']) {
+      await page.goto(`http://localhost:${server.address().port}/#/${g}`);
+      const full = page.locator('[data-act=full]');
+      await full.waitFor({ timeout: 30000 });
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      assert.equal(await full.getAttribute('aria-pressed'), 'true', g);
+      await full.click();
+      await page.waitForFunction(() => !document.fullscreenElement);
+      // Leaving the game leaves the whole screen.
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      await page.locator('[data-act=home]').click();
+      await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    for (const [w, h, deg] of [[844, 390, 84], [844, 390, 28], [390, 760, 80]]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+      await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+      await page.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+      await page.evaluate(() => window.__madfish.skipIntro());
+      await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
+      await page.evaluate((deg) => { const a = (deg * Math.PI) / 180; window.__madfish.shoot(-Math.cos(a), Math.sin(a), 1); }, deg);
+      // (Watched frame by frame while it flies: always in sight.)
+      const worst = await page.evaluate(() => new Promise((done) => {
+        const P = window.__madfish;
+        const f = P.flying[0];
+        let out = 0, least = Infinity, most = 0;
+        const look = () => {
+          if (!f.alive || P.state !== 'fly') return done({ out, least, most });
+          const q = f.body.getPosition();
+          const x = P.v.sx(q.x), y = P.v.sy(q.y);
+          if (x < 0 || x > P.v.W || y < 0 || y > P.v.H) out++;
+          least = Math.min(least, P.v.s);
+          most = Math.max(most, P.v.s);
+          requestAnimationFrame(look);
+        };
+        look();
+      }));
+      assert.equal(worst.out, 0, `${w}x${h} at ${deg} degrees: off the screen ${worst.out} frames`);
+      if (deg > 60) assert.ok(worst.least < worst.most * 0.7, `went out: ${JSON.stringify(worst)}`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -4266,12 +4333,18 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     // with a fish to spare.
     await page.evaluate(() => {
       const P = window.__madfish;
+      // (Listening for what he cries out.)
+      const cry = P.hooks.cry;
+      P.cries = [];
+      P.hooks.cry = (name) => (P.cries.push(name), cry(name));
       const m = P.yard.things.find((t) => t.kind === 'man' && t.alive).body.getPosition();
       const a = P.aimAt(m.x, m.y);
       P.shoot(a.dx, a.dy, a.p);
     });
     await page.waitForFunction(() => window.__madfish.yard.menLeft() === 0, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelector('.mf-men i.in'), null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.__madfish.cries)]), ['oof'], 'a deckhand: "Oof!"');
+    assert.deepEqual(await page.evaluate(async () => (await Promise.all(['oof', 'oy'].map((n) => fetch(`/games/mad-fish/sounds/${n}.mp3`)))).map((r) => r.ok)), [true, true]);
     await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
     const end = await page.evaluate(() => ({ score: window.__madfish.score, hud: document.querySelector('.mf-score b').textContent }));
     assert.ok(end.score >= 500 + 1000, JSON.stringify(end));

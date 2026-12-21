@@ -703,7 +703,8 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   on Android no browser bars and no home and back buttons at the edge for
   little fingers to find (they take a swipe in from the edge to bring
   back). It stays through the pictures; leaving Color Me leaves it. Not
-  shown where the browser can't (an iPhone). Mad Fish has the same button.
+  shown where the browser can't (an iPhone). Mad Fish, the Chopping Game
+  and Benji's Town (the other games for little ones) have the same button.
 
 ## Carnival Shoot-Out
 
@@ -902,7 +903,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   enough: weight just resting doesn't count, so a tall stack doesn't crush
   itself); at none, a piece breaks into splinters for
   points. A fisherman is in when he's in the water past the shore (or he's
-  knocked out). Fishermen get dizzy-eyed when they're hurt.
+  knocked out). Fishermen get dizzy-eyed when they're hurt, and cry out
+  when they take a real knock (`OUCH`) or go in: a deckhand "Oof!", the
+  captain "Oy!" -- recorded clips (`games/mad-fish/sounds/`, made by
+  `tools/mad-fish-voice.py`), each man no more than once a second and
+  never two at once.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
   fixed steps of 1/60 s. The sea holds things up by how much of them is
   under (and slows them), so wood bobs and stone sinks. Each level settles
@@ -911,7 +916,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
 - **The camera:** at the start a look along the docks, then the whole level
   while aiming; following the fish in closer while it flies. On a phone
   held upright the waterline comes up and the sea and the sand under it
-  fill the bottom.
+  fill the bottom. A fish is never off the screen: the camera keeps a box
+  round its whole way since the slingshot (every fish of a school) and
+  goes out at once, as far as it takes, to keep it in sight -- however
+  high it goes, or far on, or back (`fitScale`) -- clear of the score at
+  the top, the waterline going down the screen to make room.
 - **The shot ends** when everything's still (or after ten seconds); the
   level's won when every fisherman's in, and every fish left over hops up
   for 1,000. Stars: one for winning, two and three for the fishermen and a

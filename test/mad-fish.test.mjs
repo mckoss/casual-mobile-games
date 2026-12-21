@@ -449,6 +449,24 @@ test('a cradle and slings: blocks hung in a row pass a knock along; boats hang i
   assert.ok(z.menLeft() < 3, 'and somebody is tipped out');
 });
 
+test('a knocked fisherman cries out (a deckhand "Oof!", the captain "Oy!"), and the cries are recorded', async () => {
+  const fs = await import('node:fs');
+  for (const name of ['oof', 'oy']) assert.ok(fs.statSync(new URL(`../games/mad-fish/sounds/${name}.mp3`, import.meta.url)).size > 1000);
+  // Fish flung flat across level 5's tackle shop: someone gets a knock and stays up.
+  let hurt = 0, quiet = 0;
+  for (let deg = 4; deg <= 50; deg += 3) {
+    const y = new Yard(level(5), { onHurt: (t) => { hurt++; assert.ok(t.alive && t.hp > 0 && t.hp < t.max); } });
+    // (Nobody cries out while the level settles.)
+    for (let k = 0; k < 240; k++) y.step(1 / 60);
+    if (!hurt) quiet++;
+    const a = deg * Math.PI / 180;
+    y.fling('bop', launch(-Math.cos(a), Math.sin(a), 1));
+    for (let k = 0; k < 400; k++) y.step(1 / 60);
+  }
+  assert.ok(hurt > 3, `${hurt} cries`);
+  assert.ok(quiet > 0);
+});
+
 test('iron: the hardest thing in the harbour, only at the very end', () => {
   assert.ok(MATS.iron.hp > 3 * MATS.stone.hp && MATS.iron.density > MATS.stone.density);
   const first = all().findIndex((L) => L.pieces.some((p) => p.mat === 'iron')) + 1;
