@@ -8,10 +8,12 @@
 // Each level is played four ways:
 //   1. flailing: every fish flung somewhere that reaches the level, its
 //      trick tapped whenever (how often does luck clear it?);
-//   2. the first shot's landscape: aims spread evenly over everything that
-//      reaches the level (how big is the target?);
-//   3. a practised player: knows the level, picks for each fish the aim
-//      that does best allowing for an unsteady hand -- and then his hand
+//   2. the first shot's landscape: a sweep of the level's useful angles
+//      (measured: the flattest and steepest that do any damage), 3 degrees
+//      apart at three pulls, then a degree at a time about the two best
+//      peaks (how big is the target?);
+//   3. a practised player: knows the level, sweeps each fish's aims the
+//      same way and picks the one that does best allowing for an unsteady hand -- and then his hand
 //      wobbles (angle, pull, the tap, when he lets go). Four hands, from
 //      steady to shaky;
 //   4. the key shot: how often his best first aim still dunks someone, with
@@ -266,34 +268,6 @@ function uniformAim(L, kind, u) {
   }
   return { angle: 30, p: 0.8, tap: null, wait: MIN_WAIT };
 }
-// An aim through (about) one of the fishermen: an angle, and the pull whose
-// arc passes him; the trick somewhere sensible on the way.
-function targetedAim(L, kind, men, u) {
-  for (let i = 0; i < 200; i++) {
-    const m = men[Math.floor(u() * men.length)];
-    const tx = m.x + u.n() * 0.7;
-    const ty = Math.max(0.3, m.y + u.n() * 0.7 + (kind === 'dive' ? 0.5 + u() * 5 : 0));
-    const angle = 2 + u() * 73;
-    let lo = 0.25;
-    let hi = 1;
-    const over = (p) => arcOf({ angle, p }).yAt(tx) - ty;
-    if (over(hi) < 0) continue; // (can't get there at this angle)
-    for (let j = 0; j < 22; j++) {
-      const mid = (lo + hi) / 2;
-      if (over(mid) < 0) lo = mid;
-      else hi = mid;
-    }
-    const c = { angle, p: hi, tap: null };
-    if (c.p < 0.3) continue;
-    if (kind !== 'bop' && u() >= 0.12) {
-      const back = kind === 'dive' ? u() * 0.8 : kind === 'zip' ? 2 + u() * 6 : kind === 'school' ? 1.5 + u() * 5 : 1 + u() * 4;
-      c.tap = Math.max(0.1, arcOf(c).tAt(tx - back));
-    }
-    c.wait = MIN_WAIT + (timed(L) ? u() * WAIT_SPAN : 0);
-    return c;
-  }
-  return uniformAim(L, kind, u);
-}
 // The hand wobbling, `m` times a practised hand's.
 function perturb(L, c, m, u) {
   const d = { ...c };
@@ -311,6 +285,39 @@ function topDistinct(scored, n) {
     if (out.length >= n) break;
   }
   return out;
+}
+
+// A sweep, after the shots already played: the useful angles 3 degrees
+// apart at three pulls (60%, 80%, all of it -- a lob over a rock wants a
+// soft one), the trick aimed at the nearest fisherman left, when to let go
+// (for something moving) spread over the sweep; then a degree at a time
+// either side of its two best peaks (an angle doing better than the angles
+// 3 degrees either side), at that peak's pull. { grid, all }, each aim with
+// its result and worth.
+const PULLS = [0.6, 0.8, 1];
+function sweep(L, prefix, kind, men) {
+  const W = simWindow(L);
+  const [lo, hi] = kind === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, W.max];
+  const nearest = Math.min(...men.map((m) => m.x));
+  const all = [];
+  let k = 0;
+  const shoot = (angle, p) => {
+    const c = { angle, p };
+    if (!reaches(L, kind, c)) return;
+    c.tap = tapAt(kind, c, nearest);
+    c.wait = MIN_WAIT + (timed(L) ? ((k++ * 0.618) % 1) * WAIT_SPAN : 0);
+    const r = run(L, [...prefix, c]);
+    all.push({ c, r, v: value(r) });
+  };
+  for (let angle = lo; angle <= hi + 1e-9; angle += 3) for (const p of PULLS) shoot(angle, p);
+  const grid = all.slice();
+  const best = new Map();
+  for (const s of grid) if (!best.has(s.c.angle) || s.v > best.get(s.c.angle).v) best.set(s.c.angle, s);
+  const angles = [...best.keys()].sort((a, b) => a - b);
+  const floor = prefix.length ? value(run(L, prefix)) : 0;
+  const peaks = angles.map((a) => best.get(a)).filter((s, i) => s.v > floor && s.v >= (best.get(angles[i - 1])?.v ?? -1) && s.v >= (best.get(angles[i + 1])?.v ?? -1));
+  for (const s of peaks.sort((a, b) => b.v - a.v).slice(0, 2)) for (const da of [-2, -1, 1, 2]) shoot(s.c.angle + da, s.c.p);
+  return { grid, all };
 }
 
 // The difficulty: 60% how often the practised player loses (over the four
@@ -336,55 +343,25 @@ export function evaluate(n, scale = 1, log = () => {}) {
   }
   log(`level ${n}: flailed (${secs()} s)`);
 
-  // 2. The first shot's landscape: a sweep of the useful angles, 3 degrees
-  // apart, at a full pull (the trick aimed at the nearest
-  // fisherman; when to let go, for something moving, spread over the
-  // sweep) -- then a degree at a time either side of the two best peaks.
-  const kind0 = L.fish[0];
+  // 2. The first shot's landscape: the sweep, from the start.
   const pool = [];
-  const men0 = run(L, []).men;
-  const nearest = Math.min(...men0.map((m) => m.x));
   {
-    const W = simWindow(L);
-    const [lo, hi] = kind0 === 'dive' ? [Math.min(W.min, 10), Math.max(W.max, 75)] : [W.min, W.max];
-    let N = 0;
-    let k = 0;
-    const shoot = (angle, p) => {
-      const c = { angle, p };
-      if (!reaches(L, kind0, c)) return null;
-      c.tap = tapAt(kind0, c, nearest);
-      c.wait = MIN_WAIT + (timed(L) ? ((k++ * 0.618) % 1) * WAIT_SPAN : 0);
-      const r = run(L, [c]);
-      const s = { c, v: value(r), d: r.dunked, won: r.won, caught: r.caught };
-      pool.push(s);
-      return s;
-    };
-    for (let angle = lo; angle <= hi + 1e-9; angle += 3) {
-      if (shoot(angle, 1)) N++;
-    }
-    const grid = pool.slice();
-    const hits = grid.filter((s) => s.d.length);
+    const { grid, all } = sweep(L, [], L.fish[0], run(L, []).men);
+    for (const s of all) pool.push({ c: s.c, v: s.v, d: s.r.dunked, won: s.r.won, caught: s.r.caught });
+    const N = Math.max(1, grid.length);
+    const hits = grid.filter((s) => s.r.dunked.length);
     out.hit = hits.length / N;
-    out.clear = grid.filter((s) => s.won).length / N;
-    out.caught = grid.filter((s) => s.caught).length / N;
-    out.each = L.fishermen.map((g, i) => grid.filter((s) => s.d.includes(i)).length / N);
+    out.clear = grid.filter((s) => s.r.won).length / N;
+    out.caught = grid.filter((s) => s.r.caught).length / N;
+    out.each = L.fishermen.map((g, i) => grid.filter((s) => s.r.dunked.includes(i)).length / N);
     // The ways in: which fisherman goes first, by a flat, middling or lobbed shot.
-    const way = (s) => `${s.c.angle < 22 ? 'flat' : s.c.angle < 45 ? 'mid' : 'lob'}>${s.d[0] + 1}`;
+    const way = (s) => `${s.c.angle < 22 ? 'flat' : s.c.angle < 45 ? 'mid' : 'lob'}>${s.r.dunked[0] + 1}`;
     const tally = {};
     hits.forEach((s) => (tally[way(s)] = (tally[way(s)] || 0) + 1));
     out.ways = Object.entries(tally).filter(([, k]) => k / hits.length >= 0.08).sort((a, b) => b[1] - a[1]).map(([w, k]) => [w, +(k / hits.length).toFixed(2)]);
     out.arcs = ['flat', 'mid', 'lob'].map((a) => +(hits.filter((s) => way(s).startsWith(a)).length / Math.max(1, hits.length)).toFixed(2));
-    // (Then a degree at a time about the sweep's two best high points: an
-    // angle doing better than the angles 3 degrees either side.)
-    const best = new Map();
-    for (const s of grid) if (!best.has(s.c.angle) || s.v > best.get(s.c.angle).v) best.set(s.c.angle, s);
-    const angles = [...best.keys()].sort((a, b) => a - b);
-    const peaks = angles.map((a) => best.get(a)).filter((s, i) => s.v > 0 && s.v >= (best.get(angles[i - 1])?.v ?? -1) && s.v >= (best.get(angles[i + 1])?.v ?? -1));
-    for (const s of peaks.sort((a, b) => b.v - a.v).slice(0, 2)) {
-      for (const da of [-2, -1, 1, 2]) shoot(s.c.angle + da, 1);
-    }
     out.firstShots = pool.length;
-    out.window = W;
+    out.window = simWindow(L);
   }
   log(`level ${n}: first shots (${secs()} s)`);
 
@@ -399,7 +376,6 @@ export function evaluate(n, scale = 1, log = () => {}) {
     }
     return best.c;
   };
-  const NC = Math.round(48 * scale);
   const T = Math.max(2, Math.round(8 * scale));
   out.hands = {};
   out.firsts = [];
@@ -414,18 +390,7 @@ export function evaluate(n, scale = 1, log = () => {}) {
       while (!r.won && shots.length < L.fish.length) {
         const kind = L.fish[shots.length];
         const base = value(r);
-        // (Aims that dunked someone still standing, on the first look, too.)
-        const still = pool.filter((s) => s.d.some((j) => !r.dunked.includes(j)));
-        const cands = [];
-        for (let j = 0; j < NC; j++) {
-          let c;
-          if (j < 8 && still.length) {
-            const s = still[Math.floor(u() * still.length)].c;
-            c = { ...targetedAim(L, kind, r.men, u), angle: s.angle, p: s.p };
-            if (kind === 'bop') c.tap = null;
-          } else c = u() < 0.75 ? targetedAim(L, kind, r.men, u) : uniformAim(L, kind, u);
-          cands.push({ c, v: value(run(L, [...shots, c])) - base });
-        }
+        const cands = sweep(L, shots, kind, r.men).all.map((x) => ({ c: x.c, v: x.v - base }));
         shots.push(perturb(L, robust(shots, topDistinct(cands, 3), m, 4), m, u));
         r = run(L, shots);
       }
