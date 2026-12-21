@@ -3,6 +3,7 @@
 // the sea. A slingshot on the beach; pull back, aim, let go; tap while a
 // fish flies for its trick. Levels from a little jetty to the whole harbour.
 import { level, stars, par, COUNT, LEVELS, KINDS } from './model.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
 import { ICON, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>';
@@ -10,14 +11,21 @@ const MAN = '<svg viewBox="0 0 24 24"><path d="M6 24c0-6 2.5-8.5 6-8.5s6 2.5 6 8
 const CAPTAIN = '<svg viewBox="0 0 24 24"><path d="M5 24c0-6 3-8.5 7-8.5s7 2.5 7 8.5z" fill="#1d3557"/><circle cx="12" cy="12" r="4.8" fill="#f1c27d"/><path d="M7.4 13.2c.4 4 2.4 5 4.6 5s4.2-1 4.6-5c-1.6 1.2-7.6 1.2-9.2 0z" fill="#f4f4f4"/><circle cx="10.4" cy="11.4" r=".8" fill="#1b1b2f"/><circle cx="13.6" cy="11.4" r=".8" fill="#1b1b2f"/><path d="M6.6 5.4c3.4-1.6 7.4-1.6 10.8 0l-1 3.4H7.6z" fill="#fff" stroke="#9aa" stroke-width=".4"/><rect x="7.4" y="8" width="9.2" height="1.6" fill="#1b1b2f"/><circle cx="12" cy="6.6" r=".9" fill="#ffd60a"/></svg>';
 
 // The level each kind of fish first comes in (its card shows then).
+// What the fishermen cry out, knocked or going in (tools/mad-fish-voice.py).
+const CRIES = {
+  oof: new URL('./sounds/oof.mp3', import.meta.url).href,
+  oy: new URL('./sounds/oy.mp3', import.meta.url).href,
+};
 const FIRST = {};
 LEVELS.forEach((d, i) => d.fish.forEach((k) => (FIRST[k] ??= i + 1)));
 
 export function mount(root, ctx, sub) {
   const progress = loadProgress(ctx);
+  for (const url of Object.values(CRIES)) ctx.loadClip?.(url); // (ahead, so a cry isn't late)
   let play = null;
   let cleanup = [];
   let shown = 0;
+  let unwatch = null;
 
   function teardown() {
     shown += 1;
@@ -73,12 +81,13 @@ export function mount(root, ctx, sub) {
         <header class="bar">
           <button class="icon-btn" data-act="levels" aria-label="Levels">${ICON.back}</button>
           <h2>${n}. ${L.name}</h2>
+          ${FULL_BUTTON}
           <button class="icon-btn mf-music" data-act="music" aria-label="Music" aria-pressed="true">${NOTE}</button>
           <button class="icon-btn" data-act="restart" aria-label="Start again">${ICON.restart}</button>
         </header>
         <div class="stage"><canvas class="board mf-board"></canvas>
           <div class="mf-hud">
-            <div class="mf-score"><b>0</b><small>points</small></div>
+            <button type="button" class="mf-score" aria-label="Score"><b>0</b><small>points</small></button>
             <div class="mf-men">${L.fishermen.map((m) => `<i>${m.size === 'captain' ? CAPTAIN : MAN}</i>`).join('')}</div>
           </div>
           <div class="mf-tip" hidden></div>
@@ -100,6 +109,7 @@ export function mount(root, ctx, sub) {
     play = new Play(root.querySelector('canvas'), L, {
       sfx: ctx.sfx,
       haptic: ctx.haptic,
+      cry: (name) => ctx.playClip?.(CRIES[name], 1),
       onLoad: (kind) => {
         // A fish you've not had before: what its trick is.
         if (kind !== 'bop' && !seen[kind]) {
@@ -133,10 +143,16 @@ export function mount(root, ctx, sub) {
       onEnd: (res) => ended(n, L, res),
     });
     tip.onclick = () => (tip.hidden = true);
+    // (A poke at the score: the fish does a backflip, or the next hops in.)
+    root.querySelector('.mf-score').onclick = () => play?.poke();
     // Handle for the end-to-end tests (test/e2e.test.mjs).
     window.__madfish = play;
 
     // A sea-shanty hornpipe (on unless you've turned it off).
+    // (The whole screen, where the browser can: no phone buttons at the
+    // edges to hit by mistake.)
+    unwatch?.();
+    unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
     const musicBtn = root.querySelector('[data-act=music]');
     let musicOn = ctx.load('music', true);
     const music = () => {
@@ -213,5 +229,12 @@ export function mount(root, ctx, sub) {
   }
 
   route(sub);
-  return { route, destroy: teardown };
+  return {
+    route,
+    destroy: () => {
+      teardown();
+      unwatch?.();
+      exitFullscreen(); // (it was the game's whole screen, not the arcade's)
+    },
+  };
 }

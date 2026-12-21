@@ -705,6 +705,14 @@ of crayons, and any crayon goes anywhere: it's colouring, not matching.
   page of them all, the last one picked, the lines on or off and the
   magic crayon.
 
+- **Full screen:** a button in the bar (the page of pictures, and a
+  picture) takes the whole screen, and takes it back (`js/lib/fullscreen.js`):
+  on Android no browser bars and no home and back buttons at the edge for
+  little fingers to find (they take a swipe in from the edge to bring
+  back). It stays through the pictures; leaving Color Me leaves it. Not
+  shown where the browser can't (an iPhone). Mad Fish, the Chopping Game
+  and Benji's Town (the other games for little ones) have the same button.
+
 ## Carnival Shoot-Out
 
 A fairground shooting gallery, but with a slingshot, in 3D -- for children
@@ -803,10 +811,17 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   Each new fish comes with a card saying what it does, until you've used
   its trick. They're all a little mad: a cross brow, a scowl. Fish that come
   down in the sea swim home.
-- **Shooting:** put a finger down anywhere and pull back (`launch` in
-  `model.js`): the further, the faster, up to a full pull at about 40% of
-  the screen's narrow way; the pouch and the fish come back with it. A pull
-  too small isn't a shot. While aiming, dots show the first part of the
+- **Shooting:** put a finger down at the slingshot -- or near it (`grab`
+  in `play.js`: 45% of the screen's narrow way about the pouch, room for a
+  full pull on a phone held upright, and further still to its right: a
+  full pull and a bit, so there's the room to draw right back on an iPad); a press anywhere else is no shot --
+  and pull back (`launch` in `model.js`): the further, the faster, up to a full pull (`reach`): the finger goes
+  half as far again as the pouch comes back on the screen, and at least
+  100 px (the docks drawn small, a one-to-one pull would be too twitchy to
+  aim); the pouch and the fish come back with it. A pull
+  too small isn't a shot. A poke at the score (`poke`): the fish in the
+  pouch hops up, turns a backflip and lands back in it; no fish in the
+  pouch, and the next hops in there and then. While aiming, dots show the first part of the
   arc (`shown`: under half of it), not where it comes down. Two fingers
   pinch to zoom and pan.
 - **The docks** are built by the level (`LEVELS`), from a few builders:
@@ -820,6 +835,13 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   taller and busier as they go, two docks at different heights, more
   fishermen, a captain (big, navy, a white beard, tougher). The decking
   is tougher than the rest (`DECK`): the dock is the floor.
+- **Harder to knock down, not just fewer fish** (from 12): strong
+  buildings with one weak point, so a level takes a shot to open and a
+  shot to finish. The warehouse (12) has a stone storey standing on
+  wooden props; each watchtower (13) one stone leg and one wooden one;
+  the fish market (14) hides behind a stone sea wall -- knock it down or
+  lob over; the harbour's stone hut (15) stands on a table with wooden
+  legs. The tips say where to look the first time.
 - **The fishermen** are little people (`fisherman` in `draw.js`): boots
   and legs, a yellow oilskin (a captain's is a navy coat with brass buttons
   and a cap), a face, and a big sou'wester. Each is doing something
@@ -867,17 +889,32 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     fish too -- which swings it higher if it hits with the swing, and
     checks it if against. A shot is over when everything *else* is
     still; a fisherman knocked in while you're aiming counts.
+  - *A cradle* (22): three lighter blocks (`CRADLE`) hung off one jib in
+    a row, touching, and bouncy against each other (`CLACK`). Knock the
+    first and the knock goes down the row: the last flies out, through the
+    glass wall behind it. (`crane(..., { row })`: each block is its own
+    rope.)
+  - *Slings* (27): boats hauled out of the water, each hanging level from
+    the jib on two ropes with a fisherman standing in it (`sling`), in a
+    row after a stone block. Swing the block and the boats bang together
+    and tip their fishermen out.
   - *Ice* (23): floats, light and very slippery.
   Walkers and anyone on a boat glide just off their floor: after the level
   settles, their routes are lifted onto the floors as they actually lie.
-- **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily)
-  and stone (sinks, heavy, hard to break). Every piece and fisherman has
+- **Materials:** wood (floats, fairly tough), glass (sinks, breaks easily),
+  stone (sinks, heavy, hard to break) and, at the very end (28, 30), iron
+  (dark riveted plate: a fish won't break it at all -- go round, or over).
+  Every piece and fisherman has
   hit points -- scaled by size -- that a hard knock takes away (the push of
   a contact over a threshold, when the two were coming together fast
   enough: weight just resting doesn't count, so a tall stack doesn't crush
   itself); at none, a piece breaks into splinters for
   points. A fisherman is in when he's in the water past the shore (or he's
-  knocked out). Fishermen get dizzy-eyed when they're hurt.
+  knocked out). Fishermen get dizzy-eyed when they're hurt, and cry out
+  when they take a real knock (`OUCH`) or go in: a deckhand "Oof!", the
+  captain "Oy!" -- recorded clips (`games/mad-fish/sounds/`, made by
+  `tools/mad-fish-voice.py`), each man no more than once a second and
+  never two at once.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
   fixed steps of 1/60 s. The sea holds things up by how much of them is
   under (and slows them), so wood bobs and stone sinks. Each level settles
@@ -886,7 +923,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
 - **The camera:** at the start a look along the docks, then the whole level
   while aiming; following the fish in closer while it flies. On a phone
   held upright the waterline comes up and the sea and the sand under it
-  fill the bottom.
+  fill the bottom. A fish is never off the screen: the camera keeps a box
+  round its whole way since the slingshot (every fish of a school) and
+  goes out at once, as far as it takes, to keep it in sight -- however
+  high it goes, or far on, or back (`fitScale`) -- clear of the score at
+  the top, the waterline going down the screen to make room.
 - **The shot ends** when everything's still (or after ten seconds); the
   level's won when every fisherman's in, and every fish left over hops up
   for 1,000. Stars: one for winning, two and three for the fishermen and a
@@ -1120,6 +1161,22 @@ tells you what he needs and reacts as you go.
   Drag to look round (or, in 3D, to turn it), pinch or the wheel to zoom,
   tap a state to see its volumes and how far it is from the start and
   from solving.
+
+- **In 3D** (`lab3d.js`, with Carnival Shoot-Out's three.js): the bench,
+  the tiled wall, the glassware and Professor Fizz (`fizz3d.js`: the same
+  puppet, to the flat one's measurements, at a hatch in the wall). Each
+  glass is its profile from `shapes.js` turned into a solid, so it's the
+  shape its marks were worked out for; the marks are arcs etched round the
+  front of it, the gold line a ring right round. The water is the inside
+  of the glass cut off by a level plane -- tip the glass and the water
+  stays level in it, the same volume (found by slicing the tipped glass
+  into discs), and pours out in a stream. `play.js` still runs the game
+  and lays it out in screen pixels; the scene is in the same pixels, seen
+  from in front and above with the lens shifted rather than the camera
+  tilted, so anything on the plane through the middle of the glasses is
+  exactly where the flat game had it: touches, the labels and the speech
+  bubble (still drawn flat, on a canvas over the 3D one) need no
+  conversion. Where there's no WebGL the flat lab is drawn, as before.
 
 ## Tangram
 

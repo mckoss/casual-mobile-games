@@ -14,6 +14,7 @@ const STEP = 1 / 120; // physics steps, s
 const CAM = new THREE.Vector3(0, 2.0, 1.0);
 const LOOK = new THREE.Vector3(0, 1.7, -8);
 const COUNTER = 0.55; // the counter's top
+const MIN_FOV = 66; // (up and down: less, and the buddies at the slingshot are cut off)
 const FORK_Z = -0.9;
 const TIPS = [new THREE.Vector3(-0.21, 1.26, FORK_Z), new THREE.Vector3(0.21, 1.26, FORK_Z)];
 // Where the buddies wait their turn on the counter (the next one first),
@@ -789,9 +790,11 @@ export class Play {
     const aspect = w / h;
     this.camera.aspect = aspect;
     // Wide enough to see the middle rows across (most of the way to the
-    // curtains), tall enough for the slingshot to the top of the booth.
+    // curtains), and always tall enough for the slingshot and the buddies
+    // at it, whole, up to the top of the booth (an iPad, a phone on its
+    // side: the booth with room either side of it).
     const across = 2 * Math.atan(Math.tan((21 * Math.PI) / 180) / aspect) * (180 / Math.PI);
-    this.camera.fov = Math.max(46, Math.min(84, across));
+    this.camera.fov = Math.max(MIN_FOV, Math.min(84, across));
     this.camera.updateProjectionMatrix();
   }
 

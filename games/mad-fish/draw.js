@@ -538,7 +538,7 @@ export function piece(g, v, t, pos, angle) {
       g.stroke();
     }
   } else if (p.shape === 'roof') {
-    g.fillStyle = t.mat === 'stone' ? '#5c677d' : t.mat === 'glass' ? 'rgba(190,235,255,0.6)' : '#d1495b';
+    g.fillStyle = t.mat === 'stone' ? '#5c677d' : t.mat === 'iron' ? '#3d4450' : t.mat === 'glass' ? 'rgba(190,235,255,0.6)' : '#d1495b';
     g.beginPath();
     g.moveTo(-w / 2, h / 2);
     g.lineTo(w / 2, h / 2);
@@ -598,6 +598,23 @@ export function piece(g, v, t, pos, angle) {
       g.lineTo(w / 2 - w * 0.15, -h / 2);
       g.lineTo(w / 2 - w * 0.35, -h / 2);
       g.fill();
+    } else if (t.mat === 'iron') {
+      // Iron: dark plate, a sheen down it, rivets along its edges.
+      g.fillStyle = '#4a5260';
+      g.fillRect(-w / 2, -h / 2, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.14)';
+      if (w >= h) g.fillRect(-w / 2, -h / 2, w, h * 0.3);
+      else g.fillRect(-w / 2, -h / 2, w * 0.3, h);
+      g.fillStyle = '#20252d';
+      const long = Math.max(w, h);
+      const n = Math.max(2, Math.round(long / (s * 0.45)));
+      for (let k = 0; k < n; k++) {
+        const u = -long / 2 + ((k + 0.5) * long) / n;
+        g.beginPath();
+        if (w >= h) g.arc(u, 0, Math.max(1, s * 0.05), 0, TAU);
+        else g.arc(0, u, Math.max(1, s * 0.05), 0, TAU);
+        g.fill();
+      }
     } else {
       g.fillStyle = '#a7b0bb';
       g.fillRect(-w / 2, -h / 2, w, h);

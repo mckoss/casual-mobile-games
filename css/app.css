@@ -78,6 +78,8 @@ svg { display: block; }
 }
 .icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
 .icon-btn:active { transform: scale(.94); }
+.icon-btn[hidden] { display: none; }
+.full-btn svg { fill: none; }
 
 .cards {
   display: grid;
@@ -478,6 +480,9 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .bt-mode svg[fill="currentColor"] { fill: currentColor; }
 .bt-mode[hidden] { display: none; }
 .bt-day { cursor: pointer; user-select: none; }
+/* (Five buttons and the title: on a narrow phone the title gives way.) */
+.bt-screen .bar h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) { .bt-screen .bar { gap: 8px; } .bt-screen .bar h2 { font-size: 17px; } }
 .bt-caret { font-size: 0.6em; margin-left: 4px; opacity: 0.7; vertical-align: middle; }
 .dialog-btns.bt-days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-height: 50vh; overflow-y: auto; }
 .dialog-btns.bt-days .btn { min-width: 0; padding: 10px 0; font-size: 20px; }
@@ -1084,6 +1089,8 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 /* (Five buttons in the bar: the name on one line, and on a narrow phone a
    little closer together.) */
 .cm-screen .bar h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (Six buttons and the name don't fit across a phone: the buttons do.) */
+@media (max-width: 480px) { .cm-bar-draw h2 { visibility: hidden; } }
 @media (max-width: 400px) { .cm-screen .bar { gap: 8px; } .cm-screen .bar h2 { font-size: 18px; } }
 .cm-gallery {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -1242,7 +1249,9 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   align-items: flex-start; pointer-events: none; color: #fff;
 }
 .cv-score { display: flex; flex-direction: column; align-items: center; background: rgba(42, 20, 70, .72);
-  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px; }
+  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px;
+  pointer-events: auto; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.mf-score:active { transform: scale(.94); }
 .cv-score b { font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #ffd60a; }
 .cv-score b.bump { animation: cv-bump .45s ease-out; }
 .cv-score small { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
@@ -1280,7 +1289,9 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   align-items: flex-start; pointer-events: none; color: #fff;
 }
 .mf-score { display: flex; flex-direction: column; align-items: center; background: rgba(11, 79, 108, .75);
-  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px; }
+  border: 2px solid #ffd60a; border-radius: 14px; padding: 4px 12px; min-width: 64px;
+  pointer-events: auto; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.mf-score:active { transform: scale(.94); }
 .mf-score b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #ffd60a; }
 .mf-score b.bump { animation: cv-bump .45s ease-out; }
 .mf-score small { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }

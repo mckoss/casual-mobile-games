@@ -13,6 +13,7 @@ import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
+const OUCH = 1.5; // past that, a fisherman cries out
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
 const JIB = 0.3; // a crane's jib, thick
@@ -87,7 +88,7 @@ export class Yard {
       else if (p.shape === 'roof') shape = new PL.Polygon([new PL.Vec2(-p.w / 2, -p.h / 2), new PL.Vec2(p.w / 2, -p.h / 2), new PL.Vec2(0, p.h / 2)]);
       else if (p.shape === 'hull') shape = new PL.Polygon([new PL.Vec2(-p.w / 2 + 0.55, -p.h / 2), new PL.Vec2(p.w / 2 - 0.35, -p.h / 2), new PL.Vec2(p.w / 2, p.h / 2), new PL.Vec2(-p.w / 2, p.h / 2)]);
       else shape = new PL.Box(p.w / 2, p.h / 2);
-      b.createFixture(shape, { density, friction: m.friction, restitution: m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
+      b.createFixture(shape, { density, friction: m.friction, restitution: p.bounce ?? m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
       const tough = hung ? 8 : p.hull ? 3 : p.deck ? DECK : 1;
       const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
@@ -181,6 +182,8 @@ export class Yard {
           t.hp -= j - TOUCH;
           t.hit = this.time;
           if (t.hp <= 0) this.gone.push(t);
+          // (A fisherman who takes a real knock and stays up says so.)
+          else if (t.kind === 'man' && j - TOUCH > OUCH) this.hooks.onHurt?.(t);
         }
       }
     });

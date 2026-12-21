@@ -9,6 +9,11 @@ import * as D from './draw.js';
 
 const SETTLED = 1.2; // (a shot is over once everything's still, this long after)
 const MAX_FLIGHT = 10;
+const FLY_MARGIN = 1; // (metres kept round a fish's way when the camera fits it in)
+const EDGE = 24; // (and pixels at the sides,
+const TOP = 72; // at the top, clear of the score,
+const SKY = 0.88; // and the waterline no higher than this far down)
+const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
 
 export class Play {
   constructor(canvas, L, hooks = {}) {
@@ -25,6 +30,7 @@ export class Play {
     this.yard = new Yard(L, {
       onBreak: (t) => this.broke(t),
       onDunk: (t) => this.dunked(t),
+      onHurt: (t) => this.cry(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
       onCatch: (f, t) => this.caught(f, t),
       onNet: (f) => this.netted(f),
@@ -78,6 +84,11 @@ export class Play {
     const close = this.state === 'fly' || (this.state === 'intro' && this.introT < 1.4);
     let s = (close ? Math.max(this.sFit, this.sMin) : this.sFit) * this.zoom;
     s = Math.min(400, s);
+    // A fish flying: out as far as it takes to see the whole of its way
+    // so far -- however high, however far on (or back). (Needing the
+    // height, the waterline goes down the screen: see updateCamera.)
+    const fit = this.state === 'fly' && this.flight;
+    if (fit) s = Math.min(s, this.fitScale(fit));
     const span = W / s;
     const tall = H / s;
     const need = Math.max(L.top + 2.5, 8) + 1.4;
@@ -95,7 +106,18 @@ export class Play {
     const lo = -6 + span / 2;
     const hi = Math.max(lo, L.end + 1 - span / 2);
     centre = Math.min(hi, Math.max(lo, centre));
+    // ...but the whole of a fish's way, however far off the ends it goes.
+    if (fit) {
+      const pad = FLY_MARGIN + EDGE / s;
+      centre = Math.min(fit.x0 - pad + span / 2, Math.max(fit.x1 + pad - span / 2, centre));
+    }
     return { x0: centre - span / 2, y0, s };
+  }
+
+  // How close the camera can be and still see the box round a fish's way.
+  fitScale(B) {
+    const { W, H } = this.v;
+    return Math.min((W - 2 * EDGE) / (B.x1 - B.x0 + 2 * FLY_MARGIN), (H * SKY - TOP) / (B.top + FLY_MARGIN));
   }
 
   updateCamera(dt) {
@@ -107,6 +129,19 @@ export class Play {
     const m = mid(this.cam) + (mid(g) - mid(this.cam)) * k;
     this.cam.x0 = m - this.v.W / this.cam.s / 2;
     this.cam.y0 += (g.y0 - this.cam.y0) * k;
+    // (Eased in, the camera lags a fast fish: but it's never let off the
+    // screen. Out at once, as far as it takes.)
+    const B = this.state === 'fly' && this.flight;
+    if (B) {
+      const { W, H } = this.v;
+      const c = this.cam;
+      c.s = Math.min(c.s, this.fitScale(B));
+      let m = mid(c);
+      const pad = FLY_MARGIN + EDGE / c.s;
+      m = Math.min(B.x0 - pad + W / c.s / 2, Math.max(B.x1 + pad - W / c.s / 2, m));
+      c.x0 = m - W / c.s / 2;
+      c.y0 = Math.max(c.y0, B.top + FLY_MARGIN + TOP / c.s - H / c.s);
+    }
     Object.assign(this.v, this.cam);
   }
 
@@ -127,8 +162,10 @@ export class Play {
       }
       if (this.state === 'intro') return this.skipIntro();
       if (this.state === 'fly') return this.trick();
-      if (this.state === 'aim' && this.loaded) {
-        this.pull = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, p: 0 };
+      // A pull starts at the slingshot (a press anywhere else is no shot).
+      if (this.state === 'aim' && this.loaded && this.nearSling(e.clientX, e.clientY)) {
+        this.loaded.flip = null;
+        this.pull = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, p: 0, R: this.reach() };
         this.hooks.sfx?.('stick');
       }
     };
@@ -145,7 +182,7 @@ export class Play {
       if (this.pull && e.pointerId === this.pull.id) {
         const dx = e.clientX - this.pull.x0;
         const dy = e.clientY - this.pull.y0;
-        const R = Math.min(260, Math.max(120, Math.min(this.v.W, this.v.H) * 0.4));
+        const R = this.pull.R;
         this.pull.dx = dx;
         this.pull.dy = dy;
         this.pull.p = Math.min(1, Math.hypot(dx, dy) / R);
@@ -164,6 +201,45 @@ export class Play {
     c.addEventListener('pointermove', this.onMove);
     c.addEventListener('pointerup', this.onUp);
     c.addEventListener('pointercancel', this.onUp);
+  }
+
+  // Is that press (CSS pixels) on the slingshot, or near enough? Near
+  // enough is generous, and more so to the right of it: the pouch is at
+  // the left edge of an upright screen (a phone, an iPad), so a full pull
+  // back has to start well to the right of the fish to have the room.
+  nearSling(x, y) {
+    const at = this.screenOf(POUCH.x, POUCH.y);
+    const g = this.grab();
+    const dx = x - at.x;
+    const dy = y - at.y;
+    if (Math.hypot(dx, dy) <= g) return true;
+    return dx > 0 && dx <= Math.max(g, this.reach() * 1.3) && Math.abs(dy) <= g;
+  }
+
+  grab() {
+    return Math.min(220, Math.max(130, Math.min(this.v.W, this.v.H) * 0.45));
+  }
+
+  // A full pull, in CSS pixels: the finger goes half as far again as the
+  // pouch comes back on the screen (so the fish is drawn back nearly as
+  // far as the finger goes, and isn't under it) -- but never so short a
+  // way that there's no aiming it.
+  reach() {
+    return Math.min(260, Math.max(100, BAND * this.v.s * 1.5));
+  }
+
+  // A poke (the score, tapped): the fish in the pouch hops up, turns a
+  // backflip and lands back in it; no fish in the pouch, and the next one
+  // hops in right now (whatever's still flying is done). False: nothing.
+  poke() {
+    if (this.state === 'intro') return this.skipIntro(), true;
+    if (this.state === 'fly' && this.queue.length) return this.shotOver(), true;
+    if (this.state !== 'aim' || !this.loaded || this.pull) return false;
+    if (this.loaded.flip != null && this.time - this.loaded.flip < FLIP) return false;
+    this.loaded.flip = this.time;
+    this.hooks.sfx?.('whoosh');
+    this.hooks.haptic?.(10);
+    return true;
   }
 
   skipIntro() {
@@ -187,6 +263,8 @@ export class Play {
     this.stillT = 0;
     this.lastTrail = this.trail;
     this.trail = [];
+    // (From the pouch: the box round the fish's way so far.)
+    this.flight = { x0: s.x, x1: s.x, top: s.y };
     this.zoom = 1;
     this.pan = 0;
     this.hooks.sfx?.('twang');
@@ -223,14 +301,14 @@ export class Play {
   broke(t) {
     const pts = MATS[t.mat].points;
     this.score += pts;
-    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : t.mat === 'ice' ? ['#dff6ff', '#ffffff', '#a8dcf5'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
+    const colors = t.mat === 'wood' ? ['#c98b55', '#8a5a2b', '#e0b080'] : t.mat === 'glass' ? ['#bfeaff', '#ffffff', '#8fd3ef'] : t.mat === 'ice' ? ['#dff6ff', '#ffffff', '#a8dcf5'] : t.mat === 'iron' ? ['#4a5260', '#20252d', '#8a93a3'] : ['#a7b0bb', '#6c757d', '#d0d6dc'];
     this.burst(t.at.x, t.at.y, t.mat === 'glass' || t.mat === 'ice' ? 16 : 10, colors, t.mat === 'glass' ? 4 : 3);
     if (t.piece.hull) {
       // A boat holed: down she goes.
       this.splash(t.at.x, WATER, 1.6);
       this.popup(t.at.x, WATER + 1.6, 'SUNK!', true);
     } else this.popup(t.at.x, t.at.y, `${pts}`, false);
-    this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' ? 'tile' : 'bump');
+    this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' || t.mat === 'iron' ? 'tile' : 'bump');
     this.hooks.onScore?.(this.score);
   }
 
@@ -242,9 +320,23 @@ export class Play {
     this.effects.push({ type: 'swimmer', x: t.at.x, y: WATER, size: t.size, t0: this.time });
     this.popup(t.at.x, Math.max(t.at.y, WATER) + 1, `SPLASH! ${pts}`, true);
     this.hooks.sfx?.('splash');
+    this.cry(t, true);
     this.hooks.haptic?.(40);
     this.hooks.onScore?.(this.score);
     this.hooks.onDunk?.(this.yard.menLeft(), t);
+  }
+
+  // A fisherman cries out -- "Oof!", or the captain's "Oy!" -- when he's
+  // knocked or goes in. Not over and over: once a second each, and not
+  // two at once (going in, he says it even if he's just been knocked).
+  cry(t, dunk = false) {
+    const now = this.time;
+    if (!dunk && now - (t.cried ?? -9) < 1) return;
+    if (now - (this.lastCry ?? -9) < 0.25) return;
+    if (dunk && now - (t.cried ?? -9) < 0.5) return;
+    t.cried = now;
+    this.lastCry = now;
+    this.hooks.cry?.(t.size === 'captain' ? 'oy' : 'oof');
   }
 
   // A fish caught on a line: reeled in, and tossed back in the sea.
@@ -317,6 +409,13 @@ export class Play {
         if (!f.alive) continue;
         const p = f.body.getPosition();
         if (f === this.flying[0] && (!this.trail.length || Math.hypot(p.x - this.trail.at(-1).x, p.y - this.trail.at(-1).y) > 0.5)) this.trail.push({ x: p.x, y: p.y });
+        // (The whole way it's been, for the camera: up, back or on.)
+        if (p.y > WATER - 1) {
+          const B = this.flight;
+          B.x0 = Math.min(B.x0, p.x);
+          B.x1 = Math.max(B.x1, p.x);
+          B.top = Math.max(B.top, p.y);
+        }
       }
       // Over once everything's still (or it's gone on long enough), or
       // every fisherman's in.
@@ -459,7 +558,10 @@ export class Play {
     for (const th of this.yard.things) {
       if (th.rope && th.alive) {
         const c = th.rope.c;
-        D.rope(g, v, { x: c.x + c.dir * c.arm, y: c.base + c.h }, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
+        const hook = { x: c.x + c.dir * c.arm, y: c.base + c.h };
+        // (A boat's in a sling: a rope to each end of it.)
+        if (th.piece.slung) for (const e of [-0.42, 0.42]) D.rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
+        else D.rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
       }
     }
     for (const N of this.yard.nets) {
@@ -507,7 +609,11 @@ export class Play {
       const x = k.from + (at.x - k.from) * s;
       const y = BEACH + r + (at.y - BEACH - r) * s + Math.sin(s * Math.PI) * 1.2;
       const dir = this.pull ? Math.atan2(-this.pull.dy, this.pull.dx) + Math.PI : 0;
-      D.fish(g, v, k.kind, x, y, r, this.pull ? dir : 0, t);
+      // (Poked: up, heels over head, and back down into the pouch.)
+      const u = k.flip == null ? 1 : (t - k.flip) / FLIP;
+      const up = u < 1 ? Math.sin(u * Math.PI) * 2.2 : 0;
+      const turn = u < 1 ? (u - Math.sin(u * Math.PI * 2) / (Math.PI * 2)) * Math.PI * 2 : 0;
+      D.fish(g, v, k.kind, x, y + up, r, this.pull ? dir : turn, t);
     }
     // The way the last one went, and the way this one will (the start of it).
     g.fillStyle = 'rgba(255,255,255,0.55)';

@@ -2904,6 +2904,15 @@ test('water lab: drag a beaker onto another to pour, and measure the amount aske
     await page.locator('.lvl[data-n="1"]').click();
     await page.waitForFunction(() => window.__water);
     assert.match(await page.locator('.wl-goal').textContent(), /Measure exactly \d+/);
+    // The lab's in 3D (a canvas of its own under the words); and the water
+    // in a glass tipped just a hair stands where it does upright -- the
+    // same volume, found by slicing the glass up.
+    assert.equal(await page.locator('canvas.wl-3d').count(), 1);
+    const tipped = await page.evaluate(() => {
+      const lab = window.__water.lab;
+      return lab.glasses.map((G) => [0.25, 0.5, 1].map((lvl) => lab.levelIn(G, 0, 0.004, lvl) - (lvl * G.H - G.H / 2)));
+    });
+    for (const d of tipped.flat()) assert.ok(Math.abs(d) < 1.5, JSON.stringify(tipped));
     // The first pour of a shortest solution, by really dragging a beaker.
     const { from, to } = await page.evaluate(async () => {
       const p = window.__water;
@@ -2917,6 +2926,15 @@ test('water lab: drag a beaker onto another to pour, and measure the amount aske
     await page.mouse.down();
     await page.mouse.move(...to, { steps: 10 });
     await page.mouse.up();
+    // (Tipped right over to pour, its water lies level in it: lower than
+    // the glass's own middle is high.)
+    await page.waitForFunction(() => window.__water.anim?.phase === 'pour');
+    const lying = await page.evaluate(() => {
+      const p = window.__water;
+      const G = p.lab.glasses[p.anim.i];
+      return { surface: G.plane.constant, middle: G.group.position.y, turn: G.group.rotation.z, H: G.H };
+    });
+    assert.ok(Math.abs(lying.turn) > 1.5 && Number.isFinite(lying.surface) && Math.abs(lying.surface - lying.middle) < lying.H, JSON.stringify(lying));
     await page.waitForFunction(() => window.__water.moves === 1 && !window.__water.anim);
     // The map of every way the water can go: you're one pour from the start,
     // and the shortest way on is drawn.
@@ -3738,8 +3756,19 @@ test('color me: a coloring-book page -- scribble inside the lines with any crayo
     await page.locator('.cm-tile').first().waitFor();
     assert.equal(await page.locator('.cm-tile').count(), 100);
     assert.equal(await page.locator('.cm-tile.done').count(), 0);
+    // The whole screen, and back; it stays on from the page of pictures to
+    // a picture.
+    const full = page.locator('[data-act=full]:visible');
+    await full.click();
+    await page.waitForFunction(() => document.fullscreenElement);
+    assert.equal(await full.getAttribute('aria-label'), 'Leave full screen');
     await page.locator('.cm-tile[data-k="2"]').click();
     await page.waitForFunction(() => window.__colorme?.P);
+    assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement)), true);
+    assert.equal(await full.getAttribute('aria-pressed'), 'true');
+    await full.click();
+    await page.waitForFunction(() => !document.fullscreenElement);
+    assert.equal(await full.getAttribute('aria-label'), 'Full screen');
     // The crayons: the picture's own, big, then a few more, small; the eraser.
     const { own, more } = await page.evaluate(() => ({ own: window.__colorme.P.crayons.filter((c) => c.own).length, more: window.__colorme.P.crayons.filter((c) => !c.own).length }));
     assert.ok(own >= 3 && more >= 1 && more <= 4, `${own} + ${more}`);
@@ -4229,6 +4258,73 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
   }
 });
 
+test('the games for little ones take the whole screen and give it back: the Chopping Game and Benji\'s Town too', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 760 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    for (const g of ['chop', 'benji']) {
+      await page.goto(`http://localhost:${server.address().port}/#/${g}`);
+      const full = page.locator('[data-act=full]');
+      await full.waitFor({ timeout: 30000 });
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      assert.equal(await full.getAttribute('aria-pressed'), 'true', g);
+      await full.click();
+      await page.waitForFunction(() => !document.fullscreenElement);
+      // Leaving the game leaves the whole screen.
+      await full.click();
+      await page.waitForFunction(() => document.fullscreenElement);
+      await page.locator('[data-act=home]').click();
+      await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    for (const [w, h, deg] of [[844, 390, 84], [844, 390, 28], [390, 760, 80]]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+      await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+      await page.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+      await page.evaluate(() => window.__madfish.skipIntro());
+      await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
+      await page.evaluate((deg) => { const a = (deg * Math.PI) / 180; window.__madfish.shoot(-Math.cos(a), Math.sin(a), 1); }, deg);
+      // (Watched frame by frame while it flies: always in sight.)
+      const worst = await page.evaluate(() => new Promise((done) => {
+        const P = window.__madfish;
+        const f = P.flying[0];
+        let out = 0, least = Infinity, most = 0;
+        const look = () => {
+          if (!f.alive || P.state !== 'fly') return done({ out, least, most });
+          const q = f.body.getPosition();
+          const x = P.v.sx(q.x), y = P.v.sy(q.y);
+          if (x < 0 || x > P.v.W || y < 0 || y > P.v.H) out++;
+          least = Math.min(least, P.v.s);
+          most = Math.max(most, P.v.s);
+          requestAnimationFrame(look);
+        };
+        look();
+      }));
+      assert.equal(worst.out, 0, `${w}x${h} at ${deg} degrees: off the screen ${worst.out} frames`);
+      if (deg > 60) assert.ok(worst.least < worst.most * 0.7, `went out: ${JSON.stringify(worst)}`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a fisherman goes in the water, the school splits, and the level ends with stars', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -4259,11 +4355,33 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
     assert.equal(await page.locator('.mf-tip').isVisible(), true, 'level 1: how to shoot');
+    // (The whole screen, and back.)
+    await page.locator('[data-act=full]').click();
+    await page.waitForFunction(() => document.fullscreenElement);
+    await page.locator('[data-act=full]').click();
+    await page.waitForFunction(() => !document.fullscreenElement);
     assert.equal(await page.locator('.mf-men i').count(), 1);
     // A real pull, back and a little down (a gentle one: it lands on the
     // beach), and let go.
-    const x0 = box.x + box.width * 0.3;
-    const y0 = box.y + box.height * 0.5;
+    // (A press far from the slingshot is no pull at all...
+    await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.25);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.85 - 45, box.y + box.height * 0.25 + 12, { steps: 3 });
+    assert.equal(await page.evaluate(() => window.__madfish.pull), null, 'a press far from the slingshot');
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'aim');
+    // ...and a poke at the score has the fish turn a backflip, back into
+    // the pouch.)
+    await page.locator('.mf-score').click();
+    assert.equal(await page.evaluate(() => typeof window.__madfish.loaded.flip), 'number');
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'aim');
+    const sling = await page.evaluate(() => {
+      const P = window.__madfish;
+      const at = P.pouchAt();
+      return P.screenOf(at.x, at.y);
+    });
+    const x0 = sling.x + 50;
+    const y0 = sling.y - 10;
     await page.mouse.move(x0, y0);
     await page.mouse.down();
     await page.mouse.move(x0 - 45, y0 + 12, { steps: 5 });
@@ -4278,12 +4396,18 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     // with a fish to spare.
     await page.evaluate(() => {
       const P = window.__madfish;
+      // (Listening for what he cries out.)
+      const cry = P.hooks.cry;
+      P.cries = [];
+      P.hooks.cry = (name) => (P.cries.push(name), cry(name));
       const m = P.yard.things.find((t) => t.kind === 'man' && t.alive).body.getPosition();
       const a = P.aimAt(m.x, m.y);
       P.shoot(a.dx, a.dy, a.p);
     });
     await page.waitForFunction(() => window.__madfish.yard.menLeft() === 0, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelector('.mf-men i.in'), null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => [...new Set(window.__madfish.cries)]), ['oof'], 'a deckhand: "Oof!"');
+    assert.deepEqual(await page.evaluate(async () => (await Promise.all(['oof', 'oy'].map((n) => fetch(`/games/mad-fish/sounds/${n}.mp3`)))).map((r) => r.ok)), [true, true]);
     await page.locator('.dialog:not([hidden]) h3').waitFor({ timeout: 20000 });
     const end = await page.evaluate(() => ({ score: window.__madfish.score, hud: document.querySelector('.mf-score b').textContent }));
     assert.ok(end.score >= 500 + 1000, JSON.stringify(end));
@@ -4302,6 +4426,11 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     await page.evaluate(() => window.__madfish.skipIntro());
     await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded?.kind === 'school', null, { timeout: 10000 });
     assert.match(await page.locator('.mf-tip').textContent(), /New fish: School/);
+    await page.evaluate(() => window.__madfish.shoot(-0.8, 0.6, 0.8));
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.__madfish.poke()), true);
+    assert.equal(await page.evaluate(() => window.__madfish.state), 'load', 'no fish in the pouch: a poke and the next hops in');
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded?.kind === 'school', null, { timeout: 10000 });
     await page.evaluate(() => window.__madfish.shoot(-0.8, 0.6, 0.8));
     await page.waitForTimeout(300);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

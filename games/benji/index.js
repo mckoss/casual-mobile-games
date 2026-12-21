@@ -5,6 +5,7 @@ import { Play } from './play.js';
 import { emojiURL } from './emoji.js';
 import { RECORDED, clipFor } from './voice.js';
 import { ICON, showDialog } from '../../js/lib/campaign.js';
+import { FULL_BUTTON, fullscreenButton, exitFullscreen } from '../../js/lib/fullscreen.js';
 
 export function mount(root, ctx, sub) {
   let play = null;
@@ -94,6 +95,7 @@ export function mount(root, ctx, sub) {
   const hush2 = () => document.hidden && ctx.setLoop?.('motor', false);
   document.addEventListener('visibilitychange', hush2);
 
+  let unwatch = null;
   function teardown() {
     quiet();
     if (play) play.destroy();
@@ -101,6 +103,8 @@ export function mount(root, ctx, sub) {
     play = null;
     if (onResize) window.removeEventListener('resize', onResize);
     onResize = null;
+    unwatch?.();
+    unwatch = null;
   }
 
   // What's been built -- the houses on the lots, the tower so far: kept
@@ -142,6 +146,7 @@ export function mount(root, ctx, sub) {
           <button class="icon-btn bt-drive bt-mode" data-act="mode" aria-label="${modeLabel()}"${drive ? '' : ' hidden'}>${modeIcon()}</button>
           <button class="icon-btn bt-drive" data-act="drive" aria-label="${switchLabel()}" aria-pressed="${drive}">${switchIcon()}</button>
           <button class="icon-btn" data-act="restart" aria-label="A new town">${ICON.restart}</button>
+          ${FULL_BUTTON}
         </header>
         <div class="stage"><canvas class="board"></canvas></div>
         <div class="dialog" hidden></div>
@@ -200,6 +205,9 @@ export function mount(root, ctx, sub) {
     onResize = () => play?.resize();
     window.addEventListener('resize', onResize);
     root.querySelector('[data-act=home]').onclick = () => ctx.back('#/');
+    // (The whole screen: no home and back buttons at the edge for little
+    // fingers to hit.)
+    unwatch = fullscreenButton(root.querySelector('[data-act=full]'), () => ctx.sfx('tap'));
     // (For a grown-up: start again, with a new little town.)
     root.querySelector('[data-act=restart]').onclick = () => {
       ctx.sfx('tap');
@@ -227,6 +235,7 @@ export function mount(root, ctx, sub) {
     route,
     destroy: () => {
       teardown();
+      exitFullscreen(); // (it was Benji's Town's whole screen, not the arcade's)
       document.removeEventListener('visibilitychange', hush2);
     },
   };

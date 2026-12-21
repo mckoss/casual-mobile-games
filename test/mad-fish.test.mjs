@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   level, launch, arc, shown, par, stars,
   LEVELS, COUNT, KINDS, FISHERMEN, MATS, ACTS, DECK, CAST, POUCH, VMAX, MIN_PULL, WATER, SHORE, SPARE,
+  HUNG, CRADLE, CLACK, SLUNG,
 } from '../games/mad-fish/model.js';
 import { Yard } from '../games/mad-fish/world.js';
 import { solve, shotOf, play } from '../tools/mad-fish-solve.mjs';
@@ -41,7 +42,7 @@ test('the levels grow: taller, more pieces, more materials, new fish as you go',
   assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `taller: ${tops.map((x) => x.toFixed(1))}`);
   assert.ok(sizes[0] < sizes[1] && sizes[1] < sizes[2], `busier: ${sizes.map((x) => x.toFixed(1))}`);
   assert.equal(ls[0].pieces.every((p) => p.mat === 'wood'), true, 'level 1: just wood');
-  assert.deepEqual(new Set(ls[COUNT - 1].pieces.map((p) => p.mat)), new Set(['wood', 'glass', 'stone']), 'the last: all three');
+  assert.deepEqual(new Set(ls[COUNT - 1].pieces.map((p) => p.mat)), new Set(['wood', 'glass', 'stone', 'iron']), 'the last: all four');
   assert.ok(ls.some((L) => L.fishermen.some((g) => g.size === 'captain')), 'a captain somewhere');
   // Every fish turns up, a new one now and then, the clownfish first.
   assert.deepEqual(ls[0].fish.every((k) => k === 'bop'), true);
@@ -410,6 +411,68 @@ test('the crane\'s block: several fish heavy; a fish sets it swinging, and it go
   assert.ok(swing(1).later < alone.later * 0.7, 'against it: checked');
 });
 
+test('a cradle and slings: blocks hung in a row pass a knock along; boats hang in slings with a fisherman in each, and bang together', () => {
+  // 22: three blocks off one jib, touching.
+  const C = level(22);
+  const row = C.pieces.filter((p) => p.hang !== undefined);
+  assert.equal(row.length, 3);
+  assert.ok(row.every((p) => p.density === CRADLE && p.density < HUNG && p.bounce === CLACK));
+  for (let k = 1; k < 3; k++) assert.ok(Math.abs(Math.abs(row[k].x - row[k - 1].x) - row[0].w) < 0.15, 'touching, nearly');
+  const y = new Yard(C, {});
+  for (let k = 0; k < 240; k++) y.step(1 / 60);
+  const hung = y.things.filter((t) => t.rope).sort((a, b) => a.piece.x - b.piece.x);
+  hung[0].body.setLinearVelocity({ x: 5, y: 0 });
+  let far = 0, first = 0;
+  for (let k = 0; k < 90; k++) {
+    y.step(1 / 60);
+    far = Math.max(far, hung[2].body.getPosition().x - hung[2].piece.x);
+    first = Math.max(first, hung[0].body.getPosition().x - hung[0].piece.x);
+  }
+  assert.ok(far > 0.5, `the last flies out: ${far}`);
+  assert.ok(far > first, 'further than the first, which gave its knock away');
+  // 27: a block, then two boats in slings, a man in each.
+  const B = level(27);
+  const boats = B.pieces.filter((p) => p.slung);
+  assert.equal(boats.length, 2);
+  assert.ok(boats.every((p) => p.shape === 'hull' && p.density === SLUNG && p.hang !== undefined));
+  for (const p of boats) assert.ok(B.fishermen.some((m) => Math.abs(m.x - p.x) < 0.1 && m.y > p.y), 'someone aboard');
+  const z = new Yard(B, {});
+  for (let k = 0; k < 240; k++) z.step(1 / 60);
+  assert.equal(z.menLeft(), 3, 'they ride there by themselves');
+  const slung = z.things.filter((t) => t.piece?.slung);
+  for (const t of slung) assert.ok(Math.abs(t.body.getAngle()) < 0.2, 'hanging nearly level (bow down a little)');
+  const block = z.things.find((t) => t.rope && !t.piece.slung);
+  block.body.setLinearVelocity({ x: 7, y: 0 });
+  let swung = 0;
+  for (let k = 0; k < 300; k++) { z.step(1 / 60); for (const t of slung) swung = Math.max(swung, Math.abs(t.body.getPosition().x - t.piece.x)); }
+  assert.ok(swung > 0.4, `the block swings into the boats: ${swung}`);
+  assert.ok(z.menLeft() < 3, 'and somebody is tipped out');
+});
+
+test('a knocked fisherman cries out (a deckhand "Oof!", the captain "Oy!"), and the cries are recorded', async () => {
+  const fs = await import('node:fs');
+  for (const name of ['oof', 'oy']) assert.ok(fs.statSync(new URL(`../games/mad-fish/sounds/${name}.mp3`, import.meta.url)).size > 1000);
+  // Fish flung flat across level 5's tackle shop: someone gets a knock and stays up.
+  let hurt = 0, quiet = 0;
+  for (let deg = 4; deg <= 50; deg += 3) {
+    const y = new Yard(level(5), { onHurt: (t) => { hurt++; assert.ok(t.alive && t.hp > 0 && t.hp < t.max); } });
+    // (Nobody cries out while the level settles.)
+    for (let k = 0; k < 240; k++) y.step(1 / 60);
+    if (!hurt) quiet++;
+    const a = deg * Math.PI / 180;
+    y.fling('bop', launch(-Math.cos(a), Math.sin(a), 1));
+    for (let k = 0; k < 400; k++) y.step(1 / 60);
+  }
+  assert.ok(hurt > 3, `${hurt} cries`);
+  assert.ok(quiet > 0);
+});
+
+test('iron: the hardest thing in the harbour, only at the very end', () => {
+  assert.ok(MATS.iron.hp > 3 * MATS.stone.hp && MATS.iron.density > MATS.stone.density);
+  const first = all().findIndex((L) => L.pieces.some((p) => p.mat === 'iron')) + 1;
+  assert.ok(first >= 28, `first iron on ${first}`);
+});
+
 test('ice: floats, and slides', () => {
   assert.ok(MATS.ice.density < 1 && MATS.ice.friction < MATS.glass.friction / 2);
   assert.ok(level(23).pieces.some((p) => p.mat === 'ice'));
@@ -520,7 +583,7 @@ test('how hard: the evaluator plays by the game\'s rules, scores 0 to 100, and a
   assert.equal(difficulty({ skill: 0, flail: 0, hit: 0 }), 100);
   // The line: up all the way, but for a dip where there's a new fish or a tip.
   const news = Array.from({ length: COUNT }, (_, i) => i + 1).filter(isNew);
-  assert.deepEqual(news, [4, 6, 8, 9, 16, 17, 18, 19, 20, 23, 25]);
+  assert.deepEqual(news, [4, 6, 8, 9, 12, 14, 16, 17, 18, 19, 20, 22, 23, 25, 27]);
   for (let n = 2; n <= COUNT; n++) if (!isNew(n) && !isNew(n - 1)) assert.ok(target(n) > target(n - 1));
   for (const n of news) if (!isNew(n - 1)) assert.ok(target(n) < target(n - 1), `level ${n}: a breather`);
   assert.ok(target(COUNT) > target(1) + 30);
