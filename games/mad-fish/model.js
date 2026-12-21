@@ -384,7 +384,7 @@ export const LEVELS = [
   } },
   // 14. The fish market: stalls, crates, a clock tower -- behind a sea
   // wall of stone blocks.
-  { name: 'The Fish Market', fish: ['puff', 'school', 'zip', 'dive', 'bop'], tip: 'A <b>sea wall</b>! Knock it down to get at them -- or lob a fish over the top.', build(L) {
+  { name: 'The Fish Market', fish: ['puff', 'school', 'zip', 'dive', 'bop', 'bop'], tip: 'A <b>sea wall</b>! Knock it down to get at them -- or lob a fish over the top.', build(L) {
     const d = dock(L, 11, 25, 1.2);
     L.pieces.push(piece('stone', 11.8, d + 0.55, 1.1, 1.1), piece('wood', 11.8, d + 1.5, 0.8, 0.8));
     shack(L, 14, d, { h: 1.3, mat: 'glass', act: 'nap' });
@@ -490,8 +490,8 @@ export const LEVELS = [
     crate(L, 19.6, d + 1.9, 0.8, 'ice');
   } },
   // 24. The lookout tower: two ladders, up to the top -- and down.
-  { name: 'The Lookout', fish: ['zip', 'dive', 'bop'], build(L) {
-    rock(L, 8.4, 8.5);
+  { name: 'The Lookout', fish: ['zip', 'dive', 'bop', 'bop'], build(L) {
+    rock(L, 8.4, 7.8);
     const d = dock(L, 12, 21, 1);
     const a = shack(L, 17, d, { h: 1.8, mat: 'stone', act: 'read' });
     const b = shack(L, 17.4, a, { w: 1.8, h: 1.8, act: 'nap' });
