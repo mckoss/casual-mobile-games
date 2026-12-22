@@ -103,6 +103,11 @@ export class Scene3D {
       return;
     }
     r.setClearColor(0x000000, 0);
+    // (The GPU's memory lost -- the tab put away, on a phone short of it --
+    // and given back: the ground painted again, its canvases long gone.)
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      if (this.groundArgs) this.ground(...this.groundArgs);
+    });
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping;
@@ -265,9 +270,19 @@ export class Scene3D {
       }
     }
     this.grounds = [];
+    this.groundArgs = [parts, makePlan]; // (to paint it again, if the GPU's lost it)
     const grit = new THREE.CanvasTexture(noiseCanvas(256, 3, 60, 200));
     grit.wrapS = grit.wrapT = THREE.RepeatWrapping;
-    for (const { box: [x0, y0, x1, y1], z, px, draw, slab } of parts) {
+    // (As sharp as the phone takes -- the road across a crossing, seen from
+    // the driver's seat, is almost edge on: fine detail and the most
+    // anisotropic filtering it has keep it crisp.)
+    // (Twice as fine where there's memory to spare -- browsers that say they
+    // have plenty; not Safari, which doesn't say, and empties canvases when
+    // short.)
+    const most = Math.min((navigator.deviceMemory || 0) >= 8 ? 4096 : 2048, this.renderer.capabilities.maxTextureSize);
+    const aniso = this.renderer.capabilities.getMaxAnisotropy();
+    for (const { box: [x0, y0, x1, y1], z, px: want, draw, slab } of parts) {
+      const px = Math.min(want, most);
       const w = x1 - x0;
       const h = y1 - y0;
       const ppt = px / Math.max(w, h);
@@ -286,9 +301,17 @@ export class Scene3D {
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
       t.flipY = false;
-      t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      // Once it's on the GPU, the canvas let go: a phone (an iPad's Safari
+      // above all) has only so much room for canvases, and when it runs out
+      // it empties them -- the ground gone, bare earth everywhere. (If the
+      // GPU loses it, it's painted again: see the constructor.)
+      t.onUpdate = () => {
+        c.width = c.height = 1;
+      };
+      t.anisotropy = aniso;
       const b = grit.clone();
       b.repeat.set(w * 3, h * 3);
+      b.anisotropy = aniso;
       b.needsUpdate = true;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, bumpMap: b, bumpScale: 0.7, roughness: 0.92, transparent: false, alphaTest: 0.5 }));
       // (The canvas's top row, v = 0, is the north edge: y0.)
