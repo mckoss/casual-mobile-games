@@ -1736,7 +1736,11 @@ export class Play {
         return;
       }
       // A helper's button, over it: off it goes on its next job.
-      const go = this.goButtons().find((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
+      // (Where it is now, or where it was drawn a moment ago -- it may be
+      // moving, the camera going: a finger on it as it was is on it.)
+      const now = performance.now();
+      const seen = (this.goSeen || []).filter((q) => now - q.at < 600).flatMap((q) => q.list).filter((b) => this.ready(b.h));
+      const go = [...this.goButtons(), ...seen].find((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
       if (go) {
         this.start(go.h);
         return;
@@ -4093,7 +4097,10 @@ export class Play {
   // little green "go" in the corner.
   drawGo() {
     const { g } = this;
-    for (const b of this.goButtons()) {
+    const list = this.goButtons();
+    const now = performance.now();
+    this.goSeen = [...(this.goSeen || []).filter((q) => now - q.at < 600), { at: now, list: list.map(({ h, x, y, r }) => ({ h, x, y, r })) }];
+    for (const b of list) {
       // (The one just suggested: bouncing, with a glowing ring.)
       const hinted = this.hint?.h === b.h;
       const hop = hinted ? Math.abs(Math.sin(this.t * 6)) * Math.max(0.35, 1 - (this.t - this.hint.t) / 3) : 0;
