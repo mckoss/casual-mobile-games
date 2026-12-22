@@ -7,13 +7,13 @@ read-aloud service (through the community ``edge-tts`` wrapper) and writes
 games/mad-fish/sounds/<name>.mp3 -- committed, and precached by the service
 worker, so the game never calls anything and plays them offline.
 
-    python3 -m venv .venv && .venv/bin/pip install edge-tts numpy
+    python3 -m venv .venv && .venv/bin/pip install edge-tts
     .venv/bin/python tools/mad-fish-voice.py
 
 With ffmpeg each clip is trimmed of silence at either end, mono and
 loudness-normalised. The read-aloud voice says "Oy" falling, like a greeting:
-the captain's is bent (numpy, and ffmpeg's rubberband filter) onto a rising
-line, high, a cry of alarm. Then run npm run build. (Microsoft publishes no grant to
+the captain's asks "Oy?" (rising), shifted up and gliding higher still
+(ffmpeg's rubberband filter), a cry of alarm. Then run npm run build. (Microsoft publishes no grant to
 redistribute this output: see the note in README.md's credits.)
 """
 
@@ -30,11 +30,12 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "games" / "mad-fish" / "sounds"
 
 # name: (text, voice, pitch, rate, rise). A deckhand: an ordinary American
-# voice. The captain: a British one, his "Oy?!" bent to rise from about 190 Hz
-# to 340, stretched a little (rise: start Hz, end Hz, stretch).
+# voice. The captain: a British one asking "Oy?" (it rises, about 105 Hz to
+# 225), shifted up and steeper -- about 165 Hz to 390, a startled cry
+# (rise: the shift at the start, at the end).
 CRIES = {
     "oof": ("Oof!", "en-US-GuyNeural", "+0Hz", "+0%", None),
-    "oy": ("Oy?!", "en-GB-RyanNeural", "+15Hz", "+0%", (190, 340, 1.3)),
+    "oy": ("Oy?", "en-GB-RyanNeural", "+0Hz", "+0%", (1.45, 1.8)),
     # The fish are children (the read-aloud voices of an American girl and an
     # English one, some pitched up or down to make a crowd of them).
     "wrong-way": ("Oh no, wrong way!", "en-US-AnaNeural", "+0Hz", "+0%", None),
@@ -84,56 +85,26 @@ def polish(raw: Path, dest: Path, fx: str | None = None) -> None:
     )
 
 
-def pcm(path: Path, af: str = "anull"):
-    import numpy as np
-
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-af", af, "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"],
-                         capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.int16).astype(float)
-
-
-def f0(w):
-    """The pitch of a short slice (autocorrelation), or None if unvoiced."""
-    import numpy as np
-
-    w = w - w.mean()
-    if np.sqrt((w ** 2).mean()) < 250:
-        return None
-    ac = np.correlate(w, w, "full")[len(w) - 1:]
-    lo, hi = SR // 500, SR // 70
-    k = lo + int(np.argmax(ac[lo:hi]))
-    return SR / k if ac[k] > 0.3 * ac[0] else None
-
-
-def rise(src: Path, dest: Path, f_start: float, f_end: float, stretch: float) -> None:
-    """Bend a clip onto a rising pitch: short overlapping slices, each
-    shifted (formants kept) to the line, cross-faded back together."""
-    import numpy as np
-
-    x = pcm(src, f"rubberband=tempo={1 / stretch}:pitchq=quality")
-    L, H = int(0.05 * SR), int(0.0125 * SR)
-    starts = list(range(0, max(1, len(x) - L), H))
-    fs = [f0(x[s:s + L]) for s in starts]
-    med = float(np.median([f for f in fs if f]))
-    out = np.zeros(len(x) + L)
-    wsum = np.zeros(len(x) + L)
-    win = np.hanning(L)
-    for i, s in enumerate(starts):
-        seg = np.pad(x[s:s + L], (0, max(0, L - len(x[s:s + L]))))
-        t = i / max(1, len(starts) - 1)
-        r = min(4, max(0.5, f_start * (f_end / f_start) ** (t ** 1.2) / (fs[i] or med)))
-        y = subprocess.run(
-            ["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
-             "-af", f"rubberband=pitch={r:.4f}:formant=preserved:pitchq=quality", "-f", "s16le", "-"],
-            input=np.pad(seg, (L, L)).astype(np.int16).tobytes(), capture_output=True, check=True).stdout
-        y = np.frombuffer(y, np.int16).astype(float)[L:2 * L]
-        out[s:s + L] += np.pad(y, (0, L - len(y))) * win
-        wsum[s:s + L] += win
-    y = (out / np.maximum(wsum, 1e-3))[:len(x)]
-    fade = max(0, len(y) / SR - 0.05)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
-                    "-af", f"{LOUDNORM},afade=t=out:st={fade:.3f}:d=0.05", "-b:a", "48k", str(dest)],
-                   input=np.clip(y, -32000, 32000).astype(np.int16).tobytes(), check=True)
+def rise(src: Path, dest: Path, r_start: float, r_end: float) -> None:
+    """Bend a clip up onto a rising line: one pitch shift (rubberband,
+    formants kept, so it's still his voice), its ratio gliding smoothly
+    from r_start to r_end over the clip -- a ramp of commands to the one
+    filter, so the voice stays whole. (Shifting short slices separately and
+    gluing them back made a growl of it, low and rough.)"""
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+                               capture_output=True, text=True, check=True).stdout)
+    steps = 40
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+        for i in range(steps + 1):
+            r = r_start * (r_end / r_start) ** ((i / steps) ** 1.3)
+            f.write(f"{dur * i / steps:.3f} rubberband pitch {r:.4f};\n")
+        cmds = f.name
+    fade = max(0, dur - 0.04)
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src),
+                    "-af", f"asendcmd=f={cmds},rubberband=pitch={r_start}:formant=preserved:pitchq=quality,"
+                    f"{LOUDNORM},afade=t=out:st={fade:.3f}:d=0.04",
+                    "-ac", "1", "-ar", str(SR), "-b:a", "48k", str(dest)], check=True)
+    os.unlink(cmds)
 
 
 def main() -> None:
