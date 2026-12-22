@@ -105,9 +105,6 @@ export class Scene3D {
     r.setClearColor(0x000000, 0);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
-    // (The shadows drawn again every other frame, not every one: hardly to
-    // be seen, and the shadows are a good part of the drawing.)
-    r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -128,8 +125,11 @@ export class Scene3D {
     scene.add(sun, sun.target);
     // Your headlights (on, at night, from the driver's seat).
     const spot = (this.spot = new THREE.SpotLight('#fff4d6', 0, 0, 0.42, 0.55, 1.4));
-    spot.visible = false;
     scene.add(spot, spot.target);
+    // (Fog always there, for the distance from the driver's seat; from above,
+    // too far off to show. Lights and fog are never added or taken away:
+    // that would make every shader again -- a hitch.)
+    scene.fog = new THREE.Fog('#cfe8ff', 500, 600);
 
     this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
     this.persp = new THREE.PerspectiveCamera();
@@ -161,18 +161,18 @@ export class Scene3D {
     this.sky.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // How finely it's drawn: as finely as the phone keeps up with. Each step
-  // down fewer pixels (and, at the bottom, no shadows, no sky in the
-  // paint); a step down when frames come slow, back up when they're quick
-  // again. (Not past one and a half pixels to a pixel, ever: more is a lot
-  // more drawing, for little to see.)
+  // How finely it's drawn: as finely as the phone keeps up with at 30
+  // frames a second (plenty, for this game). It starts at one and a half
+  // pixels to a pixel; each step down fewer pixels (and, at the bottom, no
+  // shadows, no sky in the paint); with time to spare, a step up to the
+  // screen's own pixels, up to two to a pixel.
   fit() {
     if (this.off || !this.W) return;
-    const q = (this.quality ??= 0);
-    const ratio = [Math.min(1.5, this.dpr), Math.min(1, this.dpr), 0.75, 0.5, 0.5][q];
+    const q = (this.quality ??= 1);
+    const ratio = [Math.min(2, this.dpr), Math.min(1.5, this.dpr), Math.min(1, this.dpr), 0.75, 0.5, 0.5][q];
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.W, this.H, false);
-    const low = q >= 4;
+    const low = q >= 5;
     if (this.renderer.shadowMap.enabled === low) {
       this.renderer.shadowMap.enabled = !low;
       this.sun.castShadow = !low;
@@ -183,19 +183,21 @@ export class Scene3D {
     }
   }
 
-  // (The time between frames, kept as it goes: q steps down at once when
-  // slow -- after a second of slow frames -- and up after a few seconds of
-  // quick ones.)
+  // (The time between frames, kept as it goes: a step down after a second
+  // short of 30 a second -- under about 28 -- and up after a few seconds
+  // with plenty to spare, over 45 a second. Not up again after a few steps
+  // down: it would only go back and forth.)
   pace() {
     const now = performance.now();
     const dt = this.at ? Math.min(250, now - this.at) : 16;
     this.at = now;
     this.ms = this.ms ? this.ms + (dt - this.ms) * 0.1 : dt;
-    this.held = (this.held || 0) + dt;
+    // (Not the first two seconds: making everything, at the start, is slow.)
+    this.held = (this.held ?? -2000) + dt;
     if (this.held < 1000) return;
     const q = this.quality;
-    if (this.ms > 30 && q < 4) this.quality++;
-    else if (this.ms < 18 && q > 0 && this.held > 4000 && !(this.downs > 3)) this.quality--;
+    if (this.ms > 36 && q < 5) this.quality++;
+    else if (this.ms < 22 && q > 0 && this.held > 4000 && !(this.downs > 2)) this.quality--;
     else return;
     if (this.quality > q) this.downs = (this.downs || 0) + 1;
     this.held = 0;
@@ -307,6 +309,14 @@ export class Scene3D {
     }
     this.still = make();
     this.root.add(this.still);
+  }
+
+  // Every shader made now, while everything's being set up -- not the
+  // first time each thing comes into view, a hitch in the middle of play.
+  warm() {
+    if (this.off) return;
+    for (const o of [...this.pool.values()].map((e) => e.obj)) o.visible = true;
+    this.renderer.compile(this.scene, this.ortho);
   }
 
   // --------------------------------------------------------------- the pool
@@ -498,7 +508,8 @@ export class Scene3D {
       cam.far = 90;
       cam.projectionMatrix.makePerspective((-ox / F) * n, ((W - ox) / F) * n, (oy / F) * n, ((oy - H) / F) * n, n, 90);
       cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-      scene.fog = new THREE.Fog(this.skyLow || '#cfe8ff', 9, 26);
+      scene.fog.color.set(this.skyLow || '#cfe8ff');
+      Object.assign(scene.fog, { near: 9, far: 26 });
       sunAt.set(view.x + fx * 4, -(view.y + fy * 4), 0);
       half = 7;
     } else {
@@ -511,7 +522,7 @@ export class Scene3D {
       cam.lookAt(target);
       Object.assign(cam, { left: -ox / k, right: (W - ox) / k, top: oy / k, bottom: (oy - H) / k, near: 0.1, far: 400 });
       cam.updateProjectionMatrix();
-      scene.fog = null;
+      Object.assign(scene.fog, { near: 500, far: 600 });
       half = Math.min(14, Math.max(4, (Math.max(W, h * 2) / k) * 0.62));
       sunAt.set(view.x, -view.y, 0);
     }
@@ -525,15 +536,12 @@ export class Scene3D {
     // Your headlights.
     if (headlights && dark > 0.02) {
       const { x, y, z, h: a } = headlights;
-      this.spot.visible = true;
       this.spot.intensity = 9 * dark;
       this.spot.position.set(x, -y, z);
       this.spot.target.position.set(x + Math.cos(a) * 4, -(y + Math.sin(a) * 4), 0);
     } else {
-      this.spot.visible = false;
+      this.spot.intensity = 0;
     }
-    if (this.frame % 2 === 0 || this.lastCam !== cam) renderer.shadowMap.needsUpdate = true;
-    this.lastCam = cam;
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);

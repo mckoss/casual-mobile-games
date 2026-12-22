@@ -81,6 +81,8 @@ const SURPRISE = [100, 180]; // seconds between surprises (a fire, a robber): so
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Play {
+  static fps = /[?&]fps\b/.test(globalThis.location?.search || '');
+
   constructor(canvas, town, hooks = {}) {
     preload([...Object.values(ICONS), ...Object.values(SIGNS), '🌅', '🌤️', '☀️', '🌇', '🌙', '🚗', '🚶', '💦', '📣']);
     this.canvas = canvas;
@@ -3394,6 +3396,18 @@ export class Play {
       g.fillRect(-5, -3, 10, 6);
     }
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // (With ?fps on the address: how fast it's drawing, and how finely --
+    // 0 the finest -- bottom left, over everything.)
+    if (Play.fps && this.scene.ms) {
+      g.font = '12px system-ui, sans-serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'bottom';
+      const text = `${Math.round(1000 / this.scene.ms)} fps · q${this.scene.quality}`;
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.fillRect(2, this.H - 20, g.measureText(text).width + 10, 18);
+      g.fillStyle = '#fff';
+      g.fillText(text, 7, this.H - 5);
+    }
   }
 
   // The sky, the colour of the time of day: the sun going over (or the
@@ -3476,6 +3490,11 @@ export class Play {
     S.begin();
     for (const o of list) if (o.key) S.put(o.key, o.sig, o.make, o.x, o.y, o.z || 0, o.h || 0, o.alpha, o.pose);
     S.setArrows(arrows);
+    // (The first time: every shader made now, the town all in view.)
+    if (!this.warmed) {
+      this.warmed = true;
+      S.warm();
+    }
     this.render3D(view, h);
     this.g.clearRect(0, 0, this.W, this.H);
   }
