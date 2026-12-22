@@ -6,6 +6,12 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.150.1
+- Benji's Town: the town's roads and grass no longer vanish (bare brown
+  ground everywhere) on a tablet after a while.
+- From the driver's seat, the road across a crossing is sharp, not
+  blurred.
+
 ## 1.150.0
 - Benji's Town: every helper always has somewhere to go and something to
   do there, whichever one you pick (you can still drive anywhere you
