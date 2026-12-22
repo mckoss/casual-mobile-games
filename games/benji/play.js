@@ -16,7 +16,9 @@ import { Traffic, lanePoint, startDir, streetTiles, alongStreet, HONK } from './
 import { ahead, driveTurn, onFrom, walkAhead, walkTurn } from './steer.js';
 import * as D from './draw.js';
 import { emoji, preload } from './emoji.js';
-import * as I from './iso.js';
+import { View, Eye, Plan, flat, rect, disc } from './view.js';
+import { Scene3D } from './scene.js';
+import * as Mo from './models.js';
 
 const SPEED = { garbage: 2.2, mail: 2.6, mixer: 2, bus: 2.1, money: 2.4, food: 2.2, taxi: 2.6, ambulance: 2.8, heli: 3.2, plane: 5, family: 2.4, digger: 1.6, steel: 2.2, fire: 2.8, police: 2.8, walker: 1.3, car: 1.6, person: 0.9 };
 export const COLORS = { garbage: '#2a9d8f', mail: '#e63946', mixer: '#ff9f1c', bus: '#ffb703', money: '#2d6a4f', food: '#52b788', taxi: '#ffd60a', ambulance: '#e63946', heli: '#c1121f', plane: '#1d4e89', family: '#f77f00', digger: '#f4a261', steel: '#e85d04', fire: '#d62828', police: '#1d4e89', walker: '#7b2cbf' };
@@ -24,6 +26,7 @@ export const COLORS = { garbage: '#2a9d8f', mail: '#e63946', mixer: '#ff9f1c', b
 const ICONS = { bin: '🗑️', recycle: '♻️', dump: '🚮', letter: '✉️', parcel: '📦', walk: '🐕', home: '🏠', build: '🧱', kid: '🧒', school: '🏫', cash: '💰', bank: '🏦', crate: '🥕', store: '🏪', fare: '🙋', shop: '🛒', back: '🏡', patient: '🤒', lift: '🤕', ward: '🏥', trip: '✈️', ferry: '⛴️', eat: '🍝', dig: '🚜', girders: '🏗️', storey: '🏢', topping: '🏢', fire: '🔥', catch: '🦹', jail: '🔒' };
 const PEOPLE = ['#ef476f', '#118ab2', '#ffd166', '#06d6a0'];
 const SIGNS = { post: '📮', shop: '🍎', cafe: '🍦', dump: '🚮', yard: '🚧', firehouse: '🚒', police: '🚓', school: '🏫', bank: '🏦', grocery: '🛒', farm: '🌽', taxi: '🚕', hospital: '🏥', tower: '🏗️', airport: '✈️', ferry: '⛴️', restaurant: '🍝', pizza: '🍕' };
+const HOUSES = ['#ffd166', '#4cc9f0', '#f4a261', '#90be6d', '#cdb4db', '#f28482', '#a8dadc', '#e9c46a'];
 const BUILDINGS = { post: ['#e63946', '#8d1b26'], shop: ['#ffd166', '#e09f3e'], cafe: ['#f4a261', '#9c6644'] };
 const BTN = 28; // the turn buttons' radius
 // Out past the edge of town: the airport's runway (east), and Island City,
@@ -116,7 +119,7 @@ export class Play {
       };
       m.head = m.dir ? Math.atan2(m.dir.y, m.dir.x) : 0;
       // (The helicopter: on the hospital roof, on its helipad.)
-      if (m.kind === 'heli') Object.assign(m, this.pad(), { z: I.ROOF + 0.04 });
+      if (m.kind === 'heli') Object.assign(m, this.pad(), { z: Mo.ROOF + 0.04 });
       // (The airplane: at the far end of the runway, facing along it.)
       if (m.kind === 'plane') Object.assign(m, { x: RUNWAY.x1 - 0.8, y: RUNWAY.y, z: 0, head: Math.PI });
       return m;
@@ -166,8 +169,9 @@ export class Play {
     }
     this.said = -99;
     // The camera: the whole town to begin with, then in to the helpers.
-    this.view = new I.View();
-    this.eye = new I.Eye(); // (in the driver's seat)
+    this.view = new View();
+    this.eye = new Eye(); // (in the driver's seat)
+    this.scene = new Scene3D(canvas); // (the town in 3D, drawn under the canvas)
     this.fp = null; // whose seat you're in: { h, gas, v, intent, hint, ... }
     this.rot = 0; // quarter turns
     this.spin = null;
@@ -193,6 +197,7 @@ export class Play {
     canvas.addEventListener('pointercancel', this.onUp);
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     this.resize();
+    this.build3D();
     this.last = performance.now();
     const loop = (now) => {
       // (A slow phone, a frame taking a while: the town goes on at its own
@@ -213,6 +218,7 @@ export class Play {
 
   destroy() {
     cancelAnimationFrame(this.raf);
+    this.scene.dispose();
     this.hooks.engine?.(null);
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
@@ -235,6 +241,7 @@ export class Play {
     this.dpr = dpr;
     this.W = rect.width;
     this.H = rect.height;
+    this.scene.resize(this.W, this.H, dpr);
     const n = ACTIVITIES.length;
     this.per = Math.max(1, Math.floor((this.W - 4 * BTN - 30) / (BOX + 5)));
     this.trayH = Math.max(2 * BTN + 16, Math.ceil(n / this.per) * (BOX + 5) + 14);
@@ -752,7 +759,7 @@ export class Play {
     if (!to) return;
     const roof = this.place('hospital').doors.some((d) => d.x === to.x && d.y === to.y);
     const at = roof ? this.pad() : { x: to.x + 0.5, y: to.y + 0.5 };
-    const low = roof ? I.ROOF + 0.04 : 0;
+    const low = roof ? Mo.ROOF + 0.04 : 0;
     const high = 1.9;
     const d = Math.hypot(at.x - m.x, at.y - m.y);
     m.z = m.z || 0;
@@ -2376,7 +2383,7 @@ export class Play {
     for (const p of this.town.places) {
       if (p.kind !== 'shop' && p.kind !== 'cafe') continue;
       const [x, y, z] = this.signOf(p);
-      if (view instanceof I.Eye && !view.sees(x, y)) continue;
+      if (view instanceof Eye && !view.sees(x, y)) continue;
       const at = view.at(x, y, z);
       if (at && Math.hypot(at[0] - sx, at[1] - sy) < Math.max(26, Math.min(90, view.scale(x, y, z) * 0.3))) return p;
     }
@@ -3392,7 +3399,7 @@ export class Play {
   // The sky, the colour of the time of day: the sun going over (or the
   // moon), and at night the stars.
   sky(h) {
-    const { g } = this;
+    const g = this.scene.sky;
     const [top, bottom] = sky(this.clock);
     const grad = g.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, top);
@@ -3429,253 +3436,115 @@ export class Play {
     }
   }
 
-  // Dusk and night over the town (in the view h high): darker and bluer,
-  // a glow of gold at sunset -- and the lights coming on: the houses'
-  // windows, the streetlamps on the corners, the cars' headlights.
-  // A place's building, as a model (for the headlights to light), or null.
-  placeModel(p) {
-    const cx = p.x + (p.w || 1) / 2;
-    const cy = p.y + (p.h || 1) / 2;
-    const h = Math.atan2(p.door.y - p.y, p.door.x - p.x);
-    switch (p.kind) {
-      case 'home': return I.house(cx, cy, h, p.color);
-      case 'lot': return this.stage[p.id] ? I.house(cx, cy, h, p.color, this.stage[p.id]) : null;
-      case 'police': return I.policeStation(cx, cy, h);
-      case 'firehouse': return I.firehouse(cx, cy, h);
-      case 'school': return I.school(cx, cy, h, this.t);
-      case 'bank': return I.bank(cx, cy, h);
-      case 'grocery': return I.grocery(cx, cy, h);
-      case 'farm': return I.farm(cx, cy, h);
-      case 'taxi': return I.taxiStand(cx, cy, h);
-      case 'hospital': return I.hospital(cx, cy, h);
-      case 'airport': return I.terminal(cx, cy, h);
-      case 'ferry': return I.ferryTerminal(cx, cy, h);
-      case 'tower': return I.tower(cx, cy, h, this.towerNow, this.t);
-      default: return BUILDINGS[p.kind] ? I.building(cx, cy, h, ...BUILDINGS[p.kind]) : null;
-    }
-  }
-
-  // Night from the driver's seat (or walking the dog), as it really looks:
-  // dark all over -- and lit only where light falls. Your headlights: a
-  // soft beam on the road ahead, fading to the sides and on ahead, and the fronts
-  // of the buildings in the beam (their own outlines -- nothing glows in
-  // the air); with them off, only the pools of light under the street
-  // lamps. (Other cars: their headlights, small and bright, and the patch
-  // of road they light.) A darkness drawn over the view with the light cut
-  // out of it.
-  // A soft round blob, for light on the ground: a gaussian, white in the
-  // middle fading to nothing at the edge (made once).
-  static glow() {
-    if (Play.glowImg) return Play.glowImg;
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const x = c.getContext('2d');
-    const img = x.createImageData(64, 64);
-    for (let j = 0; j < 64; j++) {
-      for (let i = 0; i < 64; i++) {
-        const r = Math.hypot(i + 0.5 - 32, j + 0.5 - 32) / 32;
-        // (sigma 0.35 of the radius; nothing at all past the edge)
-        const a = r >= 1 ? 0 : Math.exp(-(r * r) / (2 * 0.35 * 0.35)) * (1 - r ** 8);
-        img.data.set([255, 255, 255, Math.round(a * 255)], (j * 64 + i) * 4);
-      }
-    }
-    x.putImageData(img, 0, 0);
-    return (Play.glowImg = c);
-  }
-
-  nightLights(view, H) {
-    const { g } = this;
+  // The town in 3D (scene.js), for the time of day: lit by the sun or the
+  // moon; at night the windows lit, pools of light under the street lamps,
+  // the cars' headlights on the road -- and yours (a real light, on what's
+  // ahead). Drawn over the top h pixels.
+  render3D(view, h) {
+    const S = this.scene;
     const { bright, warm } = light(this.clock);
-    const dark = 1 - bright;
-    if (warm > 0.05) {
-      g.fillStyle = `rgba(255,140,60,${0.12 * warm})`;
-      g.fillRect(0, 0, this.W, H);
-    }
-    if (dark < 0.05) return;
-    const layer = (this.nightLayer ||= document.createElement('canvas'));
-    if (layer.width !== this.canvas.width || layer.height !== this.canvas.height) {
-      layer.width = this.canvas.width;
-      layer.height = this.canvas.height;
-    }
-    const l = layer.getContext('2d');
-    l.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    l.globalCompositeOperation = 'source-over';
-    l.clearRect(0, 0, this.W, H);
-    l.fillStyle = `rgba(6,9,30,${0.88 * dark})`;
-    l.fillRect(0, 0, this.W, H);
-    l.globalCompositeOperation = 'destination-out';
-    const cut = (pts, a) => {
-      if (!pts || pts.length < 3 || pts.some((q) => !q) || a <= 0.01) return;
-      l.fillStyle = `rgba(0,0,0,${Math.min(1, a)})`;
-      l.beginPath();
-      pts.forEach(([x, y], k) => (k ? l.lineTo(x, y) : l.moveTo(x, y)));
-      l.closePath();
-      l.fill();
-    };
-    // Light on the ground, soft all over: made of fuzzy round blobs (a
-    // gaussian each, laid flat on the ground -- in perspective), so there's
-    // no edge anywhere. Where they overlap the dark thins out the more.
-    // (Soft, so drawn small -- a quarter the size, much quicker -- on a map
-    // of how much of the dark is left, and stretched over the dark after.)
-    const W = this.W;
-    const Q = 0.25;
-    const map = (this.lightMap ||= document.createElement('canvas'));
-    const [mw, mh] = [Math.ceil(W * Q), Math.ceil(H * Q)];
-    if (map.width !== mw || map.height !== mh) {
-      map.width = mw;
-      map.height = mh;
-    }
-    const m = map.getContext('2d');
-    m.setTransform(1, 0, 0, 1, 0, 0);
-    m.globalAlpha = 1;
-    m.globalCompositeOperation = 'source-over';
-    m.fillStyle = '#000';
-    m.fillRect(0, 0, mw, mh);
-    m.globalCompositeOperation = 'destination-out';
-    const blob = (x, y, r, a) => {
-      if (a <= 0.004) return;
-      const c = view.at(x, y, 0.01);
-      const ex = view.at(x + r, y, 0.01);
-      const ey = view.at(x, y + r, 0.01);
-      if (!c || !ex || !ey) return;
-      const [ax, ay, bx, by] = [ex[0] - c[0], ex[1] - c[1], ey[0] - c[0], ey[1] - c[1]];
-      if (Math.abs(ax) + Math.abs(ay) + Math.abs(bx) + Math.abs(by) > W * 3) return;
-      m.setTransform(Q * ax, Q * ay, Q * bx, Q * by, Q * c[0], Q * c[1]);
-      m.globalAlpha = Math.min(1, a);
-      m.drawImage(Play.glow(), -1, -1, 2, 2);
-    };
-    // A beam from (x, y) along heading a: across it a gaussian, wider the
-    // further out; along it, fading as the light spreads (inverse square,
-    // softened close to the lamp) -- no end to it, it just fades away.
-    const beam = (x, y, a, { near, spread, width, far, step, strength }) => {
-      const [fx, fy] = [Math.cos(a), Math.sin(a)];
-      for (let d = step(0) * 0.5; d < far; d += step(d)) {
-        const sd = width + spread * d;
-        const along = Math.min(1, d / 0.6) / (1 + (d / near) ** 2);
-        // (How much the dark is to thin out here: so that the light comes
-        // out as strength x along, in the middle of the beam.)
-        const want = -Math.log(1 - Math.min(0.97, strength * along));
-        const ds = step(d);
-        for (let s2 = 0; s2 <= sd * 2.4; s2 += ds) {
-          const a2 = (want * Math.exp(-(s2 * s2) / (2 * sd * sd))) / (2 * Math.PI);
-          for (const side of s2 ? [-s2, s2] : [0]) blob(x + fx * d - fy * side, y + fy * d + fx * side, ds / 0.35, a2);
-        }
-      }
-    };
+    const [top, low] = sky(this.clock);
+    const { sun, u } = sunAt(this.clock);
+    const lamps = clamp((1 - bright - 0.35) * 2.5, 0, 1);
+    S.light({ bright, warm, sun, u, skyTop: top, skyLow: low, night: lamps });
+    const pools = [];
+    const beams = [];
     const f = this.fp;
-    const lamps = Math.min(1, Math.max(0, (dark - 0.35) * 2.5));
-    // The street lamps at the corners: a soft pool of light under each.
     if (lamps > 0) {
-      for (const { x, y } of this.junctions) {
-        if (this.seen(view, x + 0.5, y + 0.5)) blob(x + 0.5, y + 0.5, 0.95, 0.55 * lamps);
+      for (const { x, y } of this.junctions) if (this.seen(view, x + 0.5, y + 0.5)) pools.push({ x: x + 0.5, y: y + 0.5, r: 0.95, a: 0.45 * lamps });
+      for (const c of this.traffic.cars) {
+        if ((f?.h === c && !(f.away > 0.25)) || !this.seen(view, c.x, c.y)) continue;
+        const len = c.len || 0.38;
+        beams.push({ x: c.x + Math.cos(c.head) * len, y: c.y + Math.sin(c.head) * len, h: c.head, len: 2.4, w: 1.2, a: 0.5 * lamps });
       }
     }
-    // Other cars' headlights: the road just ahead of them.
-    for (const c of this.traffic.cars) {
-      if (f?.h === c || !this.seen(view, c.x, c.y)) continue;
-      const len = c.len || 0.38;
-      if (lamps > 0) beam(c.x + Math.cos(c.head) * len, c.y + Math.sin(c.head) * len, c.head, { near: 0.9, spread: 0.18, width: 0.12, far: 2.6, step: () => 0.42, strength: 0.5 * lamps });
+    let lamp = null;
+    if (this.headlights && f && view === this.eye && f.h.kind !== 'walker' && !f.ride && !(f.away > 0.25)) {
+      const len = f.h.len || 0.38;
+      lamp = { x: f.h.x + Math.cos(f.head) * len, y: f.h.y + Math.sin(f.head) * len, z: 0.16 + (f.h.z || 0), h: f.head };
+      if (lamps > 0) beams.push({ x: lamp.x, y: lamp.y, h: f.head, len: 6, w: 2.6, a: 0.35 * lamps });
     }
-    // Your headlights: the road ahead, and the buildings in the beam.
-    if (this.headlights && f && f.h.kind !== 'walker' && !f.ride && !(f.away > 0.25)) {
-      const h = f.h;
-      const a = f.head;
-      const [fx, fy] = [Math.cos(a), Math.sin(a)];
-      const len = h.len || 0.38;
-      const [x0, y0] = [h.x + fx * len, h.y + fy * len];
-      const REACH = 9;
-      const NEAR = 3.6;
-      const spread = (d) => 0.16 + 0.15 * d;
-      const along = (d) => Math.min(1, d / 0.6) / (1 + (d / NEAR) ** 2);
-      beam(x0, y0, a, { near: NEAR, spread: 0.15, width: 0.16, far: REACH, step: (d) => 0.28 + 0.05 * d, strength: 0.95 });
-      for (const p of this.town.places) {
-        const px = p.x + (p.w || 1) / 2;
-        const py = p.y + (p.h || 1) / 2;
-        const ahead = (px - x0) * fx + (py - y0) * fy;
-        const side = Math.abs((px - x0) * -fy + (py - y0) * fx);
-        if (ahead < -0.5 || ahead > REACH + 1 || side > 0.6 + ahead * 0.6) continue;
-        const m = this.placeModel(p);
-        if (!m) continue;
-        for (const face of m.parts) {
-          const [cx, cy] = face.pts.reduce((s2, q) => [s2[0] + q[0] / face.pts.length, s2[1] + q[1] / face.pts.length], [0, 0]);
-          const d = Math.hypot(cx - x0, cy - y0);
-          // (Lit as it faces the light, as the beam falls on it: less out
-          // to the side, and the further it is.)
-          const facing = -(face.n[0] * (cx - x0) + face.n[1] * (cy - y0)) / (d || 1);
-          const reach = (cx - x0) * fx + (cy - y0) * fy;
-          if (facing <= 0.05 || reach <= 0 || d > REACH) continue;
-          const off = (cx - x0) * -fy + (cy - y0) * fx;
-          cut(view.poly(face.pts), 0.9 * facing * along(Math.max(reach, 0.6)) * Math.exp(-(off * off) / (2 * spread(reach) ** 2)));
-        }
-      }
-    }
-    // (The dark, as much as is left of it on the map.)
-    l.setTransform(1, 0, 0, 1, 0, 0);
-    l.globalCompositeOperation = 'destination-in';
-    l.imageSmoothingEnabled = true;
-    l.drawImage(map, 0, 0, mw, mh, 0, 0, (mw / Q) * this.dpr, (mh / Q) * this.dpr);
-    l.globalCompositeOperation = 'source-over';
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(layer, 0, 0);
-    g.restore();
-    // (Other cars' headlamps themselves: two small bright dots each.)
-    for (const c of this.traffic.cars) {
-      if (f?.h === c || !this.seen(view, c.x, c.y)) continue;
-      const [fx, fy] = [Math.cos(c.head), Math.sin(c.head)];
-      const len = (c.len || 0.38) + 0.01;
-      for (const s2 of [-0.1, 0.1]) {
-        const at = view.at(c.x + fx * len - fy * s2, c.y + fy * len + fx * s2, 0.12);
-        if (!at) continue;
-        const r = Math.max(1.2, Math.min(5, view.scale(c.x, c.y, 0.12) * 0.03));
-        g.fillStyle = `rgba(255,247,214,${0.9 * lamps})`;
-        g.beginPath();
-        g.arc(at[0], at[1], r, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    S.setGlows(pools, beams);
+    S.render(view, h, { t: this.t, headlights: lamp, dark: lamps });
   }
 
-  dusk(view, h) {
-    const { g } = this;
-    const { bright, warm } = light(this.clock);
-    const dark = 1 - bright;
-    if (warm > 0.05) {
-      g.fillStyle = `rgba(255,140,60,${0.12 * warm})`;
-      g.fillRect(0, 0, this.W, h);
-    }
-    if (dark < 0.05) return;
-    g.fillStyle = `rgba(14,20,64,${0.62 * dark})`;
-    g.fillRect(0, 0, this.W, h);
-    const on = Math.min(1, Math.max(0, (dark - 0.35) * 2.5));
-    if (!on) return;
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    const glow = (x, y, z, size, rgb, a) => {
-      if (!this.seen(view, x, y)) return;
-      const at = view.at(x, y, z);
-      if (!at) return;
-      const r = Math.min(260, view.scale(x, y, z) * size);
-      const grad = g.createRadialGradient(at[0], at[1], 0, at[0], at[1], r);
-      grad.addColorStop(0, `rgba(${rgb},${a * on})`);
-      grad.addColorStop(1, `rgba(${rgb},0)`);
-      g.fillStyle = grad;
-      g.beginPath();
-      g.arc(at[0], at[1], r, 0, Math.PI * 2);
-      g.fill();
-    };
-    for (const p of this.town.places) {
-      if (p.kind === 'home' || p.kind === 'post' || p.kind === 'shop' || p.kind === 'cafe' || (p.kind === 'lot' && this.stage[p.id] === 3)) {
-        glow(p.x + 0.5, p.y + 0.5, 0.3, 0.45, '255,210,120', 0.55);
+  // Everything standing in the town put in place in 3D (things(view)), and
+  // the way to go in arrows on the ground; then the town drawn over the top
+  // h pixels and the canvas cleared, for what's drawn over it.
+  world(view, h, list, arrows) {
+    const S = this.scene;
+    S.begin();
+    for (const o of list) if (o.key) S.put(o.key, o.sig, o.make, o.x, o.y, o.z || 0, o.h || 0, o.alpha, o.pose);
+    S.setArrows(arrows);
+    this.render3D(view, h);
+    this.g.clearRect(0, 0, this.W, this.H);
+  }
+
+  // The scenery that never changes, made once: the ground (drawn flat, laid
+  // on the town), the trees on the empty blocks, the street lamps, the
+  // island's buildings and palms, the ferry's quays, the park's bench.
+  build3D() {
+    const S = this.scene;
+    const E = 0.2;
+    const IS = ISLAND;
+    S.ground([
+      {
+        box: [-E, -E, SIZE + E, SIZE + E], z: 0, px: 2048, slab: true,
+        draw: (g, plan) => {
+          g.fillStyle = '#8fd16a';
+          g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+          this.groundPlan(g, plan);
+        },
+      },
+      { box: [IS.x - IS.r - 0.1, IS.y - IS.r - 0.1, IS.x + IS.r + 0.1, IS.y + IS.r + 0.1], z: -0.03, px: 1024, draw: (g, plan) => this.drawAway(g, plan) },
+      { box: [SIZE + E, 3.4, RUNWAY.x1 + 0.8, 7.6], z: -0.002, px: 1024, slab: true, draw: (g, plan) => this.drawAway(g, plan) },
+    ], (x0, y0, ppt) => new Plan(x0, y0, ppt));
+    S.scenery(() => {
+      const k = new Mo.Kit();
+      const parts = [];
+      const taken = new Set();
+      for (const p of this.town.places) for (let x = p.x; x < p.x + (p.w || 1); x++) for (let y = p.y; y < p.y + (p.h || 1); y++) taken.add(y * SIZE + x);
+      let seed = 1;
+      for (let x = 0; x < SIZE; x++) {
+        for (let y = 0; y < SIZE; y++) {
+          if (isRoad(x, y) && atEdge(x, y)) {
+            const o = circleAt({ x, y }, this.outOf(x, y));
+            k.place(Mo.tree(0.55, seed++), o.x, o.y);
+          }
+          if (isRoad(x, y) || taken.has(y * SIZE + x)) continue;
+          // The empty blocks: most of those on a street, a house facing it
+          // (just to look at: nobody there has a job), with a tree in the
+          // yard; the rest a tree or two.
+          const u = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+          const r1 = (u % 1000) / 1000;
+          const r2 = ((u >>> 10) % 1000) / 1000;
+          const road = [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([dx, dy]) => isRoad(x + dx, y + dy));
+          if (road && r1 < 0.7) {
+            const color = HOUSES[u % HOUSES.length];
+            parts.push([Mo.house(color, 3, u % 997), x + 0.5, y + 0.5, 0, Math.atan2(road[1], road[0])]);
+            k.place(Mo.tree(0.6 + r2 * 0.25, seed++), x + 0.5 - road[0] * 0.38 + road[1] * 0.36, y + 0.5 - road[1] * 0.38 - road[0] * 0.36, 0, seed);
+          } else {
+            k.place(Mo.tree(0.75 + r2 * 0.3, seed++), x + 0.35 + r2 * 0.3, y + 0.4 + r1 * 0.2, 0, seed);
+            if (r2 < 0.35) k.place(Mo.tree(0.55, seed++), x + 0.75, y + 0.75, 0, seed);
+          }
+        }
       }
-    }
-    for (const { x, y } of this.junctions) glow(x + 0.5, y + 0.5, 0.02, 0.9, '255,230,170', 0.35);
-    for (const c of this.traffic.cars) {
-      if (this.fp?.h === c && !(this.fp.away > 0.25)) continue;
-      const [fx, fy] = [Math.cos(c.head), Math.sin(c.head)];
-      glow(c.x + fx * ((c.len || 0.38) + 0.25), c.y + fy * ((c.len || 0.38) + 0.25), 0.02, 0.35, '255,245,200', 0.6);
-    }
-    g.restore();
+      for (const [px, py] of [[-12.6, 7.6], [-12.9, 9.9], [-11.2, 12.1], [-8.4, 12.4], [-6.3, 11.6], [-6.4, 6.9], [-7.8, 5.0], [-11.0, 4.9], [-6.1, 8.0]]) k.place(Mo.palm(1.1, seed++), px, py, -0.03, seed);
+      for (const p of this.town.places) if (p.kind === 'park') k.place(Mo.bench(), p.x + 0.95, p.y + 0.9);
+      // (A street lamp on a corner of each crossroads.)
+      for (const { x, y } of this.junctions) parts.push([Mo.streetLamp(), x - 0.3, y - 0.3, 0, Math.PI / 4]);
+      for (const [bx, by, tall, c] of [[-10.6, 7.0, 1.4, '#ff8fab'], [-9.3, 6.5, 1.9, '#a0c4ff'], [-8.1, 7.1, 1.1, '#ffd166'], [-11.4, 6.0, 0.9, '#9bf6ff'], [-7.9, 9.85, 1.3, '#caffbf']]) parts.push([Mo.tallBuilding(tall, c), bx, by, -0.03, 0]);
+      for (const p of [Play.isle().restaurant, Play.isle().pizza]) parts.push([Mo.building(...(p.kind === 'restaurant' ? ['#ffcad4', '#9d0208'] : ['#ffe8a3', '#2a9d8f'])), p.at.x, p.at.y, -0.03, p.head]);
+      // The ferry's landings: a ramp out from the end of the street, and one
+      // up from the island's shore.
+      const isleShore = ISLE_ROAD[0];
+      const bow = { x: FERRY_ISLE.x + Math.cos(FERRY_HEAD) * 0.6, y: FERRY_ISLE.y + Math.sin(FERRY_HEAD) * 0.6 };
+      for (const [a, b] of [[{ x: 0.08, y: 6.5 }, { x: -0.72, y: 6.5 }], [bow, { x: isleShore.x + Math.cos(FERRY_HEAD) * 0.1, y: isleShore.y + Math.sin(FERRY_HEAD) * 0.1 }]]) {
+        parts.push([Mo.quay(Math.hypot(b.x - a.x, b.y - a.y)), (a.x + b.x) / 2, (a.y + b.y) / 2, -0.06, Math.atan2(b.y - a.y, b.x - a.x)]);
+      }
+      parts.push([Mo.island(IS.r), IS.x, IS.y, 0, 0]);
+      return Mo.group([[k.build(), 0, 0, 0, 0], ...parts]);
+    });
   }
 
   // The town from above.
@@ -3683,27 +3552,29 @@ export class Play {
     const { g, view } = this;
     const k = view.k;
     this.sky(this.viewH);
+    // Everything standing up -- see-through when it's in front of a helper.
+    const spots = this.helpers.map((h) => ({ d: view.depth(h.x, h.y), at: view.at(h.x, h.y, 0.2) }));
+    const list = this.things(view).sort((a, b) => a.d - b.d);
+    for (const o of list) {
+      o.alpha = 1;
+      if (o.tall) {
+        const [ox, oy] = view.at(o.x, o.y);
+        if (spots.some((s) => s.d < o.d && Math.abs(s.at[0] - ox) < k * 0.5 && s.at[1] > oy - k * o.tall && s.at[1] < oy + k * 0.3)) o.alpha = 0.35;
+      }
+    }
+    // (The way each helper on its way is going, in arrows along the road --
+    // or the sidewalk -- the same as from the driver's seat.)
+    const arrows = [];
+    for (const h of this.helpers) {
+      if (h.path.length && !h.budging) this.dots(view, this.routePoints(h), { x: h.x, y: h.y }, 0.3, arrows);
+    }
+    this.world(view, this.viewH, list, arrows);
     g.save();
     g.beginPath();
     g.rect(0, 0, this.W, this.viewH);
     g.clip();
-    this.drawSea(view);
-    I.paint(g, view, I.slab(SIZE).parts);
-    this.drawAway(view);
-    this.drawGround(view);
-    // Everything standing up, back to front -- see-through when it's in
-    // front of a helper.
-    const spots = this.helpers.map((h) => ({ d: view.depth(h.x, h.y), at: view.at(h.x, h.y, 0.2) }));
-    for (const o of this.things(view).sort((a, b) => a.d - b.d)) {
-      let alpha = 1;
-      if (o.tall) {
-        const [ox, oy] = view.at(o.x, o.y);
-        if (spots.some((s) => s.d < o.d && Math.abs(s.at[0] - ox) < k * 0.5 && s.at[1] > oy - k * o.tall && s.at[1] < oy + k * 0.3)) alpha = 0.35;
-      }
-      o.draw(alpha);
-    }
+    for (const o of list) o.over?.(o.alpha);
     this.flames(view);
-    this.dusk(view, this.viewH);
     this.overlays(view, this.helpers.filter((h) => h.path.length > 0 && !h.budging));
     this.drawZoom();
     this.drawGo();
@@ -3747,23 +3618,19 @@ export class Play {
     const back = h.kind === 'taxi' ? this.lookBack(h) : 0;
     if (back > 0) eye.set(eye.x, eye.y, eye.z, eye.h + Math.PI * back, eye.pitch);
     this.sky(this.seatH);
+    // The town all round, and the way you'll go: little arrows along it
+    // (through the corner coming up the way you chose, and on to the job).
+    const list = this.things(eye).sort((a, b) => a.d - b.d);
+    for (const o of list) o.alpha = o.fade;
+    const arrows = [];
+    if (!d) this.dots(eye, f.route || [], eye, 0.6, arrows);
+    this.world(eye, this.seatH, list, arrows);
     g.save();
     g.beginPath();
     g.rect(0, 0, this.W, this.seatH);
     g.clip();
-    // Fields all round the town (the sea to the west), then the town --
-    // and out past it, the island and the airport.
-    I.rect(g, eye, -40, -40, SIZE + 40, SIZE + 40, '#7cc15a');
-    this.drawSea(eye);
-    I.rect(g, eye, 0, 0, SIZE, SIZE, '#8fd16a');
-    this.drawAway(eye);
-    this.drawGround(eye);
-    // The way you'll go: little arrows along it (through the corner coming
-    // up the way you chose, and on to the job).
-    if (!d) this.dots(eye, f.route || [], eye, 0.6);
-    for (const o of this.things(eye).sort((a, b) => a.d - b.d)) o.draw(o.fade);
+    for (const o of list) o.over?.(o.alpha);
     this.flames(eye);
-    this.nightLights(eye, this.seatH);
     this.overlays(eye, d ? [] : [h]);
     // In the cab: the dashboard and the wheel, turning as you turn (going
     // as the camera floats out).
@@ -3807,21 +3674,19 @@ export class Play {
   // as it looks in the town, in its colours, facing you.
   drawHelperIn(h, x, y, r) {
     const { g } = this;
-    const v = (this.mini ||= new I.View());
     const span = { plane: 1.3, heli: 0.9, bus: 0.85, steel: 0.8, mixer: 0.75, fire: 0.78, digger: 0.75, walker: 0.55 }[h.kind] || 0.68;
-    Object.assign(v, { x: 0, y: 0, k: (r * 1.3) / span, ox: x, oy: y + r * 0.2 });
+    const cargo = h.kind === 'bus' ? h.load : h.kind === 'digger' ? 0 : h.cargo;
+    const px = Math.max(16, Math.round(2 * r * this.dpr));
+    const img = this.scene.thumb(`${h.kind}:${h.color}:${cargo}`, () => {
+      const o = h.kind === 'walker' ? Mo.person(COLORS.walker, { dog: true }) : Mo.vehicle(h.kind, h.color, cargo);
+      o.rotation.z = Math.PI * 0.75;
+      return o;
+    }, px, span / 1.3);
     g.save();
     g.beginPath();
     g.arc(x, y, r - 2, 0, Math.PI * 2);
     g.clip();
-    const a = Math.PI * 0.75;
-    if (h.kind === 'walker') {
-      I.paint(g, v, I.person(-0.05, -0.12, a, this.t, COLORS.walker, {}).parts);
-      I.paint(g, v, I.dog(0.12, 0.1, a, this.t, false).parts);
-    } else {
-      const cargo = h.kind === 'bus' ? h.load : h.kind === 'digger' ? 0 : h.cargo;
-      I.paint(g, v, I.vehicle(h.kind, 0, 0, a, this.t, h.color, 0, false, false, cargo).parts);
-    }
+    g.drawImage(img, x - r, y - r + r * 0.2, 2 * r, 2 * r);
     g.restore();
   }
 
@@ -3948,33 +3813,6 @@ export class Play {
     g.restore();
   }
 
-  // A fire engine's or a police car's lights flashing, red and blue: a glow
-  // round each end of its light bar (on m, z up), in turn.
-  beacon(view, m, z) {
-    const { g } = this;
-    const red = Math.floor(this.t * 6) % 2 === 0;
-    const c = Math.cos(m.head);
-    const s = Math.sin(m.head);
-    for (const side of [-1, 1]) {
-      const on = side < 0 ? red : !red;
-      if (!on) continue;
-      // (The fire engine's bar is on its cab; the police car's on its roof.)
-      const ahead = m.kind === 'police' ? 0 : 0.245;
-      const x = m.x + c * ahead - s * 0.06 * side;
-      const y = m.y + s * ahead + c * 0.06 * side;
-      const at = view.at(x, y, z);
-      if (!at) continue;
-      const r = Math.min(110, view.scale(x, y, z) * 0.6);
-      const glow = g.createRadialGradient(at[0], at[1], 0, at[0], at[1], r);
-      glow.addColorStop(0, 'rgba(255,255,255,0.95)');
-      glow.addColorStop(0.12, side < 0 ? 'rgba(255,40,40,0.9)' : 'rgba(60,130,255,0.9)');
-      glow.addColorStop(1, side < 0 ? 'rgba(255,40,40,0)' : 'rgba(60,130,255,0)');
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(at[0], at[1], r, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
 
   // Driving the fire engine on its way: its lights flashing at the top
   // corners of the windshield, red, then blue.
@@ -4388,7 +4226,8 @@ export class Play {
 
   // Could anything at (x, y) show, from this camera?
   seen(view, x, y) {
-    if (view instanceof I.Eye) return view.sees(x, y);
+    if (view instanceof Eye) return view.sees(x, y);
+    if (view instanceof Plan) return true;
     const [sx, sy] = view.at(x, y);
     const k = view.k;
     return sx > -k * 1.3 && sx < this.W + k * 1.3 && sy > -k * 0.7 && sy < this.viewH + k * 1.3;
@@ -4467,7 +4306,7 @@ export class Play {
 
   // Little yellow arrows along a way on the ground, pointing the way it
   // goes (not within near of from).
-  dots(view, pts, from, near) {
+  dots(view, pts, from, near, out) {
     let left = 0;
     for (let i = 1; i < pts.length; i++) {
       const [a, b] = [pts[i - 1], pts[i]];
@@ -4478,12 +4317,7 @@ export class Play {
         const u = left / len;
         const [px, py] = [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
         if (Math.hypot(px - from.x, py - from.y) <= near || !this.seen(view, px, py)) continue;
-        // (An arrow: a short shaft, and the head in front.)
-        const at = (along, side) => [px + ux * along - uy * side, py + uy * along + ux * side];
-        I.flat(this.g, view, [
-          at(-0.11, 0.024), at(0.01, 0.024), at(0.01, 0.068), at(0.11, 0),
-          at(0.01, -0.068), at(0.01, -0.024), at(-0.11, -0.024),
-        ], '#ffd166', 0.01);
+        out.push({ x: px, y: py, a: Math.atan2(uy, ux) });
       }
       left -= len;
     }
@@ -4495,23 +4329,16 @@ export class Play {
     return { x: x === 0 ? -1 : 1, y: 0 };
   }
 
-  // The ground: the places' yards, the sidewalks and streets, the middle
-  // lines, crosswalks and stop lines.
-  // The sea, west of town (with Island City out in it).
-  drawSea(view) {
-    I.rect(this.g, view, -40, -40, SIZE + 40, SIZE + 40, '#4ea8de', -0.15);
-  }
 
   // Out past the edge of town: the island (its beach, its grass, its
   // airstrip), and the airport (its grass, its runway).
-  drawAway(view) {
-    const { g } = this;
+  drawAway(g, view) {
     const S = ISLAND;
     const ring = (r) => Array.from({ length: 28 }, (_, k) => [S.x + Math.cos((k / 28) * Math.PI * 2) * r, S.y + Math.sin((k / 28) * Math.PI * 2) * r * 0.95]);
-    I.flat(g, view, ring(S.r), '#e9d8a6', -0.04);
-    I.flat(g, view, ring(S.r - 0.45), '#8fd16a', -0.02);
-    I.rect(g, view, S.x - 1.9, S.y - 0.32, S.x + 2.9, S.y + 0.32, '#5d6470');
-    for (let x = S.x - 1.6; x < S.x + 2.6; x += 0.6) I.rect(g, view, x, S.y - 0.03, x + 0.3, S.y + 0.03, '#f8f9fa');
+    flat(g, view, ring(S.r), '#e9d8a6');
+    flat(g, view, ring(S.r - 0.45), '#8fd16a');
+    rect(g, view, S.x - 1.9, S.y - 0.32, S.x + 2.9, S.y + 0.32, '#5d6470');
+    for (let x = S.x - 1.6; x < S.x + 2.6; x += 0.6) rect(g, view, x, S.y - 0.03, x + 0.3, S.y + 0.03, '#f8f9fa');
     // (Island City's road: round the south of the island, a white line
     // down the middle, a turning circle at the end.)
     const road = ISLE_ROAD;
@@ -4521,28 +4348,32 @@ export class Play {
       const [nx, ny] = [(-(q.y - p.y) / d) * 0.28, ((q.x - p.x) / d) * 0.28];
       // (a little past each end, so the bends join up)
       const [ex, ey] = [((q.x - p.x) / d) * 0.03, ((q.y - p.y) / d) * 0.03];
-      I.flat(g, view, [[p.x - ex + nx, p.y - ey + ny], [q.x + ex + nx, q.y + ey + ny], [q.x + ex - nx, q.y + ey - ny], [p.x - ex - nx, p.y - ey - ny]], '#5d6470', -0.01);
+      flat(g, view, [[p.x - ex + nx, p.y - ey + ny], [q.x + ex + nx, q.y + ey + ny], [q.x + ex - nx, q.y + ey - ny], [p.x - ex - nx, p.y - ey - ny]], '#5d6470');
     }
     const end = road[road.length - 1];
-    I.disc(g, view, end.x, end.y, 0.46, 0.46, '#5d6470', -0.01);
+    disc(g, view, end.x, end.y, 0.46, 0.46, '#5d6470');
     for (let v = 0.25; v < ISLE_LEN - 0.4; v += 0.5) {
       const [a, b] = [Play.islePoint(v), Play.islePoint(v + 0.22)];
       const [nx, ny] = [-Math.sin(a.a) * 0.025, Math.cos(a.a) * 0.025];
-      I.flat(g, view, [[a.x + nx, a.y + ny], [b.x + nx, b.y + ny], [b.x - nx, b.y - ny], [a.x - nx, a.y - ny]], '#f8f9fa', -0.005);
+      flat(g, view, [[a.x + nx, a.y + ny], [b.x + nx, b.y + ny], [b.x - nx, b.y - ny], [a.x - nx, a.y - ny]], '#f8f9fa');
     }
     const R = RUNWAY;
-    I.rect(g, view, SIZE - 0.02, 3.4, R.x1 + 0.8, 7.6, '#8fd16a');
-    I.rect(g, view, SIZE - 0.02, R.y - 0.4, R.x1 + 0.4, R.y + 0.4, '#5d6470');
-    for (let x = R.x0; x < R.x1; x += 0.7) I.rect(g, view, x, R.y - 0.03, x + 0.35, R.y + 0.03, '#f8f9fa');
+    rect(g, view, SIZE - 0.02, 3.4, R.x1 + 0.8, 7.6, '#8fd16a');
+    rect(g, view, SIZE - 0.02, R.y - 0.4, R.x1 + 0.4, R.y + 0.4, '#5d6470');
+    for (let x = R.x0; x < R.x1; x += 0.7) rect(g, view, x, R.y - 0.03, x + 0.35, R.y + 0.03, '#f8f9fa');
   }
 
-  drawGround(view) {
-    const { g } = this;
-    const R = (x0, y0, x1, y1, c) => I.rect(g, view, x0, y0, x1, y1, c);
+  // The ground: the places' yards, the sidewalks and streets, the middle
+  // lines, crosswalks and stop lines (drawn flat, once, for the town in 3D).
+  groundPlan(g, view) {
+    const R = (x0, y0, x1, y1, c) => rect(g, view, x0, y0, x1, y1, c);
     for (const p of this.town.places) {
       const c = { park: '#6cc04a', lot: '#c8a27a', dump: '#a98467', yard: '#e9c46a' }[p.kind];
       if (c) R(p.x + 0.06, p.y + 0.06, p.x + (p.w || 1) - 0.06, p.y + (p.h || 1) - 0.06, c);
-      if (p.kind === 'park') I.disc(g, view, p.x + PARK_POND.x, p.y + PARK_POND.y, PARK_POND.r, 0.3, '#4cc9f0');
+      if (p.kind === 'park') {
+        disc(g, view, p.x + PARK_POND.x, p.y + PARK_POND.y, PARK_POND.r + 0.04, 0.34, '#c9b48a');
+        disc(g, view, p.x + PARK_POND.x, p.y + PARK_POND.y, PARK_POND.r, 0.3, '#3aa7d8');
+      }
     }
     const roads = [];
     for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) if (isRoad(x, y) && this.seen(view, x + 0.5, y + 0.5)) roads.push([x, y]);
@@ -4554,9 +4385,9 @@ export class Play {
     for (const [x, y] of roads) {
       if (!atEdge(x, y)) continue;
       const o = circleAt({ x, y }, this.outOf(x, y));
-      I.disc(g, view, o.x, o.y, CIRCLE.paved, CIRCLE.paved, '#5d6470', 0.001);
-      I.disc(g, view, o.x, o.y, CIRCLE.island + 0.03, CIRCLE.island + 0.03, '#e1e4e9', 0.004);
-      I.disc(g, view, o.x, o.y, CIRCLE.island, CIRCLE.island, '#6cc04a', 0.006);
+      disc(g, view, o.x, o.y, CIRCLE.paved, CIRCLE.paved, '#5d6470');
+      disc(g, view, o.x, o.y, CIRCLE.island + 0.03, CIRCLE.island + 0.03, '#e1e4e9');
+      disc(g, view, o.x, o.y, CIRCLE.island, CIRCLE.island, '#6cc04a');
     }
     const white = '#f8f9fa';
     for (const [x, y] of roads) {
@@ -4584,21 +4415,6 @@ export class Play {
       if (arm === 'w') R(x - 0.48, y + 0.5, x - 0.44, y + 1, white);
       if (arm === 'e') R(x + 1.44, y, x + 1.48, y + 0.5, white);
     }
-    // From above: the way each helper on its way is going, in dots along
-    // the road (or the sidewalk), the same as from the driver's seat.
-    if (view instanceof I.View) {
-      for (const h of this.helpers) {
-        if (!h.path.length || h.budging) continue;
-        this.dots(view, this.routePoints(h), { x: h.x, y: h.y }, 0.3);
-      }
-    }
-    // Shadows under everyone.
-    for (const m of [...this.helpers, ...this.ambient]) {
-      if (this.fp?.h === m && !(this.fp.away > 0.25)) continue; // (you, in the cab)
-      const r = m.kind === 'person' || m.kind === 'walker' ? 0.12 : 0.3;
-      if (view instanceof I.Eye && Math.hypot(m.x - view.x, m.y - view.y) < 0.45) continue;
-      if (this.seen(view, m.x, m.y)) I.disc(g, view, m.x, m.y, r, r, 'rgba(0,0,0,0.16)');
-    }
   }
 
   // Everything standing up in the town: { x, y (where it stands), d (how
@@ -4608,236 +4424,155 @@ export class Play {
   things(view) {
     const { g, t } = this;
     const list = [];
-    const add = (x, y, draw, tall = 0, close = 0.2, fade = 1) => {
+    const eye = view instanceof Eye;
+    // o: what to put in the town in 3D -- { key, sig, make, z, h, pose } (see
+    // scene.js's put) -- and/or over(alpha), drawn over it after.
+    const add = (x, y, o, tall = 0, close = 0.2, fade = 1) => {
       if (!this.seen(view, x, y)) return;
       // (Not anyone right on top of you, filling the view.)
-      if (view instanceof I.Eye && Math.hypot(x - view.x, y - view.y) < close) return;
-      list.push({ x, y, d: view.depth(x, y), tall, draw, fade });
+      if (eye && Math.hypot(x - view.x, y - view.y) < close) return;
+      list.push({ x, y, d: view.depth(x, y), tall, fade, ...o });
     };
-    const model = (m, tall, close, fade) => add(m.x, m.y, (a) => I.paint(g, view, m.parts, a), tall, close, fade);
     // (Playing fetch, walking the dog yourself: the park's trees near you
     // see-through, so as not to hide the ball and the dog.)
-    const see = view instanceof I.Eye ? this.fp?.see || 0 : 0;
+    const see = eye ? this.fp?.see || 0 : 0;
     const thin = (x, y) => 1 - 0.75 * see * clamp((1.6 - Math.hypot(x - view.x, y - view.y)) / 0.5, 0, 1);
-    const sign = (x, y, z, icon) => {
+    const sign = (x, y, z, icon, a = 1) => {
       const at = view.at(x, y, z);
       if (!at) return;
+      g.globalAlpha = a;
       g.font = `${Math.round(Math.min(120, view.scale(x, y, z) * 0.34))}px system-ui, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       emoji(g, icon, at[0], at[1]);
+      g.globalAlpha = 1;
     };
-    // Island City: tall bright buildings and palm trees.
-    for (const [bx, by, tall, c] of [[-10.6, 7.0, 1.4, '#ff8fab'], [-9.3, 6.5, 1.9, '#a0c4ff'], [-8.1, 7.1, 1.1, '#ffd166'], [-11.4, 6.0, 0.9, '#9bf6ff'], [-7.9, 9.85, 1.3, '#caffbf']]) {
-      const m = new I.Model(bx, by);
-      m.box(-0.3, -0.3, 0, 0.3, 0.3, tall, c);
-      m.box(-0.33, -0.33, tall, 0.33, 0.33, tall + 0.05, '#495057');
-      model(m, tall);
-    }
-    for (const [px, py] of [[-12.6, 7.6], [-12.9, 9.9], [-11.2, 12.1], [-8.4, 12.4], [-6.3, 11.6], [-6.4, 6.9], [-7.8, 5.0], [-11.0, 4.9], [-6.1, 8.0]]) model(I.palm(px, py, 1.1), 0.6);
-    // The restaurant (🍝) and the pizza place (🍕), on Island City's road.
+    const bob = () => Math.abs(Math.sin(t * 3)) * 0.05;
+    // Someone on foot (o: as models.js's person takes them, and z).
+    const person = (key, x, y, h, color, o = {}, over = null, close = 0.45) => {
+      const { z = 0, walking = false, ...look } = o;
+      add(x, y, { key, sig: `${color}${JSON.stringify(look)}`, make: () => Mo.person(color, look), z, h, pose: (m) => Mo.posePerson(m, t, walking), over }, 0, close);
+    };
+    const dog = (key, x, y, h, walking) => add(x, y, { key, sig: 'dog', make: () => Mo.dog(), h, pose: (m) => Mo.poseDog(m.getObjectByName('dog'), t, walking) }, 0, 0);
+    // A vehicle (its wheels turning as far as it goes).
+    const vehicle = (m, z, o) => (obj, st) => {
+      const [dx, dy] = [m.x - (st.x ?? m.x), m.y - (st.y ?? m.y)];
+      st.roll = (st.roll || 0) + dx * Math.cos(m.head) + dy * Math.sin(m.head);
+      st.x = m.x;
+      st.y = m.y;
+      Mo.poseVehicle(obj, { roll: st.roll, t, kind: m.kind, ...o });
+    };
+    // The restaurant (🍝) and the pizza place (🍕), on Island City's road
+    // (their buildings are scenery: just the signs).
     for (const p of [Play.isle().restaurant, Play.isle().pizza]) {
-      const m = I.building(p.at.x, p.at.y, p.head, ...(p.kind === 'restaurant' ? ['#ffcad4', '#9d0208'] : ['#ffe8a3', '#2a9d8f']));
-      add(p.at.x, p.at.y, (a) => {
-        I.paint(g, view, m.parts, a);
-        g.globalAlpha = a;
-        sign(p.at.x + Math.cos(p.head) * 0.42, p.at.y + Math.sin(p.head) * 0.42, 0.55, SIGNS[p.kind]);
-        g.globalAlpha = 1;
-      }, 0.95);
+      add(p.at.x, p.at.y, { over: (a) => sign(p.at.x + Math.cos(p.head) * 0.42, p.at.y + Math.sin(p.head) * 0.42, 0.55, SIGNS[p.kind], a) }, 0.95);
     }
-    // The ferry's landings: a ramp out from the end of the street, and one
-    // up from the island's shore -- and the ferry (with the car aboard it,
-    // on its deck).
-    const isleShore = ISLE_ROAD[0];
-    const bow = { x: FERRY_ISLE.x + Math.cos(FERRY_HEAD) * 0.6, y: FERRY_ISLE.y + Math.sin(FERRY_HEAD) * 0.6 };
-    model(I.quay(0.08, 6.5, -0.72, 6.5), 0.1, 0);
-    model(I.quay(bow.x, bow.y, isleShore.x + Math.cos(FERRY_HEAD) * 0.1, isleShore.y + Math.sin(FERRY_HEAD) * 0.1), 0.1, 0);
+    // The ferry (with the car aboard it, on its deck).
     {
       const F = this.ferry;
-      const boat = I.ferry(F.x, F.y, F.head);
+      add(F.x, F.y, { key: 'ferry', sig: 'ferry', make: () => Mo.ferry(), h: F.head }, 0.5, 0);
       const c = F.car;
-      const shown = c && !(this.fp?.h === c && this.fp.away <= 0.25);
-      const car = shown && I.vehicle(c.kind, c.x, c.y, c.head, t, c.color, c.z || 0);
-      add(F.x, F.y, (a) => {
-        I.paint(g, view, boat.parts, a);
-        if (car) I.paint(g, view, car.parts, a);
-      }, 0.5, 0);
+      if (c && !(this.fp?.h === c && this.fp.away <= 0.25)) {
+        add(c.x, c.y, { key: `m:${c.id}`, sig: `${c.kind}${c.color}`, make: () => Mo.vehicle(c.kind, c.color), z: c.z || 0, h: c.head, pose: vehicle(c, 0, {}) }, 0, 0);
+      }
     }
-    const taken = new Set();
-    for (const p of this.town.places) {
-      for (let x = p.x; x < p.x + (p.w || 1); x++) for (let y = p.y; y < p.y + (p.h || 1); y++) taken.add(y * SIZE + x);
+    // The places: their buildings (and signs).
+    const building = (p, sig, make, tall, over) => {
       const cx = p.x + (p.w || 1) / 2;
       const cy = p.y + (p.h || 1) / 2;
       const h = Math.atan2(p.door.y - p.y, p.door.x - p.x);
-      if (p.kind === 'home') model(I.house(cx, cy, h, p.color), 0.95);
-      else if (BUILDINGS[p.kind]) {
-        const m = I.building(cx, cy, h, ...BUILDINGS[p.kind]);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(...this.signOf(p), SIGNS[p.kind]);
-          g.globalAlpha = 1;
-        }, 0.95);
-      } else if (p.kind === 'police') {
-        const m = I.policeStation(cx, cy, h);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx + Math.cos(h) * 0.42, cy + Math.sin(h) * 0.42, 0.54, SIGNS.police);
-          g.globalAlpha = 1;
-        }, 0.95);
-      } else if (p.kind === 'ferry') {
-        const m = I.ferryTerminal(cx, cy, h);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx, cy, 0.85, SIGNS.ferry);
-          g.globalAlpha = 1;
-        }, 0.7);
-      } else if (p.kind === 'airport') {
-        const m = I.terminal(cx, cy, h);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx, cy, 0.7, SIGNS.airport);
-          g.globalAlpha = 1;
-        }, 1);
-      } else if (p.kind === 'tower') {
-        const m = I.tower(cx, cy, h, this.towerNow, t);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          if (this.towerNow < TOWER) {
-            g.globalAlpha = a;
-            sign(cx - 0.75, cy - 0.75, 0.5, SIGNS.tower);
-            g.globalAlpha = 1;
-          }
+      add(cx, cy, { key: `p:${p.id}`, sig, make, h, over }, tall);
+    };
+    const seedOf = (id) => [...String(id)].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) % 9973, 7);
+    for (const p of this.town.places) {
+      const cx = p.x + (p.w || 1) / 2;
+      const cy = p.y + (p.h || 1) / 2;
+      const h = Math.atan2(p.door.y - p.y, p.door.x - p.x);
+      const out = (d, z, icon) => (a) => sign(cx + Math.cos(h) * d, cy + Math.sin(h) * d, z, icon, a);
+      if (p.kind === 'home') building(p, `home${p.color}`, () => Mo.house(p.color, 3, seedOf(p.id)), 0.95);
+      else if (BUILDINGS[p.kind]) building(p, p.kind, () => Mo.building(...BUILDINGS[p.kind]), 0.95, (a) => sign(...this.signOf(p), SIGNS[p.kind], a));
+      else if (p.kind === 'police') building(p, 'police', () => Mo.policeStation(), 0.95, out(0.42, 0.54, SIGNS.police));
+      else if (p.kind === 'ferry') building(p, 'ferry', () => Mo.ferryTerminal(), 0.7, (a) => sign(cx, cy, 0.85, SIGNS.ferry, a));
+      else if (p.kind === 'airport') building(p, 'airport', () => Mo.terminal(), 1, (a) => sign(cx, cy, 0.7, SIGNS.airport, a));
+      else if (p.kind === 'tower') {
+        const step = Math.floor(this.towerNow * 2) / 2;
+        add(cx, cy, {
+          key: `p:${p.id}`, sig: `tower${step}`, make: () => Mo.tower(step), h,
+          pose: (m) => {
+            const jib = m.getObjectByName('jib');
+            if (jib) jib.rotation.z = Math.sin(t * 0.25) * 1.2;
+          },
+          over: this.towerNow < TOWER ? (a) => sign(cx - 0.75, cy - 0.75, 0.5, SIGNS.tower, a) : null,
         }, 0.4 + Math.max(0, Math.floor(this.towerNow) - 1) * 0.36);
-      } else if (p.kind === 'hospital') {
-        const m = I.hospital(cx, cy, h);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx + Math.cos(h) * 0.72, cy + Math.sin(h) * 0.72, 1.18, SIGNS.hospital);
-          g.globalAlpha = 1;
-        }, 1.5);
-      } else if (p.kind === 'grocery' || p.kind === 'farm' || p.kind === 'taxi') {
-        const m = p.kind === 'grocery' ? I.grocery(cx, cy, h) : p.kind === 'farm' ? I.farm(cx, cy, h) : I.taxiStand(cx, cy, h);
-        const out = p.kind === 'grocery' ? 0.62 : 0.3;
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx + Math.cos(h) * out, cy + Math.sin(h) * out, p.kind === 'grocery' ? 0.82 : 0.6, SIGNS[p.kind]);
-          g.globalAlpha = 1;
-        }, p.kind === 'grocery' ? 0.8 : 0.5);
-      } else if (p.kind === 'school' || p.kind === 'bank') {
-        const school = p.kind === 'school';
-        const m = school ? I.school(cx, cy, h, t) : I.bank(cx, cy, h);
-        const out = school ? 0.86 : 0.44;
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx + Math.cos(h) * out, cy + Math.sin(h) * out, school ? 0.98 : 0.66, SIGNS[p.kind]);
-          g.globalAlpha = 1;
-        }, school ? 1.3 : 0.95);
-      } else if (p.kind === 'firehouse') {
-        const m = I.firehouse(cx, cy, h);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          g.globalAlpha = a;
-          sign(cx + Math.cos(h) * 0.42, cy + Math.sin(h) * 0.42, 0.56, SIGNS.firehouse);
-          g.globalAlpha = 1;
-        }, 0.95);
-      } else if (p.kind === 'lot') {
-        if (this.stage[p.id]) model(I.house(cx, cy, h, p.color, this.stage[p.id]), 0.95);
-        else model(I.stakes(cx, cy));
+      } else if (p.kind === 'hospital') building(p, 'hospital', () => Mo.hospital(), 1.5, out(0.72, 1.18, SIGNS.hospital));
+      else if (p.kind === 'grocery') building(p, 'grocery', () => Mo.grocery(), 0.8, out(0.62, 0.82, SIGNS.grocery));
+      else if (p.kind === 'farm') building(p, 'farm', () => Mo.farm(), 0.5, out(0.3, 0.6, SIGNS.farm));
+      else if (p.kind === 'taxi') building(p, 'taxi', () => Mo.taxiStand(), 0.5, out(0.3, 0.6, SIGNS.taxi));
+      else if (p.kind === 'school') {
+        add(cx, cy, {
+          key: `p:${p.id}`, sig: 'school', make: () => Mo.school(), h,
+          pose: (m) => {
+            const flag = m.getObjectByName('flag');
+            if (flag) flag.rotation.z = Math.PI / 2 + Math.sin(t * 2.2) * 0.35;
+          },
+          over: out(0.86, 0.98, SIGNS.school),
+        }, 1.3);
+      } else if (p.kind === 'bank') building(p, 'bank', () => Mo.bank(), 0.95, out(0.44, 0.66, SIGNS.bank));
+      else if (p.kind === 'firehouse') building(p, 'firehouse', () => Mo.firehouse(), 0.95, out(0.42, 0.56, SIGNS.firehouse));
+      else if (p.kind === 'lot') {
+        const st = this.stage[p.id];
+        building(p, st ? `house${st}${p.color}` : 'stakes', () => (st ? Mo.house(p.color, st, seedOf(p.id)) : Mo.stakes()), st ? 0.95 : 0);
       } else if (p.kind === 'dump' || p.kind === 'yard') {
-        const m = p.kind === 'dump' ? I.heap(cx, cy) : I.bricks(cx, cy);
-        add(cx, cy, (a) => {
-          I.paint(g, view, m.parts, a);
-          sign(cx, cy, 0.6, SIGNS[p.kind]);
-        });
+        building(p, p.kind, () => (p.kind === 'dump' ? Mo.heap() : Mo.bricks()), 0, (a) => sign(cx, cy, 0.6, SIGNS[p.kind], a));
       } else if (p.kind === 'park') {
-        for (const [tx, ty, size] of PARK_TREES) model(I.tree(p.x + tx, p.y + ty, size), 0.75, 0.2, see ? thin(p.x + tx, p.y + ty) : 1);
-        model(I.bench(p.x + 0.95, p.y + 0.9));
+        PARK_TREES.forEach(([tx, ty, size], i) => {
+          const [x, y] = [p.x + tx, p.y + ty];
+          add(x, y, { key: `tree:${p.id}:${i}`, sig: 'tree', make: () => Mo.tree(size, i + 3).build() }, 0.75, 0.2, see ? thin(x, y) : 1);
+        });
       }
       // A bin out by the door, waiting for the truck: trash (green) or
       // recycling (blue).
       const bin = this.town.jobs.find((j) => (j.kind === 'bin' || j.kind === 'recycle') && j.place === p.id && !this.done.has(j.i));
-      if (bin) model(I.bin(cx + (p.door.x - p.x) * 0.4, cy + (p.door.y - p.y) * 0.4, bin.kind === 'recycle'));
+      if (bin) {
+        const [x, y] = [cx + (p.door.x - p.x) * 0.4, cy + (p.door.y - p.y) * 0.4];
+        add(x, y, { key: `bin:${p.id}`, sig: bin.kind, make: () => Mo.bin(bin.kind === 'recycle'), h });
+      }
       // A child out front with a backpack, waiting for the school bus --
       // till the bus comes and they're walking out to it.
       const kid = this.town.jobs.find((j) => j.kind === 'kid' && j.place === p.id && !this.done.has(j.i));
       if (kid) {
         const kx = cx + (p.door.x - p.x) * 0.42 + (p.door.y - p.y) * 0.2;
         const ky = cy + (p.door.y - p.y) * 0.42 - (p.door.x - p.x) * 0.2;
-        const m = I.person(kx, ky, h, t, p.color || '#4cc9f0', { kid: true });
-        add(kx, ky, (a) => {
-          I.paint(g, view, m.parts, a);
-          sign(kx, ky, 0.5 + Math.abs(Math.sin(t * 3)) * 0.05, '🎒');
-        }, 0, 0.3);
+        person(`kid:${p.id}`, kx, ky, h, p.color || '#4cc9f0', { kid: true }, () => sign(kx, ky, 0.5 + bob(), '🎒'), 0.3);
       }
       // Someone out front waiting for the taxi, waving.
       if (this.town.jobs.some((j) => j.kind === 'fare' && j.place === p.id && !this.done.has(j.i))) {
         const kx = cx + (p.door.x - p.x) * 0.42 - (p.door.y - p.y) * 0.2;
         const ky = cy + (p.door.y - p.y) * 0.42 + (p.door.x - p.x) * 0.2;
-        const m = I.person(kx, ky, h, t, p.color || '#4cc9f0');
-        add(kx, ky, (a) => {
-          I.paint(g, view, m.parts, a);
-          sign(kx, ky, 0.62 + Math.abs(Math.sin(t * 3)) * 0.05, '🙋');
-        }, 0, 0.45);
+        person(`fare:${p.id}`, kx, ky, h, p.color || '#4cc9f0', {}, () => sign(kx, ky, 0.62 + bob(), '🙋'));
       }
       // Someone poorly outside their house (🤒), waiting for the ambulance;
       // or hurt out at the park or the farm (🤕), waiting for the
       // helicopter.
       const sick = this.town.jobs.find((j) => (j.kind === 'patient' || j.kind === 'lift') && j.place === p.id && !this.done.has(j.i));
       if (sick) {
-        const out = sick.kind === 'lift' ? 0.15 : 0.42;
-        const kx = cx + (p.door.x - p.x) * out + (p.door.y - p.y) * 0.25;
-        const ky = cy + (p.door.y - p.y) * out - (p.door.x - p.x) * 0.25;
-        const m = I.person(kx, ky, h, t, p.color || '#ffadad');
-        add(kx, ky, (a) => {
-          I.paint(g, view, m.parts, a);
-          sign(kx, ky, 0.62 + Math.abs(Math.sin(t * 3)) * 0.05, sick.kind === 'lift' ? '🤕' : '🤒');
-        }, 0, 0.45);
+        const o = sick.kind === 'lift' ? 0.15 : 0.42;
+        const kx = cx + (p.door.x - p.x) * o + (p.door.y - p.y) * 0.25;
+        const ky = cy + (p.door.y - p.y) * o - (p.door.x - p.x) * 0.25;
+        person(`sick:${p.id}`, kx, ky, h, p.color || '#ffadad', {}, () => sign(kx, ky, 0.62 + bob(), sick.kind === 'lift' ? '🤕' : '🤒'));
       }
-      // Food at the farm, waiting for the truck.
-      if (this.town.jobs.some((j) => j.kind === 'crate' && j.place === p.id && !this.done.has(j.i))) {
+      // Food at the farm, waiting for the truck; money to go to the bank,
+      // waiting at the shop (or the café, or the post office).
+      for (const [kind, icon] of [['crate', '🥕'], ['cash', '💰']]) {
+        if (!this.town.jobs.some((j) => j.kind === kind && j.place === p.id && !this.done.has(j.i))) continue;
         const mx = cx + (p.door.x - p.x) * 0.5;
         const my = cy + (p.door.y - p.y) * 0.5;
-        add(mx, my, () => sign(mx, my, 0.35 + Math.abs(Math.sin(t * 3)) * 0.05, '🥕'));
-      }
-      // Money to go to the bank, waiting at the shop (or the café, or the
-      // post office).
-      if (this.town.jobs.some((j) => j.kind === 'cash' && j.place === p.id && !this.done.has(j.i))) {
-        const mx = cx + (p.door.x - p.x) * 0.5;
-        const my = cy + (p.door.y - p.y) * 0.5;
-        add(mx, my, () => sign(mx, my, 0.35 + Math.abs(Math.sin(t * 3)) * 0.05, '💰'));
-      }
-    }
-    // Trees where there's nothing else -- and a little one on each island.
-    for (let x = 0; x < SIZE; x++) {
-      for (let y = 0; y < SIZE; y++) {
-        if (isRoad(x, y) && atEdge(x, y)) {
-          const o = circleAt({ x, y }, this.outOf(x, y));
-          model(I.tree(o.x, o.y, 0.55), 0.45);
-        }
-        if (isRoad(x, y) || taken.has(y * SIZE + x)) continue;
-        model(I.tree(x + 0.32, y + 0.36, 1), 0.75);
-        model(I.tree(x + 0.7, y + 0.68, 0.8), 0.6);
+        add(mx, my, { over: () => sign(mx, my, 0.35 + bob(), icon) });
       }
     }
     // The traffic lights on the corners, and the walk signals by the
-    // crosswalks (drawn flat, facing you).
-    const flatOn = (x, y, z, draw) => {
-      const at = view.at(x, y, z);
-      if (at) draw(at, Math.min(220, view.scale(x, y, z)));
-    };
-    // Each light is on the far right-hand corner for the traffic it's for,
-    // facing it (n: the way it faces): its lamps only show from in front.
-    const front = (nx, ny, px, py) => {
-      const [dx, dy] = view === this.eye ? [view.x - px, view.y - py] : [view.eye[0], view.eye[1]];
-      return nx * dx + ny * dy > 0.6 * Math.hypot(dx, dy);
-    };
+    // crosswalks. Each light is on the far right-hand corner for the
+    // traffic it's for, facing it (n: the way it faces).
     const POLES = [
       [-0.1, -0.34, 'ew', 1, 0], // going west
       [1.1, -0.34, 'ns', 0, 1], // going north
@@ -4847,25 +4582,17 @@ export class Play {
     for (const { x, y } of this.junctions) {
       if (!isLit(x, y)) continue;
       const l = lights(x, y, t);
-      for (const [cx, cy, axis, nx, ny] of POLES) {
-        const m = I.pole(x + cx, y + cy, 0.42);
-        add(x + cx, y + cy, () => {
-          I.paint(g, view, m.parts);
-          const back = !front(nx, ny, x + cx, y + cy);
-          flatOn(x + cx, y + cy, 0.62, ([sx, sy], s) => D.signal(g, sx, sy, s * 0.8, l[axis], back));
-        });
-      }
+      POLES.forEach(([cx, cy, axis, nx, ny], i) => {
+        add(x + cx, y + cy, { key: `tl:${x}:${y}:${i}`, sig: 'tl', make: () => Mo.trafficLight(0.42), h: Math.atan2(ny, nx), pose: (m) => Mo.setLight(m, l[axis]) });
+      });
     }
     const ENDS = { n: [[-0.1, -0.62], [1.1, -0.62]], s: [[-0.1, 1.62], [1.1, 1.62]], w: [[-0.62, -0.1], [-0.62, 1.1]], e: [[1.62, -0.1], [1.62, 1.1]] };
     for (const c of this.crossings) {
       if (!isLit(c.ix, c.iy)) continue;
-      const sign2 = walkSignal(c, t);
-      for (const [cx, cy] of ENDS[c.arm]) {
-        const m = I.pole(c.ix + cx, c.iy + cy, 0.3);
-        add(c.ix + cx, c.iy + cy, () => {
-          I.paint(g, view, m.parts);
-          flatOn(c.ix + cx, c.iy + cy, 0.38, ([sx, sy], s) => D.walkSign(g, sx, sy, s * 0.7, sign2, t));
-        });
+      const sig = walkSignal(c, t);
+      const [a, b] = ENDS[c.arm];
+      for (const [[cx, cy], [ox, oy]] of [[a, b], [b, a]]) {
+        add(c.ix + cx, c.iy + cy, { key: `walk:${c.ix}:${c.iy}:${c.arm}:${cx}:${cy}`, sig: 'walk', make: () => Mo.walkLight(0.3), h: Math.atan2(oy - cy, ox - cx), pose: (m) => Mo.setWalk(m, sig, t) });
       }
     }
     // Everyone on the move. (Helpers with work to do bob now and then, to
@@ -4880,24 +4607,25 @@ export class Play {
         // Fetch: the walker (if it's not you) standing, the dog running for
         // the ball and back, and the ball.
         const q = this.fetchAt(m.fetch);
-        if (!me) model(I.person(m.x, m.y, m.head, t, COLORS.walker, { z: lift }), 0, 0.45);
+        if (!me) person(`m:${m.id}`, m.x, m.y, m.head, COLORS.walker, { z: lift });
         const o = Play.dogOrigin(q.dog.x, q.dog.y, q.dog.head);
-        model(I.dog(o.x, o.y, q.dog.head, t, q.dog.walking), 0, 0);
-        model(I.ball(q.ball.x, q.ball.y, q.ball.z), 0, 0);
+        dog(`dog:${m.id}`, o.x, o.y, q.dog.head, q.dog.walking);
+        add(q.ball.x, q.ball.y, { key: `ball:${m.id}`, sig: 'ball', make: () => Mo.ball(), z: q.ball.z || 0 }, 0, 0);
       } else if (m.kind === 'person' || m.kind === 'walker') {
-        const dog = m.kind === 'walker';
-        if (me || (dog && m.deliver)) model(I.dog(m.x, m.y, m.head, t, going), 0, 0);
-        else model(I.person(m.x, m.y, m.head, t, dog ? COLORS.walker : m.color, { walking: going || m.playing > 0, dog, z: lift }), 0, 0.45);
+        const walker = m.kind === 'walker';
+        if (me || (walker && m.deliver)) dog(`dog:${m.id}`, m.x, m.y, m.head, going);
+        else person(`m:${m.id}`, m.x, m.y, m.head, walker ? COLORS.walker : m.color, { walking: going || m.playing > 0, dog: walker, z: lift });
       } else if (this.ferry.car === m) {
-        // (Aboard the ferry: drawn on its deck.)
+        // (Aboard the ferry: put on its deck, with it.)
       } else if (!me || this.fp.away > 0.25) {
-        const v = I.vehicle(m.kind, m.x, m.y, m.head, t, m.color, lift + (m.z || 0), !!m.deliver && this.postie(m.deliver).open, !!m.urgent || !!m.flying, m.kind === 'bus' ? m.load : m.kind === 'digger' ? (m.pause > 0 && m.digging ? (Math.sin(t * 5) + 1) / 2 : 0) : m.cargo);
-        add(m.x, m.y, (a) => {
-          I.paint(g, view, v.parts, a);
-          if (m.urgent) this.beacon(view, m, (m.kind === 'police' ? 0.33 : 0.45) + lift + (m.z || 0));
-          if (m.kind === 'garbage' && m.load) sign(m.x, m.y, 0.75 + lift, '🗑️'.repeat(Math.min(3, m.load)));
-          if (m.kind === 'money' && m.load) sign(m.x, m.y, 0.72 + lift, '💰'.repeat(Math.min(3, m.load)));
-          if (m.kind === 'food' && m.load) sign(m.x, m.y, 0.75 + lift, '🥕');
+        const cargo = m.kind === 'bus' ? m.load : m.cargo;
+        const dig = m.kind === 'digger' && m.pause > 0 && m.digging ? (Math.sin(t * 5) + 1) / 2 : 0;
+        const z = lift + (m.z || 0);
+        const loads = { garbage: ['🗑️', 0.75], money: ['💰', 0.72], food: ['🥕', 0.75] }[m.kind];
+        add(m.x, m.y, {
+          key: `m:${m.id}`, sig: `${m.kind}${m.color}${cargo}`, make: () => Mo.vehicle(m.kind, m.color, cargo), z, h: m.head,
+          pose: vehicle(m, z, { lights: !!m.urgent || !!m.flying, open: !!m.deliver && this.postie(m.deliver).open, dig }),
+          over: loads && m.load ? () => sign(m.x, m.y, loads[1] + lift, m.kind === 'food' ? loads[0] : loads[0].repeat(Math.min(3, m.load))) : null,
         });
       }
       // The postal worker out of the van, round the back for the letter or
@@ -4910,25 +4638,19 @@ export class Play {
           const tk = d.t - k * d.gap;
           if (tk < 0 || tk >= d.total - (d.kids - 1) * d.gap) continue;
           const p = this.postie({ ...d, t: tk });
-          if (!p.hidden) model(I.person(p.x, p.y, p.head, t, k === 0 && d.color ? d.color : ['#4cc9f0', '#ff6b6b', '#06d6a0', '#ffd166'][k % 4], { walking: p.walking, kid: !d.grown, carry: d.kind === 'back' ? 'shop' : null, z: p.z + (d.base || 0) }));
+          if (!p.hidden) person(`d:${m.id}:${k}`, p.x, p.y, p.head, k === 0 && d.color ? d.color : ['#4cc9f0', '#ff6b6b', '#06d6a0', '#ffd166'][k % 4], { walking: p.walking, kid: !d.grown, carry: d.kind === 'back' ? 'shop' : null, z: p.z + (d.base || 0) }, null, 0.2);
         }
       } else if (m.deliver) {
         const p = this.postie(m.deliver);
         const postie = m.kind === 'mail';
         const police = m.kind === 'police';
-        if (!p.hidden) model(I.person(p.x, p.y, p.head, t, postie || police ? '#1d4e89' : m.deliver.color || COLORS[m.kind], { walking: p.walking, postie, police, carry: police ? null : p.carry, z: p.z }));
+        if (!p.hidden) person(`d:${m.id}`, p.x, p.y, p.head, postie || police ? '#1d4e89' : m.deliver.color || COLORS[m.kind], { walking: p.walking, postie, police, carry: police ? null : p.carry, z: p.z }, null, 0.2);
       }
     }
     // The robber: outside the shop (the 🦹 over them) till the police come;
     // then cuffed, walked to the car, and later into the jail.
     const rb = this.robberAt();
-    if (rb) {
-      const m = I.person(rb.x, rb.y, rb.head, t, '#212529', { walking: rb.walking, robber: true, cuffed: rb.cuffed, z: rb.z });
-      add(rb.x, rb.y, (a) => {
-        I.paint(g, view, m.parts, a);
-        if (!rb.cuffed) sign(rb.x, rb.y, 0.75, '🦹');
-      }, 0, 0.45);
-    }
+    if (rb) person('robber', rb.x, rb.y, rb.head, '#212529', { walking: rb.walking, robber: true, cuffed: rb.cuffed, z: rb.z }, rb.cuffed ? null : () => sign(rb.x, rb.y, 0.75, '🦹'));
     return list;
   }
 

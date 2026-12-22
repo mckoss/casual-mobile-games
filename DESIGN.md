@@ -530,12 +530,18 @@ pictures and a sound for every touch.
   on a crosswalk with a car; `steer.js` (driving yourself: the street or
   sidewalk on ahead, turning where asked, and which way to turn for the
   job -- tested by following the turn shown from everywhere to every door);
-  `iso.js` (the 3D: the cameras -- from above, and the driver's eye, in
-  perspective, cutting off what's behind it -- simple solids
-  -- boxes, roofs, drums, balls -- flat-shaded and drawn back to front, and
-  the town's things made of them), `draw.js` (the flat pictures that face
-  you: lights, walk signals, bubbles, arrows), `play.js` (the screen and
-  its camera).
+  the 3D, in three.js (Carnival's cut-down copy): `view.js` (the two
+  cameras as maths -- from above, and the driver's eye -- so taps and the
+  signs drawn over the town line up with it), `models.js` (the houses,
+  buildings, vehicles, people and trees, with real materials: siding, brick,
+  shingles, glossy clear-coated car paint, glass, all drawn as textures in
+  code), `scene.js` (the renderer: sun or moon with shadows, the sky in
+  the paint and glass, the ground drawn once and laid on the town, at
+  night lit windows, lamp pools and headlights, a pool of the town's
+  things made once and moved each frame); `draw.js` (the flat pictures
+  that face you: lights, walk signals, bubbles, arrows), `play.js` (the
+  screen and its camera). The hub card is a picture of the game
+  (`card.webp`), so the hub never loads three.js.
 
 ## The Chopping Game
 

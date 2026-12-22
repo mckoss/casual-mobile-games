@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const LIBS = [
-  { game: 'carnival', also: ['water'], ns: 'THREE', pkg: 'three', version: '0.187.0', out: 'three.js' }, // (Water Lab uses carnival's)
+  { game: 'carnival', also: ['water', 'benji'], ns: 'THREE', pkg: 'three', version: '0.187.0', out: 'three.js' }, // (Water Lab and Benji's Town use carnival's)
   { game: 'carnival', ns: 'CANNON', pkg: 'cannon-es', version: '0.20.0', out: 'cannon.js' },
   { game: 'mad-fish', ns: 'PL', pkg: 'planck', version: '1.4.2', out: 'planck.js' },
 ];
