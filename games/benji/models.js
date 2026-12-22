@@ -21,7 +21,7 @@ function texture(key, size, draw, { repeat = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = 16; // (three.js holds it to what the phone has)
   textures.set(key, t);
   return t;
 }
@@ -30,7 +30,7 @@ function bumpOf(t) {
   if (t.userData.bump) return t.userData.bump;
   const b = new THREE.CanvasTexture(t.image);
   b.wrapS = b.wrapT = THREE.RepeatWrapping;
-  b.anisotropy = 4;
+  b.anisotropy = 16;
   t.userData.bump = b;
   return b;
 }

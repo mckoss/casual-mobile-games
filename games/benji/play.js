@@ -3584,15 +3584,15 @@ export class Play {
     const IS = ISLAND;
     S.ground([
       {
-        box: [-E, -E, SIZE + E, SIZE + E], z: 0, px: 2048, slab: true,
+        box: [-E, -E, SIZE + E, SIZE + E], z: 0, px: 4096, slab: true,
         draw: (g, plan) => {
           g.fillStyle = '#8fd16a';
           g.fillRect(0, 0, g.canvas.width, g.canvas.height);
           this.groundPlan(g, plan);
         },
       },
-      { box: [IS.x - IS.r - 0.1, IS.y - IS.r - 0.1, IS.x + IS.r + 0.1, IS.y + IS.r + 0.1], z: -0.03, px: 1024, draw: (g, plan) => this.drawAway(g, plan) },
-      { box: [SIZE + E, 3.4, RUNWAY.x1 + 0.8, 7.6], z: -0.002, px: 1024, slab: true, draw: (g, plan) => this.drawAway(g, plan) },
+      { box: [IS.x - IS.r - 0.1, IS.y - IS.r - 0.1, IS.x + IS.r + 0.1, IS.y + IS.r + 0.1], z: -0.03, px: 2048, draw: (g, plan) => this.drawAway(g, plan) },
+      { box: [SIZE + E, 3.4, RUNWAY.x1 + 0.8, 7.6], z: -0.002, px: 2048, slab: true, draw: (g, plan) => this.drawAway(g, plan) },
     ], (x0, y0, ppt) => new Plan(x0, y0, ppt));
     S.scenery(() => {
       const trees = [];
