@@ -487,7 +487,12 @@ pictures and a sound for every touch.
   and ◀ ▲ ▶ choose where the way next divides, the little arrows along
   the sidewalk going the way you chose. At the end of a street (the edge of town) you go
   round the turning circle by yourself, and it's said ("Turn around!") -- no reverse
-  gear to get stuck in; the arrows fade till there's a corner ahead. At
+  gear to get stuck in; the arrows fade till there's a corner ahead.
+  Round it, the driver looks where the road goes (`roadAhead`): a little
+  way on round the curve and then out down the street (not a step behind
+  the car, at the houses on the outside of it); back in the lane, straight
+  down the street, even with the car still a little askew stopped at the
+  light just after. At
   each job you stop: the arrows and the gas fade while it's done (off the
   gas -- press it again to go on). A finger dragged across the windshield looks round
   (the view follows the finger, like a panorama); let go and a moment

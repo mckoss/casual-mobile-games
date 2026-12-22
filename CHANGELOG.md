@@ -6,6 +6,12 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.153.2
+- Benji's Town: driving round a turning circle, the view from the
+  driver's seat looks where the road goes -- on round the curve, then
+  straight down the street -- instead of lagging off to the side (and
+  staying a little off to the left, stopped at the light after).
+
 ## 1.153.1
 - The music (the carnival's calliope, Mad Fish's hornpipe, the lift's
   bossa nova) plays smoothly however long you play: no more stuttering

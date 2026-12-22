@@ -2935,7 +2935,7 @@ export class Play {
     if (crossing) {
       const b = this.walk.nodes[h.path[0]];
       ahead = Math.atan2(b.y - h.y, b.x - h.x);
-    }
+    } else if (h.kind !== 'walker') ahead = this.roadAhead(h);
     f.zoom = (f.zoom || 1) + ((crossing ? 1.4 : 1) - (f.zoom || 1)) * Math.min(1, dt * 3);
     const d = ahead - f.head;
     const turnRate = Math.atan2(Math.sin(d), Math.cos(d));
@@ -2978,6 +2978,26 @@ export class Play {
     if (f.ride || f.h.ferry || f.h.isle) return;
     if (f.h.kind === 'walker') this.planWalk(f, f.h);
     else this.planDrive(f, f.h);
+  }
+
+  // Where the driver looks: where the road goes. Round a turning circle,
+  // on ahead round the curve (not a step behind the car, into the houses
+  // on the outside of it); out of it and back in the lane, straight down
+  // the street -- the car may still be a little askew, stopped at the
+  // light just after (it straightens out as it goes on).
+  roadAhead(h) {
+    if (h.round) {
+      // (A point a little way on round it -- or, nearly out, on down the
+      // street after.)
+      const { pts, i } = h.round;
+      const last = pts[pts.length - 1];
+      const out = { x: last.x - h.dir.x, y: last.y - h.dir.y };
+      const q = [...pts.slice(i), out].find((r) => Math.hypot(r.x - h.x, r.y - h.y) > 0.7) || out;
+      return Math.atan2(q.y - h.y, q.x - h.x);
+    }
+    const along = Math.atan2(h.dir.y, h.dir.x);
+    const off = Math.atan2(Math.sin(h.head - along), Math.cos(h.head - along));
+    return Math.abs(off) < 0.35 && !isJunction(h.tile.x, h.tile.y) ? along : h.head;
   }
 
   // Driving: the street on ahead from where you are (or the tile you're
