@@ -191,15 +191,23 @@ export class Scene3D {
     const now = performance.now();
     const dt = this.at ? Math.min(250, now - this.at) : 16;
     this.at = now;
-    this.ms = this.ms ? this.ms + (dt - this.ms) * 0.1 : dt;
-    // (Not the first two seconds: making everything, at the start, is slow.)
-    this.held = (this.held ?? -2000) + dt;
-    if (this.held < 1000) return;
+    // (The middle of the last 30: one slow frame now and then -- a hiccup --
+    // changes nothing.)
+    const last = (this.last ||= []);
+    last.push(dt);
+    if (last.length > 30) last.shift();
+    this.ms = [...last].sort((a, b) => a - b)[last.length >> 1];
+    // (Not the first second: making everything, at the start, is slow.
+    // Then every half a second -- and far too slow, down as many steps as
+    // it'll take, at once.)
+    this.held = (this.held ?? -1000) + dt;
+    if (this.held < 500) return;
     const q = this.quality;
-    if (this.ms > 36 && q < 5) this.quality++;
+    if (this.ms > 36 && q < 5) this.quality = Math.min(5, q + Math.max(1, Math.round(Math.log2(this.ms / 36) * 2)));
     else if (this.ms < 22 && q > 0 && this.held > 4000 && !(this.downs > 2)) this.quality--;
     else return;
     if (this.quality > q) this.downs = (this.downs || 0) + 1;
+    last.length = 0; // (a fresh start at the new step)
     this.held = 0;
     this.fit();
   }
