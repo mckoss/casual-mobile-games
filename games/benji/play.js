@@ -1738,9 +1738,12 @@ export class Play {
       // A helper's button, over it: off it goes on its next job.
       // (Where it is now, or where it was drawn a moment ago -- it may be
       // moving, the camera going: a finger on it as it was is on it.)
-      const now = performance.now();
-      const seen = (this.goSeen || []).filter((q) => now - q.at < 600).flatMap((q) => q.list).filter((b) => this.ready(b.h));
-      const go = [...this.goButtons(), ...seen].find((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
+      const seen = this.recentGo().flatMap((q) => q.list).filter((b) => this.ready(b.h));
+      const nearGo = (list) => {
+        const hit = list.filter((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
+        return hit.sort((a, b) => Math.hypot(a.x - sx, a.y - sy) - Math.hypot(b.x - sx, b.y - sy))[0];
+      };
+      const go = nearGo(this.goButtons()) || nearGo(seen);
       if (go) {
         this.start(go.h);
         return;
@@ -2555,6 +2558,15 @@ export class Play {
       }
       return b;
     }).filter(Boolean);
+  }
+
+  // Where the helpers' buttons were drawn lately: the last six frames, and
+  // any in the last 0.6 s. (In frames as well as time: on a slow phone, a
+  // frame can take a quarter of a second.)
+  recentGo() {
+    const now = performance.now();
+    const all = this.goSeen || [];
+    return all.filter((q, i) => i >= all.length - 6 || now - q.at < 600);
   }
 
   // ------------------------------------------------------------- fetch
@@ -4098,8 +4110,7 @@ export class Play {
   drawGo() {
     const { g } = this;
     const list = this.goButtons();
-    const now = performance.now();
-    this.goSeen = [...(this.goSeen || []).filter((q) => now - q.at < 600), { at: now, list: list.map(({ h, x, y, r }) => ({ h, x, y, r })) }];
+    this.goSeen = [...this.recentGo(), { at: performance.now(), list: list.map(({ h, x, y, r }) => ({ h, x, y, r })) }];
     for (const b of list) {
       // (The one just suggested: bouncing, with a glowing ring.)
       const hinted = this.hint?.h === b.h;
