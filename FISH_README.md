@@ -112,7 +112,8 @@ a first foothold.
 ## The line
 
 What a level *should* score (`target` in the tool): a straight line from
-18 at level 1 to 59 at level 30 -- about a point and a half a level --
+18 at level 1, up 1.4 a level (so adding levels at the end moves no other
+level's target) --
 with a dip of 6 on any level that brings something new: a fish with a new
 trick (School on 4, Zip on 6, Dive on 8, Puff on 9) or a new thing in the
 harbour with a tip (props 12, the sea wall 14, casting 16, ladders 17,
@@ -121,6 +122,11 @@ boats in slings 27). On those levels the player is learning
 what to do; doing it should be easy once they've seen it.
 
 ## Where the levels stand
+
+*(This table is from before 1.148.0: thirty levels, measured with the
+older scorer. 1.148.0 added six levels -- 30 to 35, before The Grand
+Harbour -- and the scorer that measures the useful angles and sweeps every
+fish's aims; the levels were retuned with it, and a fresh table follows.)*
 
 *Before* is the difficulty when the levels were first measured (1.132.0);
 **Now** is after tuning. A star marks a level with something new (its
