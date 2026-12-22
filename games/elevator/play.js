@@ -8,6 +8,8 @@ import { drawSprite, lookOf, WALK_FRAMES } from './sprites.js';
 import { Cat } from './cat.js';
 import { pace, dueIn, idle } from './pace.js';
 import { cityscape, drawCity } from './city.js';
+import { Scene3D } from './scene.js';
+import { build, sync, unit } from './building3d.js';
 
 const BOARD_WALK = 0.9; // seconds to step from the floor into a lift
 
@@ -406,6 +408,13 @@ class Tower {
   draw(time) {
     const { ctx, W, H, rowH, B } = this;
     const street = this.rowY(B.ground) + rowH;
+    if (!this.play.flat) {
+      // In 3D (scene.js draws the building, its people and its lifts): over
+      // it, just the floor numbers, the call buttons, the lifts' targets.
+      for (let f = 0; f < B.floors; f++) this.drawFloor(f, time);
+      for (let i = 0; i < this.sim.cars.length; i++) this.drawShaft(i, time);
+      return;
+    }
     // The ground, cut away to show the garage.
     ctx.fillStyle = '#6b5641';
     ctx.fillRect(0, street, W, H - street);
@@ -620,37 +629,42 @@ class Tower {
     const { ctx, rowH, sim, B } = this;
     const { ground: GROUND, restaurant: RESTAURANT, gym: GYM, roof: ROOF } = B;
     const y = this.rowY(f);
-    if (f % 2 && f !== ROOF) {
+    const flat = this.play.flat;
+    if (flat && f % 2 && f !== ROOF) {
       ctx.fillStyle = 'rgba(120,90,40,0.05)';
       ctx.fillRect(this.x0, y, this.panelX - this.x0, rowH);
     }
     // What kind of floor: parking, the lobby, the restaurant, the health club.
     const home = B.kinds[f] === 'home';
     const tint = f < GROUND ? '#a3a6aa' : f === GROUND ? 'rgba(220,170,60,0.22)' : f === RESTAURANT ? 'rgba(200,70,50,0.13)' : f === GYM ? 'rgba(40,170,160,0.14)' : home ? 'rgba(110,100,200,0.1)' : null;
-    if (tint) {
+    if (tint && flat) {
       ctx.fillStyle = tint;
       ctx.fillRect(this.x0, y, this.panelX - this.x0, rowH);
     }
     const name = f < GROUND ? 'PARKING' : f === GROUND ? 'LOBBY' : f === RESTAURANT ? 'RESTAURANT' : f === GYM ? 'HEALTH CLUB' : f === ROOF ? 'HELIPAD' : '';
     if (name) {
-      ctx.font = `800 ${clamp(rowH * 0.32, 8, 13)}px system-ui, sans-serif`;
+      ctx.font = `800 ${flat ? clamp(rowH * 0.32, 8, 13) : clamp(rowH * 0.22, 7, 11)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = f < GROUND ? 'rgba(255,255,255,0.55)' : 'rgba(90,70,40,0.35)';
-      const room = this.panelX - (this.doorX + this.spriteW + 44) - 4;
       ctx.save();
+      if (!flat) {
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 3;
+      }
+      ctx.fillStyle = !flat ? 'rgba(255,255,255,0.85)' : f < GROUND ? 'rgba(255,255,255,0.55)' : 'rgba(90,70,40,0.35)';
+      const room = this.panelX - (this.doorX + this.spriteW + 44) - 4;
       const tw = ctx.measureText(name).width;
       const cxName = (this.doorX + this.spriteW + 44 + this.panelX) / 2;
       if (tw > room) {
-        ctx.translate(cxName, y + rowH * 0.3);
+        ctx.translate(cxName, y + rowH * (flat ? 0.3 : 0.15));
         ctx.scale(room / tw, 1);
         ctx.fillText(name, 0, 0);
-      } else ctx.fillText(name, cxName, y + rowH * 0.3);
+      } else ctx.fillText(name, cxName, y + rowH * (flat ? 0.3 : 0.15));
       ctx.restore();
     }
-    if (f === RESTAURANT) this.drawTables(y);
-    if (f === GYM) this.drawWeights(y);
-    if (f !== ROOF) {
+    if (flat && f === RESTAURANT) this.drawTables(y);
+    if (flat && f === GYM) this.drawWeights(y);
+    if (flat && f !== ROOF) {
       ctx.fillStyle = '#b7a684';
       ctx.fillRect(this.x0, y + rowH - 2, this.x1 - this.x0, 2);
     }
@@ -659,12 +673,21 @@ class Tower {
     ctx.font = `800 ${fs}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#5b4a2e';
+    if (!flat) {
+      // (On a dark disc, to stand out against the room behind.)
+      ctx.fillStyle = 'rgba(40,32,20,0.72)';
+      ctx.beginPath();
+      ctx.arc(this.x0 + this.labelW / 2, y + rowH / 2, fs * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = flat ? '#5b4a2e' : '#fff';
     ctx.fillText(floorName(B, f), this.x0 + this.labelW / 2, y + rowH / 2);
     // Where they come from: a door (glass onto the street in the lobby), or
     // in the garage, their parked car.
     const dw = this.spriteW + 4;
-    if (f < GROUND) {
+    if (!flat) {
+      // (The doors are in 3D.)
+    } else if (f < GROUND) {
       // The way in from the ramp.
       ctx.fillStyle = '#3d3d42';
       ctx.fillRect(this.x0, y + rowH * 0.25, 4, rowH * 0.75 - 2);
@@ -681,7 +704,13 @@ class Tower {
       const bx = this.doorX + dw + 3;
       const by = y + rowH / 2;
       const s2 = clamp(rowH * 0.12, 2, 5);
-      ctx.fillStyle = n ? '#5b4a2e' : 'rgba(91,74,46,0.3)';
+      if (!flat) {
+        ctx.fillStyle = 'rgba(40,32,20,0.6)';
+        ctx.beginPath();
+        ctx.roundRect(bx - 2, by - s2 * 2.4, s2 * 2.6 + 4 + ctx.measureText(String(n)).width + fs * 0.7, s2 * 4.4, 4);
+        ctx.fill();
+      }
+      ctx.fillStyle = !flat ? (n ? '#fff' : 'rgba(255,255,255,0.5)') : n ? '#5b4a2e' : 'rgba(91,74,46,0.3)';
       ctx.beginPath();
       ctx.arc(bx + s2, by - s2 * 1.2, s2 * 0.8, 0, Math.PI * 2);
       ctx.fill();
@@ -698,8 +727,10 @@ class Tower {
     const down = w.some((p) => p.to < f);
     const px = this.panelX;
     const pw = this.panelW;
-    ctx.fillStyle = '#c9a54b';
-    ctx.fillRect(px, y + rowH * 0.18, pw, rowH * 0.62);
+    if (flat) {
+      ctx.fillStyle = '#c9a54b';
+      ctx.fillRect(px, y + rowH * 0.18, pw, rowH * 0.62);
+    }
     // Lit green for up, red for down.
     const button = (on, cy, dir) => {
       const r = pw * 0.3;
@@ -730,7 +761,7 @@ class Tower {
       if (v.floor !== f || v.hidden || v.mode === 'board' || v.mode === 'out') continue;
       const pressing = v.pressT !== undefined && sim.t - v.pressT < 0.5 && (v.mode === 'wait' || v.mode === 'board');
       const pose = pressing ? 'press' : v.moving ? WALK_FRAMES[Math.floor(time * 10 + v.id) % 5] : 'stand';
-      drawSprite(this.ctx, v.look, v.x, base, this.px, pose, v.mode === 'wait' && !v.moving ? 1 : v.dir);
+      if (flat) drawSprite(this.ctx, v.look, v.x, base, this.px, pose, v.mode === 'wait' && !v.moving ? 1 : v.dir);
       // Getting impatient.
       if (v.mode === 'wait' && v.since !== undefined) {
         const waited = sim.t - v.since;
@@ -802,11 +833,14 @@ class Tower {
     const x = this.shaftX[i];
     const w = this.shaftW;
     const car = sim.cars[i];
-    ctx.fillStyle = '#3b3f4a';
-    ctx.fillRect(x, this.top - 2, w, rowH * this.B.floors + 2);
+    const flat = this.play.flat;
+    if (flat) {
+      ctx.fillStyle = '#3b3f4a';
+      ctx.fillRect(x, this.top - 2, w, rowH * this.B.floors + 2);
+    }
     // Who's in this lift (once they've stepped in), each in their place.
     const aboard = car.riders.map((p, k) => [p, k]).filter(([p]) => this.people.get(p.id)?.mode !== 'board');
-    for (let f = 0; f < this.B.floors; f++) {
+    if (flat) for (let f = 0; f < this.B.floors; f++) {
       const y = this.rowY(f);
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';
       ctx.lineWidth = 1;
@@ -853,27 +887,31 @@ class Tower {
     const cx = x + 4;
     const ch = rowH - 3;
     const full = car.riders.length >= CAPACITY;
-    ctx.fillStyle = '#d9dde4';
-    ctx.fillRect(cx, cy + 1, cw, ch);
-    ctx.fillStyle = '#fff3cf';
-    ctx.fillRect(cx + 2, cy + 3, cw - 4, ch - 4);
     const mini = this.px;
-    for (const [p, k] of aboard) drawSprite(ctx, p.look, this.riderX(i, k), cy + ch - 1, mini, 'stand');
-    this.cat?.drawInCar(i, cx, cy, cw, ch);
     const half = (cw - 4) / 2;
     const open = half * car.open;
-    ctx.fillStyle = 'rgba(150,165,185,0.35)';
-    ctx.fillRect(cx + 2, cy + 3, half - open, ch - 4);
-    ctx.fillRect(cx + 2 + half + open, cy + 3, half - open, ch - 4);
+    if (flat) {
+      ctx.fillStyle = '#d9dde4';
+      ctx.fillRect(cx, cy + 1, cw, ch);
+      ctx.fillStyle = '#fff3cf';
+      ctx.fillRect(cx + 2, cy + 3, cw - 4, ch - 4);
+      for (const [p, k] of aboard) drawSprite(ctx, p.look, this.riderX(i, k), cy + ch - 1, mini, 'stand');
+      this.cat?.drawInCar(i, cx, cy, cw, ch);
+      ctx.fillStyle = 'rgba(150,165,185,0.35)';
+      ctx.fillRect(cx + 2, cy + 3, half - open, ch - 4);
+      ctx.fillRect(cx + 2 + half + open, cy + 3, half - open, ch - 4);
+    }
     ctx.strokeStyle = 'rgba(110,120,140,0.9)';
     ctx.lineWidth = 1;
-    if (half - open > 1) {
+    if (flat && half - open > 1) {
       ctx.strokeRect(cx + 2.5, cy + 3.5, half - open - 1, ch - 5);
       ctx.strokeRect(cx + 2.5 + half + open, cy + 3.5, half - open - 1, ch - 5);
     }
-    ctx.strokeStyle = full ? '#e5383b' : '#6b7383';
-    ctx.lineWidth = full ? 2 : 1;
-    ctx.strokeRect(cx + 0.5, cy + 1.5, cw - 1, ch - 1);
+    if (flat || full) {
+      ctx.strokeStyle = full ? '#e5383b' : '#6b7383';
+      ctx.lineWidth = full ? 2 : 1;
+      ctx.strokeRect(cx + 0.5, cy + 1.5, cw - 1, ch - 1);
+    }
     // Going up or down; full.
     ctx.font = `900 ${clamp(rowH * 0.3, 8, 11)}px system-ui, sans-serif`;
     ctx.textBaseline = 'top';
@@ -940,6 +978,10 @@ export class Play {
     this.timeScale = 1;
     this.paused = true;
     this.hud = 34;
+    // The building in 3D, under the canvas (or, with no WebGL, drawn flat
+    // on it, as it was).
+    this.scene = new Scene3D(canvas);
+    this.flat = !!this.scene.off;
     this.reset(spec);
     this.resize();
     this.last = performance.now();
@@ -961,6 +1003,7 @@ export class Play {
 
   destroy() {
     cancelAnimationFrame(this.raf);
+    this.scene.dispose();
   }
 
   // Start (or restart) the level; with `autopilot` (the dispatcher's way for
@@ -996,12 +1039,30 @@ export class Play {
     this.dpr = dpr;
     this.canvas.width = Math.round(this.W * dpr);
     this.canvas.height = Math.round(this.H * dpr);
+    this.scene.resize(this.W, this.H, dpr);
     this.layout();
   }
 
   // Two towers side by side if there's room for their lifts (each wide
   // enough for a full load); otherwise (a phone) one above the other.
   layout() {
+    this.place();
+    this.build3d();
+  }
+
+  // The towers' buildings in 3D, from where they've been laid out.
+  build3d() {
+    if (this.flat) return;
+    this.towers.forEach((t, k) => {
+      t.S = unit(t.px);
+      this.scene.still(k, t.ox, t.oy, t.S, (g) => (t.slots = build(t, g)));
+    });
+    // (Any tower no longer there -- a level with fewer -- cleared.)
+    for (let k = this.towers.length; k < this.scene.groups.length; k++) this.scene.groups[k] && this.scene.still(k, -9999, 0, 1, () => {});
+    this.scene.warm();
+  }
+
+  place() {
     const n = this.towers.length;
     const side = n === 1 || this.W / n >= 2 * (liftWidth(1) + 6) + 110;
     this.towers.forEach((t, k) =>
@@ -1010,7 +1071,9 @@ export class Play {
     // middle; the rest of the street is the city's.
     this.city = [];
     if (!side) return;
-    const want = this.towers.map((t) => t.W - Math.max(0, t.spare()));
+    // (In 3D, up to a good deal wider than that: more room in each room
+    // for desks, tables, the gym's machines and the people at them.)
+    const want = this.towers.map((t) => Math.min(t.W, (t.W - Math.max(0, t.spare())) * (this.flat ? 1 : 1.7)));
     const total = want.reduce((a, b) => a + b, 0);
     if (this.W - total < 60) return;
     let x = (this.W - total) / 2;
@@ -1076,15 +1139,32 @@ export class Play {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const mins = this.mins;
-    this.drawSky(mins, time);
-    drawCity(ctx, this.city, mins, time);
+    if (this.flat) {
+      this.drawSky(ctx, mins, time);
+      drawCity(ctx, this.city, mins, time);
+    } else {
+      // The sky and the city behind, on their own canvas; the building in
+      // 3D over them, lit for the time of day; this canvas clear for what's
+      // drawn over it.
+      const sky = this.scene.sky;
+      this.drawSky(sky, mins, time);
+      drawCity(sky, this.city, mins, time);
+      this.drawNight(sky, mins);
+      ctx.clearRect(0, 0, this.W, this.H);
+      const u = (mins - 405) / (1160 - 405);
+      const sun = clamp(Math.sin(Math.PI * clamp(u, 0, 1)), 0, 1);
+      this.scene.light({ sun: u > 0 && u < 1 ? 0.35 + 0.65 * sun : 0.1, warm: 1 - sun, night: clamp((mins - 1140) / 50, 0, 1) });
+      this.scene.begin();
+      this.towers.forEach((t, k) => sync(t, k, this.scene, time));
+      this.scene.render();
+    }
     for (const t of this.towers) {
       ctx.save();
       ctx.translate(t.ox, t.oy);
       t.draw(time);
       ctx.restore();
     }
-    this.drawNight(mins);
+    if (this.flat) this.drawNight(ctx, mins);
     this.drawHud();
     this.drawBanner();
   }
@@ -1092,8 +1172,8 @@ export class Play {
   // The sky through the day: dawn pink, day blue, golden hour, an orange
   // sunset, then night (if you're still at it); the sun rising in the east
   // (left), high at noon, setting in the west; stars after dark.
-  drawSky(mins, time) {
-    const { ctx, W, H } = this;
+  drawSky(ctx, mins, time) {
+    const { W, H } = this;
     const at = (keys) => {
       let k = 0;
       while (k < keys.length - 2 && mins > keys[k + 1][0]) k++;
@@ -1144,10 +1224,10 @@ export class Play {
   }
 
   // After sunset, everything outside dims (the lit floors still show).
-  drawNight(mins) {
+  drawNight(ctx, mins) {
     const dark = clamp((mins - 1140) / 50, 0, 1);
     if (!dark) return;
-    const { ctx, W, H } = this;
+    const { W, H } = this;
     ctx.fillStyle = `rgba(10,14,40,${0.3 * dark})`;
     ctx.fillRect(0, 0, W, H);
   }

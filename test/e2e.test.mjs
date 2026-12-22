@@ -3417,7 +3417,8 @@ test('elevator operator: tap a shaft to send a lift, deliver everyone, scored ag
     await page.waitForFunction(() => window.__elevator && !window.__elevator.paused);
 
     // The first day has one lift. Tap its shaft at the 5th floor: that's where it goes.
-    const box = await page.locator('canvas').boundingBox();
+    // (The game's own canvas: the building in 3D and the sky are under it.)
+    const box = await page.locator('.stage canvas').last().boundingBox();
     const at = await page.evaluate(() => {
       const t = window.__elevator.towers[0];
       return { x: t.ox + t.shaftX[0] + t.shaftW / 2, y: t.rowY(5) + t.rowH / 2, lifts: t.sim.cars.length };
