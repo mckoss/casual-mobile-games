@@ -6,6 +6,25 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.148.0
+- Mad Fish has six new levels, 36 in all: The Lift (a crane with its
+  operator lifts a basket of fishermen up to a tower and back),
+  Lighthouse Point, The Stone Quay, Over the Wall, Swing Shift and Storm
+  Harbour.
+- Mad Fish level tiles show a picture of each level.
+- A lighthouse with a sweeping beam, out on its rock, and a rock in front
+  of The Lookout: nothing gets through them, so lob over.
+- Stone cracks on the first hit and breaks on the second; the puffer puffs
+  up half as big again, not double; a crane's block never breaks, it only
+  swings.
+- Kids' voices: "Oh no, wrong way!", "A little stronger!", a sad trombone
+  when you lose, and on a win each fish left over cheers in its own voice,
+  bouncing as it does (deep for the anglerfish and puffer, high for the
+  zip and the school).
+- The captain's "Oy!" rises in distress; after three tries a level offers
+  "Skip level"; on a phone Mad Fish stays in landscape.
+- Many levels retuned so the game gets harder more steadily.
+
 ## 1.147.0
 - Color Me's magic crayon reaches: a finger down on the paper, a line or
   just off the picture colours the nearest part still to colour, if it's
