@@ -54,6 +54,8 @@ function histogram(yours, theirs) {
 const isPhone = () => Math.min(screen.width, screen.height) < 600;
 
 export function mount(root, ctx, sub) {
+  // (The lift music, made ready ahead -- recorded, to loop.)
+  if (ctx.load('music', true)) ctx.prepareMusic?.('muzak');
   const progress = loadProgress(ctx);
   let play = null;
   let cleanup = [];

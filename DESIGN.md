@@ -32,6 +32,16 @@ README says what the games are; this says how they're meant to play.
   playback, so the ring/silent switch doesn't silence it -- Web Audio is
   otherwise "ambient"), and comes back on when the app does (iOS leaves
   it "interrupted" after the phone's locked or the app's put away).
+  Background music (the lift's bossa nova, the calliope, the hornpipe) is
+  synthesised too, but not as it plays: each tune, once round, is played
+  into a recording when the game opens (`musicLoop`, an offline audio
+  context; a second or so, mostly off the page's thread) and that's
+  looped -- what's still ringing at the end of the recording added back
+  in at its start, so the join can't be heard. Playing a recording is
+  the audio system's own work, so a busy page (a 3D round, the physics,
+  a pause to tidy up memory) can't hold the notes up. (Made note by note
+  as it went, a little way ahead, the music stuttered on a phone after a
+  few rounds of Carnival Shoot-Out.)
 - **Phone first.** Every game plays with one thumb on a phone, upright
   unless the game needs the width (Breakout plays either way); tablets get
   the extra room used well, not just stretched.

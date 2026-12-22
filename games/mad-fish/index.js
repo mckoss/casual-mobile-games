@@ -55,6 +55,8 @@ function thumbnail(L, Yard, D) {
 LEVELS.forEach((d, i) => d.fish.forEach((k) => (FIRST[k] ??= i + 1)));
 
 export function mount(root, ctx, sub) {
+  // (The hornpipe, made ready ahead -- recorded, to loop.)
+  if (ctx.load('music', true)) ctx.prepareMusic?.('hornpipe');
   const progress = loadProgress(ctx);
   for (const url of [...Object.values(CRIES), ...Object.values(VOICES)]) ctx.loadClip?.(url); // (ahead, so none is late)
   let play = null;

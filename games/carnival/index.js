@@ -17,6 +17,8 @@ export function mount(root, ctx, sub) {
   let shown = 0; // (which screen is up: a round starting late is dropped)
   // Each round's scoreboard (model.js record): { [n]: { runs, hits } }.
   const boards = ctx.load('scores', {});
+  // (The calliope, made ready while you choose a round.)
+  if (ctx.load('music', true)) ctx.prepareMusic?.('calliope');
   const best = (n) => boards[n]?.runs[0];
 
   function teardown() {

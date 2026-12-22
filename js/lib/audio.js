@@ -1180,53 +1180,93 @@ function hornpipeStep(out, step, at, e) {
   if (inBar === 2 || inBar === 6) musicNoise(out, at, 0.12, 0.03, 5500);
 }
 
+// (steps: eighths to go round once -- after that the tune repeats exactly.)
 const TUNES = {
-  muzak: { bpm: MUZAK.bpm, swing: 0.12, step: muzakStep },
-  calliope: { bpm: CALLIOPE.bpm, swing: 0, step: calliopeStep },
-  hornpipe: { bpm: HORNPIPE.bpm, swing: 0.18, step: hornpipeStep },
+  muzak: { bpm: MUZAK.bpm, swing: 0.12, step: muzakStep, steps: 64 },
+  calliope: { bpm: CALLIOPE.bpm, swing: 0, step: calliopeStep, steps: 96 },
+  hornpipe: { bpm: HORNPIPE.bpm, swing: 0.18, step: hornpipeStep, steps: 128 },
 };
+
+// Background music: the tune, once round, played into a recording (the
+// first time it's wanted) and then that looped. Playing a recording is the
+// audio system's own work, off the page's thread: a busy page -- a 3D round
+// with the physics, a pause to tidy up memory -- can't hold up the notes.
+// (They used to be made as they went, a little way ahead, by the page: on a
+// phone, after a while, the music stuttered.)
+const loops = new Map(); // name -> Promise<AudioBuffer | null>
+const LOOP_RATE = 32000;
+const TAIL = 2; // seconds for the last notes to die away (wrapped round to the start)
+
+export function musicLoop(name) {
+  if (!ac || !TUNES[name]) return Promise.resolve(null);
+  if (!loops.has(name)) {
+    const tune = TUNES[name];
+    const e = 60 / tune.bpm / 2;
+    const n = Math.round(tune.steps * e * LOOP_RATE);
+    const p = record(name, tune.steps, n + TAIL * LOOP_RATE, LOOP_RATE).then((buf) => {
+      // (What rings on past the end belongs at the start, the next time round.)
+      const d = buf.getChannelData(0);
+      for (let i = n; i < d.length; i++) d[i - n] += d[i];
+      const one = ac.createBuffer(1, n, LOOP_RATE);
+      one.copyToChannel(d.subarray(0, n), 0);
+      return one;
+    }).catch(() => {
+      loops.delete(name);
+      return null;
+    });
+    loops.set(name, p);
+  }
+  return loops.get(name);
+}
 
 export function startMusic(name = 'muzak', vol = 0.5) {
   if (!ac || !getSetting('sound') || music) return;
-  const tune = TUNES[name] || TUNES.muzak;
+  if (!TUNES[name]) name = 'muzak';
   const out = ac.createGain();
-  out.gain.setValueAtTime(0.0001, ac.currentTime);
-  out.gain.linearRampToValueAtTime(vol, ac.currentTime + 1.5);
+  out.gain.value = 0;
   out.connect(master);
-  const e = 60 / tune.bpm / 2; // an eighth note, s
-  const swing = e * tune.swing; // the off-beats lean back a little
-  let step = 0;
-  let next = ac.currentTime + 0.1;
-  const tick = () => {
-    while (next < ac.currentTime + 0.4) {
-      tune.step(out, step, next + (step % 2 ? swing : 0), e);
-      step++;
-      next += e;
-    }
-  };
-  tick();
-  music = { name, out, timer: setInterval(tick, 100) };
+  const m = (music = { name, out, src: null });
+  musicLoop(name).then((buf) => {
+    if (music !== m || !buf) return;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(out);
+    const t = ac.currentTime + 0.05;
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(vol, t + 1.5);
+    src.start(t);
+    m.src = src;
+  });
 }
 
 export function stopMusic() {
   if (!music) return;
-  const { out, timer } = music;
-  clearInterval(timer);
+  const { out, src } = music;
   const t = ac.currentTime;
   out.gain.cancelScheduledValues(t);
   out.gain.setValueAtTime(out.gain.value, t);
   out.gain.linearRampToValueAtTime(0, t + 0.4);
-  setTimeout(() => out.disconnect(), 3000);
+  src?.stop(t + 0.5);
+  setTimeout(() => out.disconnect(), 1000);
   music = null;
 }
+
+// (musicLoop: the recording, for the tests too.)
 
 // A few seconds of a tune played into a recording (for the tests, and for
 // hearing a change): an AudioBuffer.
 export function renderMusic(name, secs = 3, rate = 22050) {
+  const tune = TUNES[name];
+  return record(name, Math.ceil(secs / (60 / tune.bpm / 2)) + 1, Math.round(secs * rate), rate);
+}
+
+// A tune's first `steps` eighths, into a recording `length` samples long.
+function record(name, steps, length, rate) {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const tune = TUNES[name];
   const saved = [ac, master, noise];
-  const off = new Offline(1, Math.round(secs * rate), rate);
+  const off = new Offline(1, length, rate);
   try {
     ac = off;
     master = off.createGain();
@@ -1236,7 +1276,7 @@ export function renderMusic(name, secs = 3, rate = 22050) {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const e = 60 / tune.bpm / 2;
-    for (let step = 0, at = 0.05; at < secs; step++, at += e) tune.step(master, step, at + (step % 2 ? e * tune.swing : 0), e);
+    for (let step = 0; step < steps; step++) tune.step(master, step, step * e + 0.002 + (step % 2 ? e * tune.swing : 0), e);
   } finally {
     [ac, master, noise] = saved;
   }

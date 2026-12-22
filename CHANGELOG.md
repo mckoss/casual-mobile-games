@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.152.1
+- The music (the carnival's calliope, Mad Fish's hornpipe, the lift's
+  bossa nova) plays smoothly however long you play: no more stuttering
+  after a few rounds of Carnival Shoot-Out.
+
 ## 1.152.0
 - Elevator Operator: pinch to zoom in (up to four times) for a close look
   at the people and the rooms; drag with two fingers to look about (or,

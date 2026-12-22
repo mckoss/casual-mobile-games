@@ -4267,6 +4267,19 @@ test('carnival shoot-out: pull the slingshot down and let go -- a buddy flies, k
       return { calliope: await peak('calliope'), muzak: await peak('muzak') };
     });
     assert.ok(loud.calliope > 0.05 && loud.calliope < 1 && loud.calliope < loud.muzak * 2.5, JSON.stringify(loud));
+    // Played as a recording of the tune once round, looped (so a busy page
+    // can't make it stutter): sixteen bars of waltz, joined up seamlessly.
+    const loop = await page.evaluate(async () => {
+      const m = await import('/js/lib/audio.js');
+      m.unlockAudio();
+      const buf = await m.musicLoop('calliope');
+      const d = buf.getChannelData(0);
+      let step = 0;
+      for (let i = 1; i < d.length; i++) step = Math.max(step, Math.abs(d[i] - d[i - 1]));
+      return { secs: buf.duration, seam: Math.abs(d[0] - d[d.length - 1]), step };
+    });
+    assert.ok(Math.abs(loop.secs - (96 * 60) / 168 / 2) < 0.01, JSON.stringify(loop));
+    assert.ok(loop.seam <= loop.step, JSON.stringify(loop));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
