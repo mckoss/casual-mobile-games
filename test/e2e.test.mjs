@@ -2190,10 +2190,23 @@ test('benji’s town, from above: zoom in and out (the buttons, a pinch, a mouse
     await phone.waitForFunction(() => window.__benji.goButtons().length > 0, null, { timeout: 15000 });
     const next = await go();
     await phone.touchscreen.tap(next.x, next.y);
-    assert.ok(await phone.evaluate((id) => {
-      const h = window.__benji.helpers.find((m) => m.id === id);
-      return h.path.length > 0 || h.pause > 0 || !!h.deliver;
-    }, next.id), 'the next tap starts a helper');
+    const state = await phone.evaluate((id) => {
+      const p = window.__benji;
+      const h = p.helpers.find((m) => m.id === id);
+      return {
+        started: h.path.length > 0 || h.pause > 0 || !!h.deliver,
+        // (What there was to see, if not: for working out why.)
+        fp: p.fp?.h.id || null,
+        buttons: p.goButtons().map((b) => [b.h.id, Math.round(b.x), Math.round(b.y), Math.round(b.r)]),
+        helpers: p.helpers.map((m) => [m.id, m.path.length, m.pause, !!m.deliver, p.ready(m)]),
+        touches: p.touches.size,
+        pinch: !!p.pinch,
+        pan: !!p.pan,
+        quality: p.scene.quality,
+        ms: p.scene.ms,
+      };
+    }, next.id);
+    assert.ok(state.started, `the next tap starts a helper: ${JSON.stringify({ next, ...state })}`);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

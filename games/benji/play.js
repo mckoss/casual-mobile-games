@@ -1739,7 +1739,11 @@ export class Play {
       // (Where it is now, or where it was drawn a moment ago -- it may be
       // moving, the camera going: a finger on it as it was is on it.)
       const seen = this.recentGo().flatMap((q) => q.list).filter((b) => this.ready(b.h));
-      const go = [...this.goButtons(), ...seen].find((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
+      const nearGo = (list) => {
+        const hit = list.filter((b) => Math.hypot(b.x - sx, b.y - sy) < b.r + 10);
+        return hit.sort((a, b) => Math.hypot(a.x - sx, a.y - sy) - Math.hypot(b.x - sx, b.y - sy))[0];
+      };
+      const go = nearGo(this.goButtons()) || nearGo(seen);
       if (go) {
         this.start(go.h);
         return;
