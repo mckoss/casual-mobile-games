@@ -44,7 +44,16 @@ const ISLE_ROAD = (() => {
   for (let a = ISLE_A0; a < 2.95; a += 0.08) pts.push(at(3, a));
   pts.push(at(3, 2.95));
   let s = 0;
-  return pts.map((p, k) => ({ ...p, s: (s += k ? Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0) }));
+  const road = pts.map((p, k) => ({ ...p, s: (s += k ? Math.hypot(p.x - pts[k - 1].x, p.y - pts[k - 1].y) : 0) }));
+  // (The way it runs at each point: halfway between the pieces either side
+  // -- so a car going round turns smoothly, not a jolt at every joint.)
+  const seg = (k) => Math.atan2(road[k + 1].y - road[k].y, road[k + 1].x - road[k].x);
+  for (let k = 0; k < road.length; k++) {
+    const a = seg(Math.max(0, k - 1));
+    const b = seg(Math.min(road.length - 2, k));
+    road[k].a = a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) / 2;
+  }
+  return road;
 })();
 const ISLE_LEN = ISLE_ROAD[ISLE_ROAD.length - 1].s;
 // The car ferry: where it ties up, at the end of the street at the west edge
@@ -409,7 +418,7 @@ export class Play {
     while (k < R.length - 1 && R[k].s < v) k++;
     const [p, q] = [R[k - 1], R[k]];
     const u = (v - p.s) / (q.s - p.s || 1);
-    return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, a: Math.atan2(q.y - p.y, q.x - p.x) };
+    return { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, a: p.a + Math.atan2(Math.sin(q.a - p.a), Math.cos(q.a - p.a)) * u };
   }
 
   // On Island City: driving along its road to the next stop (the
@@ -1011,14 +1020,16 @@ export class Play {
         // Someone poorly (or hurt) helped in.
         h.rider = p.color || '#4cc9f0';
         h.deliver = this.board(h, job.kind, at, this.doorstep(p, h), 1, false, h.rider, true);
-        h.pause = h.deliver.total;
+        // (The helicopter: still a moment after, for the camera to be back
+        // in the cockpit before it lifts off.)
+        h.pause = h.deliver.total + (h.kind === 'heli' ? 0.8 : 0);
         this.hooks.sfx?.('pop');
         return;
       case 'ward':
         // At the hospital: in they go, to the doctors.
         h.deliver = this.board(h, 'ward', at, h.kind === 'heli' ? { x: h.x + 0.4, y: h.y } : this.doorstep(p, h), 1, true, h.rider, true);
         h.deliver.base = h.z || 0;
-        h.pause = h.deliver.total;
+        h.pause = h.deliver.total + (h.kind === 'heli' ? 0.8 : 0);
         this.hooks.sfx?.('ding');
         this.hooks.say?.('The doctors will help you feel better!');
         return;
@@ -1258,12 +1269,12 @@ export class Play {
       const q = this.postie(d);
       const back = d.steps.findIndex((st) => st.do === 'cuff') < d.steps.indexOf(d.steps.findLast((st) => st.t <= d.t));
       if (!back) return { x: r.spot.x, y: r.spot.y, head: r.head, walking: false, z: 0, cuffed: q.step === 'cuff' && q.u > 0.5 };
-      return q.step === 'in' && q.u > 0.5 ? null : { ...behind(q), cuffed: true };
+      return (q.step === 'in' && q.u > 0.5) || q.step === 'hold' ? null : { ...behind(q), cuffed: true };
     }
     if (d?.kind === 'jail') {
       const q = this.postie(d);
       const inside = d.steps.findIndex((st) => st.do === 'inside') <= d.steps.indexOf(d.steps.findLast((st) => st.t <= d.t));
-      return inside || (q.step === 'out' && q.u < 0.5) ? null : { ...behind(q), cuffed: true };
+      return inside || (q.step === 'out' && q.u < 0.5) || q.step === 'hold' ? null : { ...behind(q), cuffed: true };
     }
     return r.caught ? null : { x: r.spot.x, y: r.spot.y, head: r.head + Math.sin(this.t * 3) * 0.6, walking: false, z: 0, cuffed: false };
   }
@@ -1341,7 +1352,7 @@ export class Play {
     // (Tipped down a little less than straight at it, so it's in the
     // middle of the picture, not up by the horizon.)
     const mid = { x: rear.x * 0.45 + door.x * 0.55, y: rear.y * 0.45 + door.y * 0.55 };
-    const cam = { x: rear.x - fx * 0.75 - sx * 0.3, y: rear.y - fy * 0.75 - sy * 0.3, z: 0.75 };
+    const cam = { x: rear.x - fx * 1.0 - sx * 0.35, y: rear.y - fy * 1.0 - sy * 0.35, z: 0.82 };
     cam.h = face(cam, mid);
     cam.pitch = -Math.atan2(cam.z - 0.2, Math.hypot(mid.x - cam.x, mid.y - cam.y)) + 0.2;
     return { t: 0, kind, at, steps, total: t, cam, snack };
@@ -1432,6 +1443,21 @@ export class Play {
       walk(door, side),
       { do: 'in', a: side, b: side, head: face(door, side), dur: 0.4 },
     ];
+    // (The helicopter: watched from off to one side and up, the
+    // helicopter and the door both in the picture, the way between them
+    // across it.)
+    if (h.kind === 'heli') {
+      const base = h.z || 0;
+      const mid = { x: (side.x + door.x) / 2, y: (side.y + door.y) / 2 };
+      let [px, py] = [-(door.y - h.y), door.x - h.x];
+      const n = Math.hypot(px, py) || 1;
+      [px, py] = [px / n, py / n];
+      if (px * Math.cos(h.head) + py * Math.sin(h.head) > 0) [px, py] = [-px, -py];
+      const cam = { x: mid.x + px * 1.35 - Math.cos(h.head) * 0.3, y: mid.y + py * 1.35 - Math.sin(h.head) * 0.3, z: base + 0.85 };
+      cam.h = face(cam, mid);
+      cam.pitch = -Math.atan2(cam.z - base - 0.25, Math.hypot(mid.x - cam.x, mid.y - cam.y)) + 0.12;
+      d.cam = cam;
+    }
     let t = 0;
     for (const st of d.steps) {
       st.t = t;
@@ -1445,6 +1471,24 @@ export class Play {
     d.color = color;
     d.grown = grown;
     return d;
+  }
+
+  // Watched from the driver's seat: slower, to follow -- the camera out of
+  // the cab, well placed, before anyone moves (whoever's getting in
+  // waiting where they are; whoever's getting out still inside), and a
+  // beat after, all done, before it's back in. How much longer it is.
+  pace(h, d) {
+    if (h.kind === 'walker' || !d.steps?.length) return 0;
+    const lead = 1;
+    const beat = 1;
+    const first = d.steps[0];
+    const last = d.steps[d.steps.length - 1];
+    const wait = (st, at, dur) => ({ do: st.do === 'walk' ? 'stand' : 'hold', a: at, b: at, head: st.head, dur });
+    for (const st of d.steps) st.t += lead;
+    const end = last.t + last.dur;
+    d.steps = [{ ...wait(first, first.a, lead), t: 0 }, ...d.steps, { ...wait(last, last.b, beat), t: end }];
+    d.total += lead + beat;
+    return lead + beat;
   }
 
   // On board: hello!
@@ -2520,12 +2564,6 @@ export class Play {
       this.hooks.sfx?.('tap');
       return;
     }
-    // (Nothing to do: its activity, started -- the family's car excepted,
-    // yours to drive about as you like.)
-    if (!this.busyWith(h) && h.kind !== 'family') {
-      const id = activityOf(h.id);
-      if (id) this.startActivity(id);
-    }
     if (this.fp) this.leave();
     this.enter(h);
   }
@@ -2680,6 +2718,13 @@ export class Play {
     this.touches.clear();
     this.pinch = null;
     this.picker = false;
+    // (Always somewhere to go, and something to do there: with nothing to
+    // do, its activity, started -- the family's car too, an outing to
+    // dinner. You needn't go, of course.)
+    if (!this.busyWith(h) && !h.ferry && !h.isle && !h.trip) {
+      const id = activityOf(h.id);
+      if (id) this.startActivity(id);
+    }
     // (The helicopter and the airplane fly themselves: you ride along, in
     // the cockpit, looking out.)
     const ride = h.kind === 'heli' || h.kind === 'plane';
@@ -2911,8 +2956,16 @@ export class Play {
     else if (!wait && f.wait === 'walk') this.tell('Walk!');
     f.wait = wait;
     // Back out to the town a moment after its jobs are all done. (Not the
-    // family's car: yours to drive about, as long as you like.)
-    if (!this.targetPlace(h) && !busy && h.kind !== 'family') {
+    // family's car: yours to drive about, as long as you like -- and,
+    // home from one outing, another to go on.)
+    if (!this.targetPlace(h) && !busy && h.kind === 'family') {
+      f.done += dt;
+      if (f.done > 1.5 && !this.busyWith(h) && !h.ferry && !h.isle) {
+        f.done = 0;
+        this.startActivity('dinner');
+        this.tellNext(h);
+      }
+    } else if (!this.targetPlace(h) && !busy) {
       f.done += dt;
       if (f.done > 1.5) this.leave();
     } else f.done = 0;
@@ -3108,9 +3161,9 @@ export class Play {
       step: st.do,
       u,
       // (In the shop: out of sight.)
-      hidden: st.do === 'inside' || st.do === 'ask',
+      hidden: st.do === 'inside' || st.do === 'ask' || st.do === 'hold',
       // (The van's back doors: open while it's taken out.)
-      open: !d.snack && (st.do === 'take' || (st.do === 'walk' && st.carry && u < 0.35) || (st.do === 'walk' && !st.carry && st.b === d.steps[2].a && u > 0.7)),
+      open: !d.snack && (st.do === 'take' || (st.do === 'walk' && st.carry && u < 0.35) || (st.do === 'walk' && !st.carry && st.b === d.steps.find((q) => q.do === 'take')?.a && u > 0.7)),
     };
   }
 
@@ -3297,6 +3350,13 @@ export class Play {
       h.hop = Math.max(0, h.hop - dt * 2.5);
       if (h.deliver) {
         const d = h.deliver;
+        if (!d.paced) {
+          d.paced = true;
+          if (this.fp?.h === h) {
+            const add = this.pace(h, d);
+            if (h.pause > 0) h.pause += add;
+          }
+        }
         const was = d.t;
         d.t += dt;
         const at = (step, u) => {
