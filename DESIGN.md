@@ -932,10 +932,9 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   through (not a diving anglerfish -- heavy as stone, that's its job). A fisherman is in when he's in the water past the shore (or he's
   knocked out). Fishermen get dizzy-eyed when they're hurt, and cry out
   when they take a real knock (`OUCH`) or go in: a deckhand "Oof!", the
-  captain a rising, alarmed "Oy?!" (the read-aloud voice asking "Oy?",
-  shifted up and gliding higher -- about 160 Hz to 375 -- in one smooth
-  bend, so it's still a voice) -- recorded clips (`games/mad-fish/sounds/`, made by
-  `tools/mad-fish-voice.py`), each man no more than once a second and
+  captain a startled "Oy?!" (a real person's, recorded for the game: the
+  read-aloud voices only ever said it calmly) -- recorded clips
+  (`games/mad-fish/sounds/`, the rest made by `tools/mad-fish-voice.py`), each man no more than once a second and
   never two at once.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
   fixed steps of 1/60 s. The sea holds things up by how much of them is
