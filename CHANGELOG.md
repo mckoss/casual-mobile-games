@@ -6,6 +6,15 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.148.2
+- Mad Fish's captain's "Oy?!" is a real person's startled cry now,
+  recorded for the game.
+- The pufferfish's cheers have lost their echo.
+
+## 1.148.1
+- Mad Fish's captain cries a proper startled "Oy?!" when he's hit,
+  rising high -- it had come out as a low growl.
+
 ## 1.148.0
 - Mad Fish has six new levels, 36 in all: The Lift (a crane with its
   operator lifts a basket of fishermen up to a tower and back),
