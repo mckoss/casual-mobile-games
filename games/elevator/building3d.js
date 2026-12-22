@@ -323,7 +323,7 @@ export function sync(T, k, sc, time) {
   for (const v of T.people.values()) {
     if (v.hidden) continue;
     const pressing = v.pressT !== undefined && sim.t - v.pressT < 0.5 && (v.mode === 'wait' || v.mode === 'board') && !v.moving;
-    const how = pressing ? 'press' : v.moving ? 'walk' : v.mode === 'wait' ? 'wait' : 'stand';
+    const how = pressing ? 'press' : v.moving ? 'walk' : v.mode === 'wait' ? impatience(sim.t - (v.since ?? sim.t), time, v.id) : 'stand';
     const h = pressing ? 0 : v.moving ? (v.dir > 0 ? 0 : PI) : -PI / 2;
     const cx = v.x + T.spriteW / 2;
     const step = cx > T.shaftX[0] - T.gap ? 2 / S : 0;
@@ -447,6 +447,20 @@ export function sync(T, k, sc, time) {
     const b = T.beacon || { x: (T.x1 - 6) / S, y: D * 0.3, z: -(T.rowY(B.roof) - T.rowH * 0.5) / S };
     sc.put(k, 'beacon', 'b', () => new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), M.glow('#ff2d2d')), (o) => o.position.set(b.x, b.y, b.z + 0.01));
   }
+}
+
+// How someone waiting for a lift stands, the longer they're kept (in
+// step with the bubbles over them, from play.js: "…" at 20 seconds, "!" at
+// 40): arms folded at first; from 10 seconds a look at their watch now and
+// then; from 20, shifting from foot to foot between looks; after 40,
+// stamping and shaking their fists. (Each in their own time, not all at
+// once.)
+function impatience(waited, time, id) {
+  const cycle = (time + id * 1.37) % 5;
+  if (waited > 40) return 'stomp';
+  if (waited > 20) return cycle < 1.6 ? 'glance' : 'fidget';
+  if (waited > 10) return cycle < 1.8 ? 'glance' : 'wait';
+  return 'wait';
 }
 
 // A model in a group, scaled to be len long (along x) -- the inner one
