@@ -105,6 +105,9 @@ export class Scene3D {
     r.setClearColor(0x000000, 0);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
+    // (The shadows drawn again every other frame, not every one: hardly to
+    // be seen, and the shadows are a good part of the drawing.)
+    r.shadowMap.autoUpdate = false;
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -151,13 +154,52 @@ export class Scene3D {
   resize(W, H, dpr) {
     this.W = W;
     this.H = H;
-    // (Not past one and a half: more is a lot more drawing for a phone, for
-    // little to see.)
-    this.renderer?.setPixelRatio(Math.min(1.5, dpr));
-    this.renderer?.setSize(W, H, false);
+    this.dpr = dpr;
+    this.fit();
     this.skyCanvas.width = Math.round(W * dpr);
     this.skyCanvas.height = Math.round(H * dpr);
     this.sky.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // How finely it's drawn: as finely as the phone keeps up with. Each step
+  // down fewer pixels (and, at the bottom, no shadows, no sky in the
+  // paint); a step down when frames come slow, back up when they're quick
+  // again. (Not past one and a half pixels to a pixel, ever: more is a lot
+  // more drawing, for little to see.)
+  fit() {
+    if (this.off || !this.W) return;
+    const q = (this.quality ??= 0);
+    const ratio = [Math.min(1.5, this.dpr), Math.min(1, this.dpr), 0.75, 0.5, 0.5][q];
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.W, this.H, false);
+    const low = q >= 4;
+    if (this.renderer.shadowMap.enabled === low) {
+      this.renderer.shadowMap.enabled = !low;
+      this.sun.castShadow = !low;
+      this.scene.environment = low ? null : this.envMap;
+      this.scene.traverse((o) => {
+        if (o.material) o.material.needsUpdate = true;
+      });
+    }
+  }
+
+  // (The time between frames, kept as it goes: q steps down at once when
+  // slow -- after a second of slow frames -- and up after a few seconds of
+  // quick ones.)
+  pace() {
+    const now = performance.now();
+    const dt = this.at ? Math.min(250, now - this.at) : 16;
+    this.at = now;
+    this.ms = this.ms ? this.ms + (dt - this.ms) * 0.1 : dt;
+    this.held = (this.held || 0) + dt;
+    if (this.held < 1000) return;
+    const q = this.quality;
+    if (this.ms > 30 && q < 4) this.quality++;
+    else if (this.ms < 18 && q > 0 && this.held > 4000 && !(this.downs > 3)) this.quality--;
+    else return;
+    if (this.quality > q) this.downs = (this.downs || 0) + 1;
+    this.held = 0;
+    this.fit();
   }
 
   // The sky, for the paint and the glass to show: blue over, pale at the
@@ -181,7 +223,7 @@ export class Scene3D {
     sunDisc.position.set(4, 6, 5);
     s.add(sunDisc);
     const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(s, 0.02).texture;
+    this.envMap = this.scene.environment = pm.fromScene(s, 0.02).texture;
     pm.dispose();
   }
 
@@ -438,6 +480,7 @@ export class Scene3D {
   // the driver's seat (its Eye); with your headlights (if on: where they
   // are, the way they point).
   render(view, h, { t = 0, headlights = null, dark = 0 } = {}) {
+    this.pace();
     const { W, H, renderer, scene } = this;
     this.sweep();
     this.seaBump.offset.set((t * 0.01) % 1, (t * 0.006) % 1);
@@ -489,6 +532,8 @@ export class Scene3D {
     } else {
       this.spot.visible = false;
     }
+    if (this.frame % 2 === 0 || this.lastCam !== cam) renderer.shadowMap.needsUpdate = true;
+    this.lastCam = cam;
     renderer.setScissorTest(false);
     renderer.clear();
     renderer.setScissorTest(true);

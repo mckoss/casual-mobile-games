@@ -900,12 +900,14 @@ export function tree(size = 1, seed = 1) {
   const greens = ['#3aa457', '#2d8a4a', '#4caf50', '#3c9a3f'];
   const leaves = M.leaves(greens[Math.floor(u() * greens.length)]);
   k.rod(M.bark(), [0, 0, 0], [0, 0, 0.3 * size], 0.035 * size, 0.022 * size, 7);
-  k.ball(leaves, 0, 0, 0.4 * size, 0.18 * size, 10, 0.95);
-  for (let q = 0; q < 4; q++) {
-    const a = (q / 4) * Math.PI * 2 + u();
-    k.ball(leaves, Math.cos(a) * 0.1 * size, Math.sin(a) * 0.1 * size, (0.33 + u() * 0.1) * size, (0.11 + u() * 0.04) * size, 8, 0.9);
+  // (Clumps of leaves: rough balls, few faces -- there are a lot of trees.)
+  const clump = (x, y, z, r) => k.add(leaves, new THREE.IcosahedronGeometry(r, 1).translate(x, y, z));
+  clump(0, 0, 0.4 * size, 0.18 * size);
+  for (let q = 0; q < 3; q++) {
+    const a = (q / 3) * Math.PI * 2 + u();
+    clump(Math.cos(a) * 0.1 * size, Math.sin(a) * 0.1 * size, (0.33 + u() * 0.1) * size, (0.11 + u() * 0.04) * size);
   }
-  k.ball(leaves, 0, 0, 0.53 * size, 0.1 * size, 8, 1);
+  clump(0, 0, 0.53 * size, 0.1 * size);
   return k;
 }
 
@@ -1725,7 +1727,9 @@ export function island(r) {
   return k.build({ cast: false });
 }
 
-// Models together in one group: each [model, x, y, z, h].
+// Models together, each [model, x, y, z, h], merged into one mesh for
+// each material (a few draws for the whole lot, not one for every part of
+// every model: much quicker to draw).
 export function group(list) {
   const g = new THREE.Group();
   for (const [o, x, y, z, h] of list) {
@@ -1733,7 +1737,25 @@ export function group(list) {
     o.rotation.z = h;
     g.add(o);
   }
-  return g;
+  g.updateMatrixWorld(true);
+  // (In blocks of the town, CHUNK tiles across, each merged on its own: so
+  // the blocks out of sight aren't drawn at all.)
+  const CHUNK = 4;
+  const kits = new Map();
+  const at = new THREE.Vector3();
+  for (const top of g.children) {
+    top.getWorldPosition(at);
+    const key = `${Math.floor(at.x / CHUNK)},${Math.floor(at.y / CHUNK)}`;
+    if (!kits.has(key)) kits.set(key, new Kit());
+    const kk = kits.get(key);
+    top.traverse((o) => {
+      if (o.isMesh) kk.add(o.material, o.geometry.clone(), o.matrixWorld);
+    });
+  }
+  g.traverse((o) => o.geometry?.dispose());
+  const out = new THREE.Group();
+  for (const kk of kits.values()) out.add(kk.build());
+  return out;
 }
 
 export { Kit, merge, rnd };

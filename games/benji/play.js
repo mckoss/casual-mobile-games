@@ -3500,7 +3500,8 @@ export class Play {
       { box: [SIZE + E, 3.4, RUNWAY.x1 + 0.8, 7.6], z: -0.002, px: 1024, slab: true, draw: (g, plan) => this.drawAway(g, plan) },
     ], (x0, y0, ppt) => new Plan(x0, y0, ppt));
     S.scenery(() => {
-      const k = new Mo.Kit();
+      const trees = [];
+      const k = { place: (kit, x, y, z = 0, h = 0) => trees.push([kit, x, y, z, h]) };
       const parts = [];
       const taken = new Set();
       for (const p of this.town.places) for (let x = p.x; x < p.x + (p.w || 1); x++) for (let y = p.y; y < p.y + (p.h || 1); y++) taken.add(y * SIZE + x);
@@ -3543,7 +3544,7 @@ export class Play {
         parts.push([Mo.quay(Math.hypot(b.x - a.x, b.y - a.y)), (a.x + b.x) / 2, (a.y + b.y) / 2, -0.06, Math.atan2(b.y - a.y, b.x - a.x)]);
       }
       parts.push([Mo.island(IS.r), IS.x, IS.y, 0, 0]);
-      return Mo.group([[k.build(), 0, 0, 0, 0], ...parts]);
+      return Mo.group([...trees.map(([kit, x, y, z, h]) => [new Mo.Kit().place(kit, 0, 0).build(), x, y, z, h]), ...parts]);
     });
   }
 
