@@ -978,6 +978,7 @@ export class Play {
     this.timeScale = 1;
     this.paused = true;
     this.hud = 34;
+    this.zoom = { z: 1, x: 0, y: 0 };
     // The building in 3D, under the canvas (or, with no WebGL, drawn flat
     // on it, as it was).
     this.scene = new Scene3D(canvas);
@@ -998,7 +999,20 @@ export class Play {
     canvas.addEventListener('pointerdown', (e) => this.press(e));
     canvas.addEventListener('pointermove', (e) => this.drag(e));
     canvas.addEventListener('pointerup', (e) => this.release(e));
-    canvas.addEventListener('pointercancel', () => (this.touch = null));
+    canvas.addEventListener('pointercancel', (e) => {
+      this.fingers.delete(e.pointerId);
+      this.touch = null;
+      if (this.fingers.size < 2) this.pinch = null;
+    });
+    // Pinch to zoom in (a mouse wheel too); drag about with two fingers --
+    // or, zoomed in, one, off the lifts' shafts; a double tap off them, out
+    // again.
+    this.fingers = new Map();
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      this.zoomAt(this.zoom.z * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
   }
 
   destroy() {
@@ -1041,6 +1055,7 @@ export class Play {
     this.canvas.height = Math.round(this.H * dpr);
     this.scene.resize(this.W, this.H, dpr);
     this.layout();
+    this.look(this.zoom.z, this.zoom.x, this.zoom.y);
   }
 
   // Two towers side by side if there's room for their lifts (each wide
@@ -1085,33 +1100,116 @@ export class Play {
     this.city = cityscape([[0, this.towers[0].ox], [x, this.W]], street, this.H);
   }
 
-  press(e) {
-    if (this.paused || this.day.over || this.autopilot) return;
-    const r = this.canvas.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+  // Where the game's (x, y) is for the point (sx, sy) on the screen.
+  toGame(sx, sy) {
+    const { z, x, y } = this.zoom;
+    return [x + sx / z, y + sy / z];
+  }
+
+  // Zoom in z times (1 to 4), the game's (x, y) at the screen's top left
+  // -- kept within the screen.
+  look(z, x, y) {
+    z = clamp(z, 1, 4);
+    if (z < 1.02) z = 1;
+    x = clamp(x, 0, this.W - this.W / z);
+    y = clamp(y, 0, this.H - this.H / z);
+    this.zoom = { z, x, y };
+    this.scene.view(z, x, y);
+  }
+
+  // Zoom to z, keeping what's at (sx, sy) on the screen where it is.
+  zoomAt(z, sx, sy) {
+    const [gx, gy] = this.toGame(sx, sy);
+    z = clamp(z, 1, 4);
+    this.look(z, gx - sx / z, gy - sy / z);
+  }
+
+  // The tower at the game's (x, y) -- and whether it's on one of its shafts.
+  hit(x, y) {
     const t = this.towers.find((q) => x >= q.ox && x < q.ox + q.W && y >= q.oy && y < q.oy + q.H) || this.towers.at(-1);
-    this.touch = { id: e.pointerId, x, y, t, swiped: false };
-    this.canvas.setPointerCapture?.(e.pointerId);
+    const lx = x - t.ox;
+    const shaft = t.shaftX.some((sx) => lx >= sx - t.gap / 2 && lx <= sx + t.shaftW + t.gap / 2);
+    return { t, shaft };
+  }
+
+  point(e) {
+    const r = this.canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  press(e) {
+    const [sx, sy] = this.point(e);
+    this.fingers.set(e.pointerId, [sx, sy]);
+    try {
+      this.canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      // (Not a pointer the browser knows: made up, in a test.)
+    }
     e.preventDefault();
+    if (this.fingers.size === 2) {
+      // A second finger: a pinch (and whatever the first was doing, not).
+      const [[ax, ay], [bx, by]] = [...this.fingers.values()];
+      const [gx, gy] = this.toGame((ax + bx) / 2, (ay + by) / 2);
+      this.pinch = { d: Math.hypot(bx - ax, by - ay) || 1, z: this.zoom.z, gx, gy };
+      this.touch = null;
+      return;
+    }
+    if (this.fingers.size > 2) return;
+    const [x, y] = this.toGame(sx, sy);
+    const { t, shaft } = this.hit(x, y);
+    // (Zoomed in, a finger off the shafts drags the view about.)
+    const pan = this.zoom.z > 1 && !shaft;
+    this.touch = { id: e.pointerId, sx, sy, x, y, t, shaft, pan, view: { ...this.zoom }, swiped: false, moved: false };
   }
 
   drag(e) {
+    if (!this.fingers.has(e.pointerId)) return;
+    const [sx, sy] = this.point(e);
+    this.fingers.set(e.pointerId, [sx, sy]);
+    const p = this.pinch;
+    if (p && this.fingers.size >= 2) {
+      const [[ax, ay], [bx, by]] = [...this.fingers.values()];
+      const z = clamp(p.z * (Math.hypot(bx - ax, by - ay) / p.d), 1, 4);
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      this.look(z, p.gx - mx / z, p.gy - my / z);
+      return;
+    }
     const touch = this.touch;
-    if (!touch || touch.id !== e.pointerId || touch.swiped || this.paused || this.day.over) return;
-    const r = this.canvas.getBoundingClientRect();
-    const dx = e.clientX - r.left - touch.x;
-    const dy = e.clientY - r.top - touch.y;
+    if (!touch || touch.id !== e.pointerId || touch.swiped) return;
+    const dx = sx - touch.sx;
+    const dy = sy - touch.sy;
+    if (Math.hypot(dx, dy) > 8) touch.moved = true;
+    if (touch.pan) {
+      const v = touch.view;
+      this.look(v.z, v.x - dx / v.z, v.y - dy / v.z);
+      return;
+    }
+    if (this.paused || this.day.over || this.autopilot) return;
     if (Math.abs(dy) < 24 || Math.abs(dy) < 1.5 * Math.abs(dx)) return;
     touch.swiped = true;
     touch.t.swipe(touch.x - touch.t.ox, dy < 0 ? 1 : -1);
   }
 
   release(e) {
+    this.fingers.delete(e.pointerId);
+    if (this.pinch) {
+      // (Lifting a finger ends the pinch -- and the other one taps nothing.)
+      if (this.fingers.size < 2) this.pinch = null;
+      return;
+    }
     const touch = this.touch;
     if (!touch || touch.id !== e.pointerId) return;
     this.touch = null;
-    if (touch.swiped || this.paused || this.day.over || this.autopilot) return;
+    if (touch.swiped || (touch.pan && touch.moved)) return;
+    if (!touch.shaft) {
+      // A double tap off the shafts: all the way out again.
+      const now = performance.now();
+      if (this.zoom.z > 1 && now - (this.lastTap || -1e4) < 350) this.look(1, 0, 0);
+      this.lastTap = now;
+      return;
+    }
+    if (this.paused || this.day.over || this.autopilot) return;
     touch.t.tap(touch.x - touch.t.ox, touch.y - touch.t.oy);
   }
 
@@ -1135,8 +1233,12 @@ export class Play {
   }
 
   draw(time) {
-    const { ctx } = this;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const { ctx, dpr } = this;
+    // (Zoomed in -- pinched -- the game's (x, y) at the screen's top left,
+    // z times as big; the header, the clock, the banner not.)
+    const { z, x: vx, y: vy } = this.zoom;
+    const zoomed = [dpr * z, 0, 0, dpr * z, -vx * z * dpr, -vy * z * dpr];
+    ctx.setTransform(...zoomed);
     ctx.imageSmoothingEnabled = false;
     const mins = this.mins;
     if (this.flat) {
@@ -1147,10 +1249,13 @@ export class Play {
       // 3D over them, lit for the time of day; this canvas clear for what's
       // drawn over it.
       const sky = this.scene.sky;
+      sky.setTransform(...zoomed);
       this.drawSky(sky, mins, time);
       drawCity(sky, this.city, mins, time);
       this.drawNight(sky, mins);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, this.W, this.H);
+      ctx.setTransform(...zoomed);
       const u = (mins - 405) / (1160 - 405);
       const sun = clamp(Math.sin(Math.PI * clamp(u, 0, 1)), 0, 1);
       this.scene.light({ sun: u > 0 && u < 1 ? 0.35 + 0.65 * sun : 0.1, warm: 1 - sun, night: clamp((mins - 1140) / 50, 0, 1) });
@@ -1165,6 +1270,7 @@ export class Play {
       ctx.restore();
     }
     if (this.flat) this.drawNight(ctx, mins);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawHud();
     this.drawBanner();
   }

@@ -85,20 +85,7 @@ export class Scene3D {
     this.sky.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.off) return;
     this.fit();
-    // The camera: the screen's pixels (y up, so the screen's y is -y), with
-    // the tilt -- a shear: back (z below 0) is up and left.
-    const cam = this.camera;
-    cam.left = 0;
-    cam.right = W;
-    cam.top = 0;
-    cam.bottom = -H;
-    cam.updateProjectionMatrix();
-    // (In the camera's frame, 3000 in front of it: the shear from there, so
-    // the front of the building -- z 0 -- stays where it's laid out.)
-    const Z = cam.position.z;
-    const shear = new THREE.Matrix4().set(1, 0, TILT.left, TILT.left * Z, 0, 1, -TILT.up, -TILT.up * Z, 0, 0, 1, 0, 0, 0, 0, 1);
-    cam.projectionMatrix.multiply(shear);
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    this.aim();
     // The sun's shadows over the whole screen.
     const s = this.sun.shadow.camera;
     const R = Math.max(W, H) * 0.8;
@@ -106,6 +93,32 @@ export class Scene3D {
     s.updateProjectionMatrix();
     this.sun.target.position.set(W / 2, -H / 2, 0);
     this.sun.position.set(W / 2 - 1300, -H / 2 + 1700, 2600);
+  }
+
+  // Zoomed in (pinched): z times, the screen's (0, 0) showing the game's
+  // (x, y) -- as play.js's view.
+  view(z, x, y) {
+    this.zoom = { z, x, y };
+    if (!this.off && this.W) this.aim();
+  }
+
+  // The camera: the screen's pixels (y up, so the screen's y is -y) -- or,
+  // zoomed, the part of them in view -- with the tilt: a shear, back (z
+  // below 0) up and left.
+  aim() {
+    const { z = 1, x = 0, y = 0 } = this.zoom || {};
+    const cam = this.camera;
+    cam.left = x;
+    cam.right = x + this.W / z;
+    cam.top = -y;
+    cam.bottom = -y - this.H / z;
+    cam.updateProjectionMatrix();
+    // (In the camera's frame, 3000 in front of it: the shear from there, so
+    // the front of the building -- z 0 -- stays where it's laid out.)
+    const Z = cam.position.z;
+    const shear = new THREE.Matrix4().set(1, 0, TILT.left, TILT.left * Z, 0, 1, -TILT.up, -TILT.up * Z, 0, 0, 1, 0, 0, 0, 0, 1);
+    cam.projectionMatrix.multiply(shear);
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
 
   // As finely as the phone keeps up with at 30 frames a second (as Benji's
