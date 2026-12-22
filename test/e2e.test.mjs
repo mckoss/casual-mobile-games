@@ -4287,6 +4287,132 @@ test('the games for little ones take the whole screen and give it back: the Chop
   }
 });
 
+test('mad fish: the fish talk -- "Oh no, wrong way!", "A little stronger!", a sad trombone when they\'re out, and a cheer from every fish left over', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+    const open = async (n) => {
+      await page.goto(`http://localhost:${server.address().port}/#/mad-fish/${n}`);
+      await page.waitForFunction((n) => window.__madfish?.L.n === n, n, { timeout: 30000 });
+      await page.evaluate(() => {
+        const P = window.__madfish;
+        P.said = [];
+        const { voice, sfx } = P.hooks;
+        P.hooks.voice = (name) => (P.said.push(name), voice(name));
+        P.hooks.sfx = (name, ...a) => (name === 'womp' && P.said.push('womp'), sfx(name, ...a));
+        P.skipIntro();
+      });
+      await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 10000 });
+    };
+    const said = () => page.evaluate(() => window.__madfish.said);
+    await open(1);
+    // Backwards, up the beach.
+    await page.evaluate(() => window.__madfish.shoot(1, 0.3, 0.6));
+    assert.deepEqual(await said(), ['wrong-way']);
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 15000 });
+    // A gentle one, down on the beach: a little stronger (next time).
+    await page.evaluate(() => (window.__madfish.saidAt = {}, window.__madfish.lastSaid = -1e9, window.__madfish.shoot(-1, 0.4, 0.2)));
+    await page.waitForFunction(() => window.__madfish.said.includes('stronger'), null, { timeout: 15000 });
+    // Out of fish: wah wah wah waaah.
+    await page.waitForFunction(() => window.__madfish.state === 'aim' && window.__madfish.loaded, null, { timeout: 15000 });
+    await page.evaluate(() => window.__madfish.shoot(-1, 0.4, 0.2));
+    await page.waitForFunction(() => window.__madfish.said.includes('womp'), null, { timeout: 20000 });
+    // A win with two fish left over: two different cheers.
+    await open(1);
+    await page.evaluate(() => {
+      const P = window.__madfish;
+      const m = P.yard.things.find((t) => t.kind === 'man' && t.alive).body.getPosition();
+      const a = P.aimAt(m.x, m.y);
+      P.shoot(a.dx, a.dy, a.p);
+    });
+    await page.waitForFunction(() => window.__madfish.said.filter((n) => n.startsWith('cheer')).length === 2, null, { timeout: 20000 });
+    const cheers = (await said()).filter((n) => n.startsWith('cheer'));
+    assert.notEqual(cheers[0], cheers[1]);
+    // And with none left over, just the one "Yay!".
+    await open(1);
+    await page.evaluate(() => { const P = window.__madfish; P.queue.length = 0; P.win(); });
+    await page.waitForFunction(() => window.__madfish.said.includes('yay'), null, { timeout: 5000 });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mad fish: on a phone it wants to be sideways -- held there where the phone lets it, and upright, a word to turn it (tapped away)', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    // (What the game asks of the phone.)
+    await page.addInitScript(() => {
+      window.__locks = [];
+      screen.orientation.lock = (kind) => (window.__locks.push(kind), Promise.reject(new DOMException('not here', 'NotSupportedError')));
+      localStorage.setItem('pocket-arcade:mad-fish:story', 'true');
+    });
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    await page.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+    const turn = page.locator('.mf-turn');
+    await turn.waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await turn.textContent(), /sideways/);
+    assert.ok((await page.evaluate(() => window.__locks)).includes('landscape'));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await turn.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await turn.waitFor({ state: 'visible', timeout: 5000 });
+    await turn.click();
+    await turn.waitFor({ state: 'hidden', timeout: 5000 });
+    await context.close();
+    // Not a phone (a tablet, a computer): no word about it.
+    const big = await browser.newPage({ viewport: { width: 800, height: 1000 } });
+    await big.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+    await big.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    await big.waitForFunction(() => window.__madfish?.L.n === 1, null, { timeout: 30000 });
+    await big.waitForTimeout(1000);
+    assert.equal(await big.locator('.mf-turn').isVisible(), false);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mad fish: stuck on a level -- after three goes out of fish, it offers to skip it, and the next one opens', { skip: !chromium, timeout: 60000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    await page.addInitScript(() => localStorage.setItem('pocket-arcade:mad-fish:story', 'true'));
+    await page.goto(`http://localhost:${server.address().port}/#/mad-fish/1`);
+    const lose = async () => {
+      await page.waitForFunction(() => window.__madfish?.L.n === 1 && window.__madfish.state !== 'done', null, { timeout: 30000 });
+      // (Out of fish, as the game says it.)
+      await page.evaluate(() => window.__madfish.hooks.onEnd({ won: false, score: 0, left: 1 }));
+      await page.locator('.dialog:not([hidden]) h3').waitFor();
+      assert.match(await page.locator('.dialog h3').textContent(), /Out of fish/);
+    };
+    for (let k = 1; k <= 2; k++) {
+      await lose();
+      assert.equal(await page.locator('.dialog [data-act=skip]').count(), 0, `go ${k}: no skipping yet`);
+      await page.locator('.dialog [data-act=retry]').click();
+    }
+    await lose();
+    assert.equal(await page.locator('.dialog [data-act=skip]').count(), 1, 'the third go: skip it');
+    await page.locator('.dialog [data-act=skip]').click();
+    await page.waitForFunction(() => window.__madfish?.L.n === 2, null, { timeout: 30000 });
+    const progress = JSON.parse(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:progress')));
+    assert.equal(progress.unlocked, 2);
+    assert.equal(progress.stars[1], undefined, 'no stars for the one skipped');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('mad fish: a fish flung way up, or way on, is never off the screen -- the camera goes out to see its whole way', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -4345,6 +4471,9 @@ test('mad fish: the story, then pull the slingshot and let go -- a fish flies, a
     await page.locator('.mf-story [data-act=next]').click();
     await page.locator('.lvl[data-n="1"]').waitFor({ timeout: 10000 });
     assert.equal(await page.evaluate(() => localStorage.getItem('pocket-arcade:mad-fish:story')), 'true');
+    // Each level open has a picture of it on its tile (the locked ones, none).
+    await page.waitForFunction(() => document.querySelector('.lvl[data-n="1"] .mf-thumb')?.src.startsWith('data:image'), null, { timeout: 15000 });
+    assert.equal(await page.locator('.lvl.locked .mf-thumb').count(), 0);
     // And it's there to read again.
     await page.locator('.mf-story-link [data-act=story]').click();
     await page.locator('.mf-story [data-act=skip]').click();

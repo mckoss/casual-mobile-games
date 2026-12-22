@@ -296,6 +296,14 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 }
 .levels-intro .lvl-badge { position: static; display: inline-block; vertical-align: 1px; }
 .lvl.current { background: var(--accent); color: #fff; }
+/* Mad Fish: a picture of each level on its tile, the number and stars under it. */
+.mf-levels .lvl-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.mf-levels .lvl:not(.locked) { aspect-ratio: auto; padding: 6px 6px 8px; justify-content: flex-start; }
+.mf-levels .lvl.locked { aspect-ratio: auto; min-height: 120px; }
+.mf-thumb { width: 100%; aspect-ratio: 8 / 5; border-radius: 11px; background: linear-gradient(#8fd3ef 60%, #1f8fa8 60%); display: block; object-fit: cover; }
+.mf-thumb:not([src]) { opacity: .6; }
+.mf-levels .lvl-n { font-size: 18px; line-height: 1.1; margin-top: 2px; }
+.mf-levels .lvl-note { font-size: 11px; }
 .lvl.locked { background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .4); box-shadow: none; }
 .lvl.locked svg { width: 22px; height: 22px; fill: currentColor; }
 
@@ -1309,6 +1317,18 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   .mf-tip { top: 8px; bottom: auto; max-width: min(420px, calc(100% - 300px)); font-size: 14px; padding: 8px 12px; }
 }
 .mf-tip[hidden] { display: none; }
+/* A phone held upright: turn it sideways (a tap puts it away). */
+.mf-turn {
+  position: absolute; left: 50%; top: 96px; transform: translateX(-50%); width: min(300px, calc(100% - 32px));
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 16px 14px 16px;
+  border: 0; border-radius: 16px; background: rgba(13, 59, 102, .92); color: #fff; font: inherit; text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3); cursor: pointer;
+}
+.mf-turn::before { content: '📱'; font-size: 34px; display: block; animation: mf-turn 1.8s ease-in-out infinite; }
+.mf-turn b { font-size: 18px; }
+.mf-turn span { font-size: 14px; opacity: .85; }
+.mf-turn[hidden] { display: none; }
+@keyframes mf-turn { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
 .mf-final { font-size: 1.4em; color: #1fa3b5; }
 /* Mad Fish's story: a picture and its words, page by page. */
 .mf-story { background: #0b4f6c; color: #fff; }

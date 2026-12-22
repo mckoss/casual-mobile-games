@@ -2,7 +2,7 @@
 // palm and the driftwood slingshot, the pilings and docks and everything
 // built on them, the fishermen (in raincoats and sou'westers; the captain in
 // his cap), and the mad fish themselves -- round, tropical, cross.
-import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH, ROD } from './model.js';
+import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH, ROD, rockShape } from './model.js';
 
 // The view: world (metres, y up) to screen (CSS pixels, y down).
 export class View {
@@ -251,6 +251,219 @@ export function piling(g, v, p) {
   }
 }
 
+// A rock out of the sea: a grey-brown crag, lit from the left, with
+// ledges across it, weed at the waterline and a tuft of grass on top.
+export function rock(g, v, r, time = 0) {
+  if (r.tower) return lighthouseRock(g, v, r, time);
+  const pts = rockShape(r);
+  const path = () => {
+    g.beginPath();
+    pts.forEach(([x, y], k) => (k ? g.lineTo(v.sx(x), v.sy(y)) : g.moveTo(v.sx(x), v.sy(y))));
+    g.closePath();
+  };
+  path();
+  const gr = g.createLinearGradient(v.sx(r.x - r.foot), 0, v.sx(r.x + r.foot), 0);
+  gr.addColorStop(0, '#9a8f84');
+  gr.addColorStop(0.45, '#7d7268');
+  gr.addColorStop(1, '#564d46');
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  path();
+  g.clip();
+  // Ledges, sloping a little.
+  g.strokeStyle = 'rgba(40, 32, 28, 0.35)';
+  g.lineWidth = Math.max(1, v.s * 0.06);
+  for (let y = WATER + 0.9, k = 0; y < r.top - 0.4; y += 1.15, k++) {
+    g.beginPath();
+    g.moveTo(v.sx(r.x - r.foot), v.sy(y + (k % 2 ? 0.25 : -0.1)));
+    g.lineTo(v.sx(r.x + r.foot), v.sy(y + (k % 2 ? -0.15 : 0.3)));
+    g.stroke();
+  }
+  // The lit face.
+  g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  g.beginPath();
+  g.moveTo(v.sx(pts[5][0]), v.sy(pts[5][1]));
+  g.lineTo(v.sx(pts[4][0]), v.sy(pts[4][1]));
+  g.lineTo(v.sx(r.x - r.w * 0.05), v.sy(WATER));
+  g.lineTo(v.sx(r.x - r.foot), v.sy(WATER));
+  g.closePath();
+  g.fill();
+  // Weed at the waterline.
+  g.fillStyle = '#3f7d3a';
+  g.fillRect(v.sx(r.x - r.foot), v.sy(WATER + 0.2), r.foot * 2 * v.s, v.s * 0.7);
+  g.restore();
+  // Grass on top.
+  g.fillStyle = '#5a9e3c';
+  g.beginPath();
+  g.moveTo(v.sx(pts[5][0] + 0.05), v.sy(pts[5][1]));
+  g.lineTo(v.sx(pts[4][0]), v.sy(pts[4][1] + 0.12));
+  g.lineTo(v.sx(pts[3][0]), v.sy(pts[3][1] + 0.12));
+  g.lineTo(v.sx(pts[2][0] - 0.05), v.sy(pts[2][1]));
+  g.lineTo(v.sx(pts[3][0]), v.sy(pts[3][1] - 0.18));
+  g.lineTo(v.sx(pts[4][0]), v.sy(pts[4][1] - 0.2));
+  g.closePath();
+  g.fill();
+}
+
+// The lighthouse on its rock: a rocky foot out of the sea, the tower
+// (white, two red bands, tapering), a gallery with its rail, the lamp room
+// (glass, the lamp alight) and a red cap -- and its beam going round: wide
+// as it swings towards you, a sliver edge-on, out one side then the other.
+function lighthouseRock(g, v, r, time) {
+  const X = (x) => v.sx(x);
+  const Y = (y) => v.sy(y);
+  const s = v.s;
+  const base = WATER + 1.3; // (the top of the rocks)
+  const lamp = r.top - 1.7; // (the gallery floor)
+  const half = (y) => r.foot + (r.w / 2 - r.foot) * ((y - SEABED) / (r.top - 0.9 - SEABED)); // its half-width at y
+  // The beam, behind it all.
+  const turn = time * 0.9;
+  const side = Math.sin(turn) >= 0 ? 1 : -1;
+  const open = Math.abs(Math.cos(turn));
+  const ly = lamp + 0.55;
+  const reach = 14;
+  const spread = 0.12 + open * 1.4;
+  const beam = g.createLinearGradient(X(r.x), 0, X(r.x + side * reach), 0);
+  beam.addColorStop(0, `rgba(255, 244, 170, ${0.55 + open * 0.3})`);
+  beam.addColorStop(1, 'rgba(255, 244, 170, 0)');
+  g.fillStyle = beam;
+  g.beginPath();
+  g.moveTo(X(r.x), Y(ly + 0.2));
+  g.lineTo(X(r.x + side * reach), Y(ly + spread));
+  g.lineTo(X(r.x + side * reach), Y(ly - spread));
+  g.lineTo(X(r.x), Y(ly - 0.2));
+  g.closePath();
+  g.fill();
+  // The rocks it stands on.
+  g.fillStyle = '#6f655d';
+  g.beginPath();
+  g.moveTo(X(r.x - r.foot - 0.5), Y(SEABED));
+  g.lineTo(X(r.x + r.foot + 0.5), Y(SEABED));
+  g.lineTo(X(r.x + r.foot + 0.2), Y(WATER + 0.5));
+  g.lineTo(X(r.x + r.foot - 0.3), Y(base));
+  g.lineTo(X(r.x + 0.2), Y(base + 0.25));
+  g.lineTo(X(r.x - r.foot + 0.2), Y(base - 0.1));
+  g.lineTo(X(r.x - r.foot - 0.3), Y(WATER + 0.6));
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  g.beginPath();
+  g.moveTo(X(r.x - r.foot - 0.3), Y(WATER + 0.6));
+  g.lineTo(X(r.x - r.foot + 0.2), Y(base - 0.1));
+  g.lineTo(X(r.x - 0.3), Y(base + 0.15));
+  g.lineTo(X(r.x - 0.6), Y(WATER));
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#3f7d3a';
+  g.fillRect(X(r.x - r.foot - 0.4), Y(WATER + 0.2), (r.foot * 2 + 0.8) * s, s * 0.6);
+  // The tower: white, tapering, shaded on the right; two red bands.
+  const tw = (y) => half(y) * 0.78;
+  const tower = (y0, y1) => {
+    g.beginPath();
+    g.moveTo(X(r.x - tw(y0)), Y(y0));
+    g.lineTo(X(r.x + tw(y0)), Y(y0));
+    g.lineTo(X(r.x + tw(y1)), Y(y1));
+    g.lineTo(X(r.x - tw(y1)), Y(y1));
+    g.closePath();
+  };
+  tower(base, lamp);
+  const wall = g.createLinearGradient(X(r.x - tw(base)), 0, X(r.x + tw(base)), 0);
+  wall.addColorStop(0, '#ffffff');
+  wall.addColorStop(0.6, '#eef2f5');
+  wall.addColorStop(1, '#b9c3cc');
+  g.fillStyle = wall;
+  g.fill();
+  const h = lamp - base;
+  for (const [a, b] of [[0.22, 0.38], [0.6, 0.76]]) {
+    tower(base + h * a, base + h * b);
+    const red = g.createLinearGradient(X(r.x - tw(base)), 0, X(r.x + tw(base)), 0);
+    red.addColorStop(0, '#e63946');
+    red.addColorStop(1, '#9d1c27');
+    g.fillStyle = red;
+    g.fill();
+  }
+  // A door, and a window or two.
+  g.fillStyle = '#5b3a1e';
+  g.fillRect(X(r.x - 0.22), Y(base + 0.85), 0.44 * s, 0.85 * s);
+  g.fillStyle = '#2b3a4a';
+  for (const y of [base + h * 0.47, base + h * 0.86]) g.fillRect(X(r.x - 0.1), Y(y + 0.3), 0.2 * s, 0.3 * s);
+  // The gallery, with its rail.
+  g.fillStyle = '#2b2d42';
+  g.fillRect(X(r.x - tw(lamp) - 0.35), Y(lamp), (tw(lamp) * 2 + 0.7) * s, 0.16 * s);
+  g.strokeStyle = '#2b2d42';
+  g.lineWidth = Math.max(1, s * 0.05);
+  g.beginPath();
+  g.moveTo(X(r.x - tw(lamp) - 0.32), Y(lamp + 0.45));
+  g.lineTo(X(r.x + tw(lamp) + 0.32), Y(lamp + 0.45));
+  for (let k = 0; k <= 6; k++) {
+    const x = r.x - tw(lamp) - 0.32 + ((tw(lamp) * 2 + 0.64) * k) / 6;
+    g.moveTo(X(x), Y(lamp));
+    g.lineTo(X(x), Y(lamp + 0.45));
+  }
+  g.stroke();
+  // The lamp room: glass, the lamp alight inside.
+  const lw = 0.5;
+  const glow = 0.75 + 0.25 * open;
+  g.fillStyle = `rgba(255, 236, 140, ${glow})`;
+  g.fillRect(X(r.x - lw), Y(lamp + 1.05), lw * 2 * s, 0.9 * s);
+  g.fillStyle = `rgba(255, 255, 230, ${0.6 + 0.4 * open})`;
+  g.beginPath();
+  g.arc(X(r.x), Y(ly), s * (0.16 + 0.08 * open), 0, TAU);
+  g.fill();
+  g.strokeStyle = '#2b2d42';
+  g.lineWidth = Math.max(1, s * 0.04);
+  g.strokeRect(X(r.x - lw), Y(lamp + 1.05), lw * 2 * s, 0.9 * s);
+  g.beginPath();
+  g.moveTo(X(r.x), Y(lamp + 0.15));
+  g.lineTo(X(r.x), Y(lamp + 1.05));
+  g.stroke();
+  // The red cap, and the vane.
+  g.fillStyle = '#c1121f';
+  g.beginPath();
+  g.moveTo(X(r.x - lw - 0.2), Y(lamp + 1.05));
+  g.lineTo(X(r.x + lw + 0.2), Y(lamp + 1.05));
+  g.lineTo(X(r.x), Y(r.top - 0.1));
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#2b2d42';
+  g.beginPath();
+  g.arc(X(r.x), Y(r.top - 0.05), Math.max(1.5, s * 0.07), 0, TAU);
+  g.fill();
+}
+
+// The harbour as it stands: pilings, rocks, cranes, the docks and the
+// fishermen, ropes, nets and lines cast (the game, and the level tiles).
+export function scene(g, v, L, yard, t) {
+  for (const p of L.pilings) piling(g, v, p);
+  for (const r of L.rocks || []) rock(g, v, r, t);
+  for (const c of L.cranes) crane(g, v, c);
+  // The docks and the fishermen.
+  for (const th of yard.things) {
+    if (!th.alive) continue;
+    const pos = th.body.getPosition();
+    const a = th.body.getAngle();
+    if (th.kind === 'piece') piece(g, v, th, pos, a);
+    else fisherman(g, v, th, pos, a, t);
+  }
+  // Ropes off the cranes, nets, and the lines cast out.
+  for (const th of yard.things) {
+    if (th.rope && th.alive) {
+      const c = th.rope.c;
+      const hook = { x: c.x + c.dir * c.arm, y: c.base + c.h };
+      // (A boat's in a sling: a rope to each end of it.)
+      if (th.piece.slung) for (const e of [-0.42, 0.42]) rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
+      else rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
+    }
+    if (th.piece?.basket && th.alive) basket(g, v, th, L.cranes[yard.boats[th.boat].d.lift]);
+  }
+  for (const N of yard.nets) {
+    const stand = [N.a, N.b].find((q) => q.alive && Math.abs(q.body.getAngle()) < 0.35);
+    net(g, v, yard.netBox(N), { up: N.up, torn: N.torn && N.stands !== false, hoist: !!N.n.hoist, time: t, heap: stand && { x: stand.body.getPosition().x, y: stand.body.getPosition().y - stand.piece.h / 2 } });
+  }
+  for (const th of yard.things) if (th.alive && th.line) castLine(g, v, th.line, t);
+}
+
 // --------------------------------------------------------- the docks
 
 const WOOD = '#c98b55';
@@ -286,26 +499,55 @@ export function crane(g, v, c) {
   g.stroke();
   // The jib, and a bit the other way with the counterweight.
   const tip = c.x + c.dir * c.arm;
+  const back = c.both ? c.x - c.dir * c.arm : c.x - c.dir * 1.1;
   const jy0 = v.sy(top);
   const jy1 = v.sy(top + 0.3);
   g.fillStyle = '#f4a300';
-  g.fillRect(Math.min(v.sx(tip), v.sx(c.x - c.dir * 1.1)), jy1, Math.abs(v.sx(tip) - v.sx(c.x - c.dir * 1.1)), jy0 - jy1);
+  g.fillRect(Math.min(v.sx(tip), v.sx(back)), jy1, Math.abs(v.sx(tip) - v.sx(back)), jy0 - jy1);
   g.strokeStyle = '#b87700';
   g.lineWidth = Math.max(1, s * 0.035);
   g.beginPath();
-  for (let x = Math.min(c.x - c.dir * 1.1, tip); x < Math.max(c.x - c.dir * 1.1, tip); x += 0.4) {
+  for (let x = Math.min(back, tip); x < Math.max(back, tip) - 0.01; x += 0.4) {
     g.moveTo(v.sx(x), jy0);
     g.lineTo(v.sx(x + 0.2), jy1);
     g.lineTo(v.sx(x + 0.4), jy0);
   }
   g.stroke();
-  g.fillStyle = '#5c677d';
-  g.fillRect(v.sx(c.x - c.dir * 1.1) - 0.3 * s, jy1 - 0.1 * s, 0.6 * s, 0.6 * s);
+  if (c.both) {
+    // (A lift's counterweight sits on top, over the tower.)
+    g.fillStyle = '#5c677d';
+    g.fillRect(v.sx(c.x - 0.35), jy1 - 0.45 * s, 0.7 * s, 0.45 * s);
+  } else {
+    g.fillStyle = '#5c677d';
+    g.fillRect(v.sx(c.x - c.dir * 1.1) - 0.3 * s, jy1 - 0.1 * s, 0.6 * s, 0.6 * s);
+  }
   // The cab.
   g.fillStyle = '#e63946';
   g.fillRect(v.sx(c.x - 0.4), v.sy(top - 0.05), 0.8 * s, 0.75 * s);
   g.fillStyle = '#bde0fe';
   g.fillRect(v.sx(c.x - 0.25), v.sy(top - 0.18), 0.5 * s, 0.35 * s);
+  if (c.operator) {
+    // The driver at the window: cap, face, a hand on the lever.
+    const hx = v.sx(c.x + 0.02);
+    const hy = v.sy(top - 0.42);
+    g.fillStyle = '#1d3557';
+    g.fillRect(hx - 0.15 * s, v.sy(top - 0.52), 0.3 * s, 0.2 * s);
+    g.fillStyle = '#f1c27d';
+    g.beginPath();
+    g.arc(hx, hy, 0.11 * s, 0, TAU);
+    g.fill();
+    g.fillStyle = '#f4a300';
+    g.beginPath();
+    g.arc(hx, hy - 0.05 * s, 0.11 * s, Math.PI, TAU);
+    g.fill();
+    g.fillRect(hx - 0.02 * s, hy - 0.08 * s, 0.17 * s, 0.04 * s);
+    g.fillStyle = '#222';
+    g.fillRect(hx + 0.03 * s, hy - 0.01 * s, 0.025 * s, 0.03 * s);
+    g.strokeStyle = 'rgba(255,255,255,0.6)';
+    g.lineWidth = Math.max(1, s * 0.02);
+    g.strokeRect(v.sx(c.x - 0.25), v.sy(top - 0.18), 0.5 * s, 0.35 * s);
+    return;
+  }
   // The pulley at the tip.
   g.fillStyle = '#333';
   g.beginPath();
@@ -463,9 +705,61 @@ export function castLine(g, v, line, time) {
   g.fill();
 }
 // A piece of a dock (or a building): where its body is now.
+// A lift's basket, in front of whoever rides it: the trolley running on
+// the jib over it, two ropes down to its rim, and its wicker sides. (Its
+// inside, behind them, is drawn with the pieces.)
+export function basket(g, v, t, c) {
+  const s = v.s;
+  const p = t.piece;
+  const pos = t.body.getPosition();
+  const top = c.base + c.h;
+  g.fillStyle = '#5c677d';
+  g.fillRect(v.sx(pos.x - 0.3), v.sy(top + 0.02), 0.6 * s, 0.22 * s);
+  for (const e of [-1, 1]) rope(g, v, { x: pos.x + e * 0.15, y: top }, { x: pos.x + e * (p.w / 2 - 0.08), y: pos.y + p.h / 2 });
+  g.save();
+  g.translate(v.sx(pos.x), v.sy(pos.y));
+  const w = p.w * s;
+  const h = p.h * s;
+  g.fillStyle = '#c8963e';
+  g.fillRect(-w / 2, -h / 2 + h * 0.35, w, h * 0.65);
+  g.strokeStyle = '#8a5a2b';
+  g.lineWidth = Math.max(1, s * 0.03);
+  g.beginPath();
+  for (let k = 1; k < 3; k++) {
+    const y = -h / 2 + h * 0.35 + (h * 0.65 * k) / 3;
+    g.moveTo(-w / 2, y);
+    g.lineTo(w / 2, y);
+  }
+  for (let x = -w / 2 + 0.2 * s; x < w / 2; x += 0.2 * s) {
+    g.moveTo(x, -h / 2 + h * 0.35);
+    g.lineTo(x, h / 2);
+  }
+  g.stroke();
+  g.fillStyle = '#8a5a2b';
+  g.fillRect(-w / 2 - s * 0.04, -h / 2 + h * 0.3, w + s * 0.08, s * 0.08);
+  g.restore();
+}
+
 export function piece(g, v, t, pos, angle) {
   const p = t.piece;
   const s = v.s;
+  if (p.shape === 'basket') {
+    // (A lift's basket from behind: its back wall and floor, and its
+    // corner posts up to the rim. The front's drawn over the riders.)
+    g.save();
+    g.translate(v.sx(pos.x), v.sy(pos.y));
+    g.rotate(-angle);
+    const w = p.w * s;
+    const h = p.h * s;
+    g.fillStyle = '#7a5230';
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.fillStyle = '#8a5a2b';
+    g.fillRect(-w / 2, -h / 2, s * 0.1, h);
+    g.fillRect(w / 2 - s * 0.1, -h / 2, s * 0.1, h);
+    g.fillRect(-w / 2 - s * 0.04, -h / 2, w + s * 0.08, s * 0.08);
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(v.sx(pos.x), v.sy(pos.y));
   g.rotate(-angle);
