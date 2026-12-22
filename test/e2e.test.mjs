@@ -1628,9 +1628,11 @@ test('benji’s town: a treat tapped right by the shop -- stopped there in the d
       const park = (h) => Object.assign(h, { tile: { ...door }, x: door.x + 0.5, y: door.y + 0.5, path: [] });
       // (In the driver's seat, stopped right outside: in for it at once.)
       // (The cement mixer: nothing of its own to do at the café.)
+      // (Parked there first: getting in starts its own job -- concrete,
+      // if it were still at the yard.)
       const h = p.helpers.find((m) => m.kind === 'mixer');
-      p.enter(h);
       park(h);
+      p.enter(h);
       p.update(1 / 30);
       p.treat(cafe);
       const seat = { kind: h.deliver?.kind, stopped: !p.fp.go };
