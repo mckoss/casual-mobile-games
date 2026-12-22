@@ -6,6 +6,15 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.150.0
+- Benji's Town: every helper always has somewhere to go and something to
+  do there, whichever one you pick (you can still drive anywhere you
+  like).
+- Each stop (the helicopter's pickups and the hospital, ice cream, the
+  grocery, the robber to jail...) is watched from a step back, with a
+  moment to see it happen before you're off again.
+- Driving the island's long curved road is smooth.
+
 ## 1.149.1
 - Benji's Town: tapping a helper's button works even on a slow phone,
   while the town is still moving.
