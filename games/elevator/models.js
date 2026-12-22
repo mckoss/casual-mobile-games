@@ -166,7 +166,14 @@ export function person(look, opts = {}) {
     const sh = joint(body, `arm-${s}`, 0, y, 0.31);
     seg(sh, 0.07, 0.017, shirt);
     const el = joint(sh, `fore-${s}`, 0, 0, -0.07);
-    seg(el, 0.065, 0.015, skin, (lk, len) => lk.ball(skin, 0, 0, -len, 0.017, 8));
+    seg(el, 0.065, 0.015, skin, (lk, len) => {
+      lk.ball(skin, 0, 0, -len, 0.017, 8);
+      // (A watch on the left wrist -- for looking at, waiting for a lift.)
+      if (s === 'l') {
+        lk.add(M.matte('#2b2b2b'), new THREE.CylinderGeometry(0.0165, 0.0165, 0.012, 10).rotateX(PI / 2).translate(0, 0, -len * 0.78));
+        lk.add(M.plastic('#e9ecef'), new THREE.CylinderGeometry(0.008, 0.008, 0.004, 10).translate(0, -0.016, -len * 0.78));
+      }
+    });
     // (Something in the hand: a dumbbell.)
     if (opts.weights) {
       const w = new Kit();
@@ -186,7 +193,9 @@ export function person(look, opts = {}) {
 }
 
 // A person posed: how is one of walk, stand, press (the button), wait
-// (arms folded, a foot tapping), sit, type, eat, curl (dumbbells), squat
+// (arms folded, a foot tapping) -- and, kept waiting, glance (at their
+// watch), fidget (shifting from foot to foot), stomp (stamping, fists
+// shaken in the air) -- sit, type, eat, curl (dumbbells), squat
 // (the barbell), run (the treadmill), cycle, wave; t the time.
 export function posePerson(g, how, t, seed = 0) {
   const o = {};
@@ -241,6 +250,44 @@ export function posePerson(g, how, t, seed = 0) {
     set('fore-l', -1.6, 0.6);
     set('fore-r', -1.6, -0.6);
     if (seed % 3 === 0) set('shin-r', Math.max(0, Math.sin(ph * 9)) * 0.25);
+  } else if (how === 'glance') {
+    // A look at the watch: the left wrist up in front, the head bent to it;
+    // the other hand on the hip.
+    body.rotation.y = 0.12;
+    set('arm-l', -0.55, 0.35);
+    set('fore-l', -1.75, 0.5);
+    set('arm-r', 0.15, -0.45);
+    set('fore-r', -1.1);
+  } else if (how === 'fidget') {
+    // Shifting from one foot to the other, hands on hips.
+    const w = Math.sin(ph * 1.7);
+    body.rotation.x = w * 0.07;
+    body.position.y = w * 0.008;
+    set('leg-l', -Math.max(0, -w) * 0.15);
+    set('leg-r', -Math.max(0, w) * 0.15);
+    set('shin-l', Math.max(0, -w) * 0.35);
+    set('shin-r', Math.max(0, w) * 0.35);
+    set('arm-l', 0.15, 0.45);
+    set('arm-r', 0.15, -0.45);
+    set('fore-l', -1.1);
+    set('fore-r', -1.1);
+  } else if (how === 'stomp') {
+    // Stamping, a foot at a time, hard; a fist shaken over their head (now
+    // one arm, now the other), the other hand on the hip.
+    const c = ph * 1.4;
+    const u = c % 1;
+    const lift = u < 0.5 ? Math.sin((u / 0.5) * PI) : 0;
+    const leg = Math.floor(c) % 2 ? 'l' : 'r';
+    set(`leg-${leg}`, -0.95 * lift);
+    set(`shin-${leg}`, 1.5 * lift);
+    body.position.z = u > 0.5 && u < 0.62 ? -0.008 : 0;
+    body.rotation.x = (leg === 'l' ? 1 : -1) * lift * 0.05;
+    const shake = Math.sin(ph * 17);
+    const [up, hip, side] = Math.floor(ph / 2.5) % 2 ? ['l', 'r', 1] : ['r', 'l', -1];
+    set(`arm-${up}`, -2.45, side * 0.3);
+    set(`fore-${up}`, -1.0 + shake * 0.55);
+    set(`arm-${hip}`, 0.15, -side * 0.45);
+    set(`fore-${hip}`, -1.1);
   } else if (how === 'type') {
     set('arm-l', -0.55);
     set('arm-r', -0.55);
