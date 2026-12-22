@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.149.1
+- Benji's Town: tapping a helper's button works even on a slow phone,
+  while the town is still moving.
+
 ## 1.149.0
 - Benji's Town is 3D now: detailed houses of brick, siding, stone and
   shingle, shiny paint on the cars and trucks, real shadows, textured
