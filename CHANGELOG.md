@@ -6,6 +6,16 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.151.0
+- Elevator Operator is 3D now: a cutaway building faced in granite, its
+  rooms furnished -- desks with glowing screens, laid restaurant tables,
+  sofas and lamps in the flats, a lobby, cars in the garage -- and its
+  people at them: typing, eating, and in the gym running on treadmills,
+  curling dumbbells, squatting with a barbell and cycling. The lifts have
+  glass doors that slide open, the cat is a real-looking cat, and the tall
+  towers wear the Empire State crown.
+- On a wide screen the building is wider, with more in every room.
+
 ## 1.150.1
 - Benji's Town: the town's roads and grass no longer vanish (bare brown
   ground everywhere) on a tablet after a while.
