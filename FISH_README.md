@@ -1,6 +1,6 @@
 # Mad Fish: how hard is each level?
 
-Mad Fish has thirty levels. This is how we measure how hard each one is,
+Mad Fish has thirty-six levels. This is how we measure how hard each one is,
 what the measurements say, and how the levels were tuned with them so that
 the game gets harder steadily, with a breather wherever there's something
 new to learn.
@@ -8,11 +8,11 @@ new to learn.
 The measuring is done by `tools/mad-fish-eval.mjs`. It plays the real game
 -- the same physics (`games/mad-fish/world.js`), the same levels
 (`model.js`) and the same rule for when a shot is over as `play.js` -- a
-few thousand shots a level. Nothing in it is a guess about the level's
+few thousand shots a level, every one on the physics. Nothing in it is a guess about the level's
 looks: a level is as hard as it plays.
 
 ```sh
-node tools/mad-fish-eval.mjs                 # every level (about an hour on four cores)
+node tools/mad-fish-eval.mjs                 # every level (about forty minutes on four cores)
 node tools/mad-fish-eval.mjs 19 20           # just these
 node tools/mad-fish-eval.mjs 19 --scale 0.5  # quicker and rougher
 node tools/mad-fish-eval.mjs --report --md   # the table again, as Markdown
@@ -30,14 +30,26 @@ A shot is an **aim**: the angle, how far the slingshot's pulled, when the
 fish's trick is tapped, and -- on levels where things move -- when it's let
 go. Each level is played four ways.
 
-**1. Flailing.** Every fish is flung at a random aim that at least reaches
-the level, its trick tapped at a random moment. A hundred games.
+**Useful angles.** First, the level's *window*: a plain fish is flung at
+every angle a degree apart, at every pull that gets as far as the level,
+and the window runs from the flattest angle that does any damage at all (a
+block cracked, a fisherman hurt) to the steepest, with 3° more each way
+for slack. Every other angle does nothing -- into the sea, over the top,
+or into a rock that nothing gets through. Where a rock or a lighthouse
+stands in front, the window starts at the flattest lob that clears it.
+All the aiming below stays inside the window.
+
+**1. Flailing.** Every fish is flung at a random aim in the window, its
+trick tapped at a random moment. A hundred games.
 *Flail wins* is how often that clears the level: how far luck alone gets
 you.
 
-**2. The first shot's landscape.** Twelve hundred first shots, spread
-evenly over every aim that reaches the level. *First target* is the share
-of them that dunk at least one fisherman: how big the target is, in the
+**2. The first shot's landscape.** A sweep: the window 3° at a time, at
+three pulls (60%, 80% and a full pull -- a lob over a rock wants a soft
+one), the fish's trick aimed at the nearest fisherman; then a degree at a
+time either side of the sweep's two best peaks. Thirty to ninety shots.
+*First target* is the share of the sweep's shots that reach the level and
+dunk at least one fisherman: how big the target is, in the
 player's own terms (how much of the slingshot's range works). The same
 shots say which fisherman goes in first and by what kind of arc (flat,
 middling or lobbed) -- the *ways in*: each fisherman-and-arc pairing that
@@ -45,8 +57,8 @@ accounts for at least 8% of the shots that work. A level with one way in is
 a puzzle with one answer; a level with six can be played six ways.
 
 **3. A practised player.** Someone who knows the level: for each fish in
-turn they try a spread of aims (at the fishermen still standing, and
-around), take the few best, and choose the one that does best *on average
+turn they sweep the window the same way, from wherever the game stands,
+take the few best, and choose the one that does best *on average
 when their hand wobbles*. Then their hand does wobble, the shot lands
 where it lands, and they plan the next fish from whatever is left
 standing. Eight games each for four hands:

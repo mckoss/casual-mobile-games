@@ -299,7 +299,7 @@ export const LEVELS = [
     fisherman(L, 20.4, d + 0.7, 'deckhand', { act: 'fish', face: 1 });
   } },
   // 6. The long wharf: a shack, crates, a barrel -- and Zip.
-  { name: 'The Long Wharf', fish: ['zip', 'zip', 'bop', 'zip', 'bop'], build(L) {
+  { name: 'The Long Wharf', fish: ['zip', 'zip', 'bop', 'zip', 'bop', 'bop'], build(L) {
     const d = dock(L, 11.5, 23.5, 1.2);
     shack(L, 14, d, { act: 'tea' });
     crate(L, 16.2, d);
@@ -326,7 +326,7 @@ export const LEVELS = [
     fisherman(L, 22, d, 'deckhand', { act: 'fish', face: 1 });
   } },
   // 9. The boathouse: wide, crates stacked high -- and Puff.
-  { name: 'The Boathouse', fish: ['puff', 'puff', 'bop', 'puff', 'bop'], build(L) {
+  { name: 'The Boathouse', fish: ['puff', 'puff', 'bop', 'puff', 'bop', 'bop'], build(L) {
     const d = dock(L, 12, 24, 1.2);
     for (let k = 0; k < 4; k++) crate(L, 13.4, d + k * 0.7, 0.7, k % 2 ? 'glass' : 'wood');
     const a = shack(L, 17.2, d, { w: 3.2, h: 1.8, size: 'deckhand', act: 'sweep' });
@@ -334,12 +334,13 @@ export const LEVELS = [
     shack(L, 21.6, d, { mat: 'stone', top: 'wood', roofed: true, act: 'walk' });
   } },
   // 10. The lighthouse.
-  { name: 'The Lighthouse', fish: ['bop', 'bop', 'school', 'zip', 'bop', 'bop'], tip: 'The <b>lighthouse</b> is in the way -- nothing gets through that! Aim <b>high</b> and lob it over.', build(L) {
+  { name: 'The Lighthouse', fish: ['bop', 'bop', 'school', 'zip', 'bop', 'bop', 'bop'], tip: 'The <b>lighthouse</b> is in the way -- nothing gets through that! Aim <b>high</b> and lob it over.', build(L) {
     // (The lighthouse out on its rock; the keepers' cottage on the dock.)
-    rock(L, 9.6, 7.8, { tower: true });
+    rock(L, 9.6, 7.2, { tower: true });
     const d = dock(L, 14, 21.2, 1.2);
     shack(L, 18.6, d, { w: 2.6, h: 1.8, act: 'read' });
-    shack(L, 15.4, d, { h: 1.4, act: 'tea' });
+    crate(L, 14.8, d);
+    fisherman(L, 15.9, d, 'deckhand', { act: 'tea' });
   } },
   // 11. The harbour steps: three docks, each higher than the last.
   { name: 'Harbour Steps', fish: ['zip', 'puff', 'bop', 'school', 'dive', 'bop'], build(L) {
@@ -384,7 +385,7 @@ export const LEVELS = [
   } },
   // 14. The fish market: stalls, crates, a clock tower -- behind a sea
   // wall of stone blocks.
-  { name: 'The Fish Market', fish: ['puff', 'school', 'zip', 'dive', 'bop', 'bop'], tip: 'A <b>sea wall</b>! Knock it down to get at them -- or lob a fish over the top.', build(L) {
+  { name: 'The Fish Market', fish: ['puff', 'school', 'zip', 'dive', 'bop', 'bop', 'bop'], tip: 'A <b>sea wall</b>! Knock it down to get at them -- or lob a fish over the top.', build(L) {
     const d = dock(L, 11, 25, 1.2);
     L.pieces.push(piece('stone', 11.8, d + 0.55, 1.1, 1.1), piece('wood', 11.8, d + 1.5, 0.8, 0.8));
     shack(L, 14, d, { h: 1.3, mat: 'glass', act: 'nap' });
@@ -413,10 +414,10 @@ export const LEVELS = [
   } },
   // 16. A fisherman casting his line, again and again, out towards the
   // beach: a line going out catches a fish -- time it.
-  { name: 'Gone Fishing', fish: ['bop', 'bop', 'bop', 'bop'], tip: 'Watch his rod! When he <b>casts</b>, his line catches any fish it meets. Shoot between casts -- or high over it.', build(L) {
+  { name: 'Gone Fishing', fish: ['bop', 'bop', 'bop'], tip: 'Watch his rod! When he <b>casts</b>, his line catches any fish it meets. Shoot between casts -- or high over it.', build(L) {
     const d = dock(L, 12, 19.2, 1);
     fisherman(L, 13, d, 'deckhand', { act: 'cast', reach: 4 });
-    shack(L, 16.6, d, { roofed: true, act: 'tea' });
+    shack(L, 16.6, d, { roofed: true, top: 'stone', act: 'tea' });
     crate(L, 18.5, d);
   } },
   // 17. A ladder up the side of the lookout: a fisherman going up and
@@ -438,7 +439,7 @@ export const LEVELS = [
     shack(L, 18.6, d, { roofed: true, act: 'read' });
   } },
   // 19. Nets hung out to dry in front of the shack: they catch a fish.
-  { name: 'Drying Nets', fish: ['bop', 'zip', 'bop', 'zip'], tip: '<b>Nets</b> catch fish! Lob one over them -- or send a fast fish (tap!) to rip right through.', build(L) {
+  { name: 'Drying Nets', fish: ['bop', 'zip', 'bop', 'zip', 'bop'], tip: '<b>Nets</b> catch fish! Lob one over them -- or send a fast fish (tap!) to rip right through.', build(L) {
     const d = dock(L, 11.5, 21, 1);
     nets(L, 13, 15.6, d, { h: 2.8 });
     shack(L, 17.6, d, { roofed: true, act: 'tea' });
@@ -525,7 +526,7 @@ export const LEVELS = [
   // 27. The boatyard: the crane (behind, again), and off its jib, in a
   // row, a stone block and two boats up in slings, a fisherman in each --
   // swing the block and the boats bang together.
-  { name: 'The Boatyard', fish: ['zip', 'bop', 'bop'], tip: 'Boats up in <b>slings</b>! Swing the block into them and they bang together...', build(L) {
+  { name: 'The Boatyard', fish: ['zip', 'school', 'bop'], tip: 'Boats up in <b>slings</b>! Swing the block into them and they bang together...', build(L) {
     const d = dock(L, 12, 21.4, 1);
     const up = { h: 5.6, dir: -1, rope: 1.6 };
     crane(L, 22.1, d, { ...up, arm: 9.9, load: 1.1 });
@@ -553,7 +554,7 @@ export const LEVELS = [
     fisherman(L, 24.2, d, 'deckhand', { act: 'walk', route: [[24.4, d], [22.65, d], [22.65, y], [19.7, y]] });
   } },
   // 29. The regatta: three boats, a pier with nets at the end.
-  { name: 'Regatta', fish: ['bop', 'zip', 'school', 'puff'], build(L) {
+  { name: 'Regatta', fish: ['bop', 'zip', 'school', 'puff', 'bop'], build(L) {
     boat(L, 9.6, { w: 2.6, sway: 1, period: 6 }, (top) => fisherman(L, 9.8, top, 'deckhand', { act: 'spyglass' }));
     boat(L, 15.6, { w: 3, sway: 1.1, period: 8.5, phase: 2 }, (top) => shack(L, 15.6, top, { w: 1.9, h: 1.4, roofed: true, act: 'tea' }));
     boat(L, 20, { w: 3.2, sway: 1, period: 7, phase: 4 }, (top) => {
@@ -591,7 +592,7 @@ export const LEVELS = [
   } },
   // 32. The stone quay: an iron post out front, stone all the way up --
   // every block takes two knocks.
-  { name: 'The Stone Quay', fish: ['puff', 'dive', 'zip'], build(L) {
+  { name: 'The Stone Quay', fish: ['bop', 'dive', 'zip'], build(L) {
     const d = dock(L, 11.5, 24, 1);
     post(L, 'iron', 12.6, d, 2.2);
     const a = shack(L, 15, d, { w: 2.6, mat: 'stone', top: 'stone', act: 'walk' });
@@ -610,7 +611,7 @@ export const LEVELS = [
   } },
   // 34. Swing shift: the crane behind, a stone block, a boat in a sling, and
   // a stone house with someone pacing inside.
-  { name: 'Swing Shift', fish: ['bop', 'zip', 'dive'], build(L) {
+  { name: 'Swing Shift', fish: ['bop', 'zip', 'bop'], build(L) {
     const d = dock(L, 12, 21.4, 1);
     const up = { h: 5.6, dir: -1, rope: 1.6 };
     crane(L, 22.1, d, { ...up, arm: 9.6, load: 1.1 });
@@ -621,7 +622,7 @@ export const LEVELS = [
   } },
   // 35. Storm harbour: a rock out front, a glass hut on a boat, an ice tower
   // on the dock.
-  { name: 'Storm Harbour', fish: ['zip', 'puff', 'bop', 'dive', 'school'], build(L) {
+  { name: 'Storm Harbour', fish: ['zip', 'puff', 'bop', 'dive', 'school', 'bop'], build(L) {
     rock(L, 9, 7.2);
     boat(L, 14.4, { w: 3, sway: 1.1, period: 8 }, (top) => {
       shack(L, 14.4, top, { w: 2, h: 1.4, mat: 'glass', top: 'wood', roofed: true, act: 'tea' });
@@ -634,7 +635,7 @@ export const LEVELS = [
   } },
   // 36. The grand harbour: a boat, a caster, the lookout and its ladder,
   // nets, and the lighthouse.
-  { name: 'The Grand Harbour', fish: ['zip', 'school', 'dive', 'bop'], build(L) {
+  { name: 'The Grand Harbour', fish: ['zip', 'school', 'dive'], build(L) {
     boat(L, 10, { w: 2.8, sway: 1.2, period: 7.5 }, (top) => {
       shack(L, 10.1, top, { w: 1.9, h: 1.4, roofed: true, act: 'spyglass' });
     });

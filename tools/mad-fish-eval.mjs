@@ -347,7 +347,7 @@ export function evaluate(n, scale = 1, log = () => {}) {
   const pool = [];
   {
     const { grid, all } = sweep(L, [], L.fish[0], run(L, []).men);
-    for (const s of all) pool.push({ c: s.c, v: s.v, d: s.r.dunked, won: s.r.won, caught: s.r.caught });
+    for (const s of all) pool.push({ c: s.c, v: s.v, d: s.r.dunked, won: s.r.won, caught: s.r.caught, broken: s.r.broken });
     const N = Math.max(1, grid.length);
     const hits = grid.filter((s) => s.r.dunked.length);
     out.hit = hits.length / N;
@@ -377,11 +377,39 @@ export function evaluate(n, scale = 1, log = () => {}) {
     return best.c;
   };
   const T = Math.max(2, Math.round(8 * scale));
+  // His first shot needn't dunk anyone: it may only knock a wall down, so
+  // the next fish gets through. So of the sweep's best first shots, and the
+  // ones that break the most, each is worth what it and the best second
+  // shot after it do together (that second shot found by sweeping again
+  // from where the first leaves things) -- and so with his hand wobbling on
+  // the first: the same second shot after it.
+  const follow = new Map();
+  const after = (c) => {
+    if (!follow.has(c)) {
+      const r = run(L, [c]);
+      let best = null;
+      if (!r.won && L.fish.length > 1) for (const x of sweep(L, [c], L.fish[1], r.men).all) if (!best || x.v > best.v) best = x;
+      follow.set(c, best ? best.c : null);
+    }
+    return follow.get(c);
+  };
+  const two = (c, f) => value(run(L, f ? [c, f] : [c]));
+  const openers = [...topDistinct(pool, 4), ...topDistinct(pool.map((s) => ({ ...s, v: s.broken })), 3)];
+  const opener = (m) => {
+    let best = null;
+    for (const s of openers) {
+      const f = after(s.c);
+      let sum = two(s.c, f);
+      for (let i = 0; i < 10; i++) sum += two(perturb(L, s.c, m, u), f);
+      if (!best || sum > best.sum) best = { c: s.c, sum };
+    }
+    return best.c;
+  };
   out.hands = {};
   out.firsts = [];
   const trials = [];
   for (const m of HANDS) {
-    const first = robust([], topDistinct(pool, 6), m, 10);
+    const first = opener(m);
     out.firsts.push(brief(first));
     let wins = 0;
     for (let i = 0; i < T; i++) {
