@@ -6,6 +6,14 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.149.0
+- Benji's Town is 3D now: detailed houses of brick, siding, stone and
+  shingle, shiny paint on the cars and trucks, real shadows, textured
+  roads, and more houses along the streets. At night the windows glow, the
+  street lamps light pools on the road, and headlights shine ahead.
+- It draws as finely as your phone keeps up with, smoothly.
+- The helpers' buttons are easier to tap while the town is moving.
+
 ## 1.148.2
 - Mad Fish's captain's "Oy?!" is a real person's startled cry now,
   recorded for the game.
