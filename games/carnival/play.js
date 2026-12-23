@@ -6,7 +6,7 @@ import * as THREE from './lib/three.js';
 import * as CANNON from './lib/cannon.js';
 import {
   G, BUDDIES, BALL_R, POUCH, SPAN, CURTAIN, BACK, COMBO, MIN_PULL, MAX_PULL,
-  figureX, figureVX, launch, arc, shown,
+  figureX, figureVX, launch, arc, shown, boardUp, windowX, travelled,
 } from './model.js';
 import { buddy, pose, figure, figureBox, isSide, mat, BUDDY_COLORS } from './figures.js';
 
@@ -76,6 +76,7 @@ export class Play {
     this.booth();
     this.slingshot();
     this.makeFigures();
+    this.makeHurdles();
     this.makeBuddies();
     this.effects();
 
@@ -352,6 +353,107 @@ export class Play {
     }
   }
 
+  // What's in the way, from round 5: the pop-up boards and the screen with
+  // its sliding window. Moved by the conveyors' clock, like the figures
+  // (and, like them, by setting their velocity: a buddy bounces off).
+  makeHurdles() {
+    this.hurdles = [];
+    const body = (w, h, d) => {
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: this.mWood, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
+      b.allowSleep = false;
+      this.world.addBody(b);
+      return b;
+    };
+    if (this.rd.boards.length) {
+      const face = canvasTex(256, 192, (g, w, h) => {
+        g.fillStyle = '#fffaf0';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#e63946';
+        for (let k = -6; k < 12; k += 2) {
+          g.beginPath();
+          g.moveTo(k * 32, h);
+          g.lineTo(k * 32 + 32, h);
+          g.lineTo(k * 32 + 32 + h, 0);
+          g.lineTo(k * 32 + h, 0);
+          g.fill();
+        }
+        g.strokeStyle = '#ffd60a';
+        g.lineWidth = 14;
+        g.strokeRect(7, 7, w - 14, h - 14);
+      });
+      const faceMat = new THREE.MeshLambertMaterial({ map: face });
+      const edge = mat('#8b5a2b');
+      for (const b of this.rd.boards) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, 0.06), [edge, edge, edge, edge, faceMat, edge]);
+        this.scene.add(mesh);
+        this.hurdles.push({ kind: 'board', b, mesh, body: body(b.w, b.h, 0.06) });
+      }
+    }
+    const s = this.rd.screen;
+    if (s) {
+      const h = s.y1 - s.y0;
+      const w = 2 * CURTAIN + s.reach;
+      const paint = canvasTex(512, 256, (g, cw, ch) => {
+        const gr = g.createLinearGradient(0, 0, 0, ch);
+        gr.addColorStop(0, '#5a189a');
+        gr.addColorStop(1, '#240046');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, cw, ch);
+        g.fillStyle = 'rgba(255,214,10,0.8)';
+        for (let k = 0; k < 18; k++) {
+          const x = ((k * 97) % 17) / 17 * cw;
+          const y = ((k * 53) % 11) / 11 * ch;
+          g.beginPath();
+          g.arc(x, y, 3 + (k % 3) * 2, 0, Math.PI * 2);
+          g.fill();
+        }
+      }, [2, 1]);
+      const paintMat = new THREE.MeshLambertMaterial({ map: paint });
+      const trim = mat('#ffd60a', { shiny: true });
+      for (const side of [-1, 1]) {
+        const g = new THREE.Group();
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), paintMat);
+        g.add(panel);
+        // (A gold edge round the window.)
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.14), trim);
+        post.position.x = -side * (w / 2);
+        g.add(post);
+        this.scene.add(g);
+        this.hurdles.push({ kind: 'screen', side, w, mesh: g, body: body(w, h, 0.08) });
+      }
+    }
+    this.placeHurdles(this.t, true);
+  }
+
+  placeHurdles(t, jump) {
+    for (const hd of this.hurdles) {
+      let x;
+      let y;
+      let z;
+      if (hd.kind === 'board') {
+        const { b } = hd;
+        x = b.x;
+        y = b.y - b.h / 2 + boardUp(b, t) * b.h;
+        z = b.z;
+      } else {
+        const s = this.rd.screen;
+        x = windowX(s, t) + hd.side * (s.gap / 2 + hd.w / 2);
+        y = (s.y0 + s.y1) / 2;
+        z = s.z;
+      }
+      const body = hd.body;
+      if (jump) {
+        body.position.set(x, y, z);
+        body.velocity.set(0, 0, 0);
+      } else body.velocity.set((x - body.position.x) / STEP, (y - body.position.y) / STEP, 0);
+    }
+    if (jump) this.showHurdles();
+  }
+
+  showHurdles() {
+    for (const hd of this.hurdles) hd.mesh.position.set(hd.body.position.x, hd.body.position.y, hd.body.position.z);
+  }
+
   // A figure standing on its conveyor at time t.
   placeFig(fig, t) {
     const x = figureX(fig.row, fig.f, t);
@@ -590,6 +692,7 @@ export class Play {
         }
         b.velocity.set(vx, 0, 0);
       }
+      this.placeHurdles(this.t, false);
       this.world.step(STEP);
       while (this.queued.length) this.knock(this.queued.shift());
     }
@@ -614,8 +717,9 @@ export class Play {
       mesh.visible = (fig.up ? Math.abs(body.position.x) < CURTAIN + 0.6 : true) && body.position.y > -1;
       if (mesh.userData.flame) mesh.userData.flame.scale.y = 0.8 + Math.random() * 0.5;
     }
+    this.showHurdles();
     this.belts.forEach(({ row, tex }) => {
-      const off = row.mode === 'loop' ? row.dir * row.speed * this.t : figureX(row, { at: 0 }, this.t);
+      const off = row.mode === 'loop' ? travelled(row, this.t) : figureX(row, { at: 0 }, this.t);
       tex.offset.x = -off / 0.6;
     });
     this.updateBuddies(dt);

@@ -44,7 +44,6 @@ export function floorName(b, f) {
 
 export const CARS = 2; // lifts in a building (but just one on the first day)
 export const CAPACITY = 6;
-export const QUEUE = 4; // stops you can line up for a lift (the next one and three after it)
 export const VMAX = 2.5; // floors per second
 export const ACCEL = 2.5; // floors per second^2
 export const DOOR = 0.8; // seconds for the doors to open, or to close
@@ -428,16 +427,18 @@ export class Sim {
   }
 
   // A tap on a floor in lift i's shaft: the floor joins the stops lined up
-  // for it, visited in order -- up to QUEUE in all. False if there's no
-  // room (it's refused).
+  // for it, visited in order -- as many as you like, each kept till it's
+  // been to it (nothing lined up is ever dropped for a later tap).
+  // (Always true: there's always room.)
   request(i, f) {
     const car = this.cars[i];
     if (this.over || f < 0 || f >= this.floors) return true;
-    const stops = car.target === null ? [] : [car.target, ...car.queue];
+    // (At a stop, doors open, the rest wait in the queue with no target till
+    // it's ready to go: a tap then goes after them, never ahead of them.)
+    const stops = car.target === null ? car.queue : [car.target, ...car.queue];
     const last = stops.length ? stops.at(-1) : car.phase === 'moving' ? null : this.floorOf(car);
     if (f === last) return true; // (going there already)
-    if (stops.length >= QUEUE) return false;
-    if (car.target === null) car.target = f;
+    if (car.target === null && !car.queue.length) car.target = f;
     else car.queue.push(f);
     return true;
   }

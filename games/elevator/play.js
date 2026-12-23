@@ -187,7 +187,7 @@ class Tower {
     if (f < 0 || f >= this.B.floors) return false;
     const i = this.shaftX.findIndex((sx) => x >= sx - this.gap / 2 && x <= sx + this.shaftW + this.gap / 2);
     if (i < 0) return false;
-    // Lined up after its other stops -- or, with four already, refused.
+    // Lined up after its other stops (however many).
     if (this.sim.request(i, f)) {
       this.ripples.push({ i, f, t: 0 });
       this.hooks.sfx?.('tap');
@@ -868,7 +868,7 @@ class Tower {
             ctx.setLineDash([]);
           }
           ctx.fillStyle = '#50dcff';
-          ctx.fillText(String(k + 1), x + 6, yy + 5 + (stops.indexOf(f) < k ? 10 : 0));
+          ctx.fillText(String(k + 1), x + 6 + 10 * stops.slice(0, k).filter((g) => g === f).length, yy + 5);
         });
       }
     }

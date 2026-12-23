@@ -31,7 +31,8 @@ the whole arcade.
   (they fish, drink tea, nap... and run). Thirty levels: boats, ladders,
   nets, a crane, and lines cast out that catch fish.
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
-  aim and let fly with a ball buddy at the figures riding the conveyors;
+  aim and let fly with a ball buddy at the figures riding the conveyors --
+  past pop-up boards, lurching belts and a sliding window in later rounds;
   a scoreboard of your best rounds for each.
 - **Car Jam** -- swipe cars out of a jammed parking lot; mind the grannies.
 - **Tap Maze** -- tap arrows to send them off the board, if their path is clear.

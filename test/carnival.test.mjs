@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  round, figureX, figureVX, inView, launch, arc, shown, stars, par, record, TOP, BUDDIES,
+  round, figureX, figureVX, inView, boardUp, windowX, CURTAIN, launch, arc, shown, stars, par, record, TOP, BUDDIES,
   ROWS, POUCH, G, SPAN, MIN_PULL, MAX_PULL, HIDE, GOLD,
 } from '../games/carnival/model.js';
 
@@ -109,6 +109,58 @@ test('stars: one for the round, two and three for a good score', () => {
   assert.equal(stars(rd, p.two - 1), 1);
   assert.equal(stars(rd, p.two), 2);
   assert.equal(stars(rd, p.three), 3);
+});
+
+test('harder as the rounds go on: pop-up boards from round 5, lurching belts from 6, a screen with a sliding window from 7 -- more of each later', () => {
+  for (let n = 1; n <= 4; n++) {
+    const rd = round(n);
+    assert.equal(rd.boards.length, 0);
+    assert.equal(rd.screen, null);
+    assert.ok(rd.rows.every((w) => !w.jerk), `round ${n}: steady belts`);
+  }
+  assert.ok(round(5).boards.length >= 2);
+  assert.ok(round(15).boards.length > round(5).boards.length, 'more boards later');
+  assert.ok(round(6).rows.some((w) => w.jerk) && !round(5).rows.some((w) => w.jerk));
+  assert.equal(round(6).screen, null);
+  assert.ok(round(7).screen);
+  assert.ok(round(15).screen.gap < round(7).screen.gap, 'a narrower window later');
+  assert.ok(round(15).screen.period < round(7).screen.period, 'and quicker');
+  for (let n = 5; n <= 30; n++) {
+    const rd = round(n);
+    for (const b of rd.boards) {
+      // Each board pops up and drops down again: up some of the time, down
+      // some of the time, in between only briefly; in the open.
+      const ups = Array.from({ length: 400 }, (_, k) => boardUp(b, (k / 400) * b.period));
+      assert.ok(ups.every((u) => u >= 0 && u <= 1));
+      const up = ups.filter((u) => u === 1).length / ups.length;
+      const down = ups.filter((u) => u === 0).length / ups.length;
+      assert.ok(up > 0.3 && down > 0.3, `round ${n}: up ${up}, down ${down}`);
+      assert.ok(Math.abs(b.x) + b.w / 2 < CURTAIN, `round ${n}: a board at ${b.x} is in view`);
+    }
+    if (rd.screen) {
+      const s = rd.screen;
+      // The window goes from one side to the other.
+      const xs = Array.from({ length: 200 }, (_, k) => windowX(s, (k / 200) * s.period));
+      assert.ok(Math.min(...xs) < -2 && Math.max(...xs) > 2);
+      assert.ok(s.gap > 4 * 0.16 * 1.5, 'room for a buddy through it');
+    }
+  }
+});
+
+test('a lurching belt: its figures speed up and stall, and jerk back a little -- but go on round, no jumps', () => {
+  const w = round(8).rows.find((r) => r.jerk);
+  const f = w.figures[0];
+  const vs = Array.from({ length: 600 }, (_, k) => figureVX(w, f, k / 60));
+  assert.ok(vs.some((v) => v * w.dir < 0), 'jerks back');
+  assert.ok(Math.max(...vs.map((v) => v * w.dir)) > 2 * w.speed, 'and lurches on');
+  // Its velocity is how its position changes (so a hit carries it on).
+  for (let k = 1; k < 600; k++) {
+    const a = figureX(w, f, (k - 1) / 60);
+    const b = figureX(w, f, k / 60);
+    if (Math.abs(b - a) > 1) continue; // (round the back)
+    assert.ok(Math.abs((b - a) * 60 - figureVX(w, f, (k - 0.5) / 60)) < 0.05);
+  }
+  assert.ok(figureX(w, f, 120) * w.dir !== figureX(w, f, 0) * w.dir);
 });
 
 test('a fixed supply: every round has more figures than buddies, and enough points on the shelves for three stars', () => {

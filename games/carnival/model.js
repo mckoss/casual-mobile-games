@@ -44,7 +44,12 @@ export function seeded(seed) {
 
 // Round n: its rows. Alternate rows run left-to-right and right-to-left;
 // some, from round 2, rock back and forth instead. Every round a little
-// quicker, and from round 4 a fourth row, at the back.
+// quicker, and from round 4 a fourth row, at the back. Then something new
+// to get past, and more of it each round after:
+//   round 5: boards that pop up in front of a row and drop again (`boards`);
+//   round 6: belts that lurch -- speeding up, stalling, jerking back (`jerk`);
+//   round 7: a screen across the back rows, a window in it sliding to and
+//            fro: shoot through the window (`screen`).
 //   { row, z, y, value, mode: 'loop' | 'rock', dir, speed, figures: [{ kind, value, at }] }
 // A looping row's figures are spread round the loop (at: where along it);
 // a rocking row's sit side by side (at: offset from the middle), the whole
@@ -70,6 +75,9 @@ export function round(n) {
     } else {
       row.mode = 'loop';
       row.speed = (0.7 + 0.15 * i) * quick;
+      // (Lurching: how far its speed swings either side of steady -- past
+      // 1, it stops and jerks back a little each time round.)
+      if (n >= 6 && i % 2 === 0) row.jerk = { a: Math.min(1.7, 1.1 + 0.1 * (n - 6)), w: 2 * Math.PI / (2.2 + r() * 1.2), ph: r() * 6.3 };
       const k = i === 0 ? 5 : 6;
       for (let j = 0; j < k; j++) row.figures.push({ at: (j / k) * 2 * SPAN });
     }
@@ -91,7 +99,51 @@ export function round(n) {
     f.kind = 'gold';
     f.value = GOLD;
   }
-  return { n, rows };
+  // Pop-up boards, in front of the nearer rows.
+  const boards = [];
+  if (n >= 5) {
+    const k = Math.min(5, 2 + Math.floor((n - 5) / 2));
+    for (let j = 0; j < k; j++) {
+      const row = rows[j % 2 ? 1 : 0];
+      const slot = Math.floor(j / 2);
+      const x = (slot - (Math.ceil(k / 2) - 1) / 2) * 2.2 * (j % 2 ? -1 : 1) + (r() - 0.5) * 0.6;
+      const lim = CURTAIN - 1.15 / 2 - 0.15;
+      boards.push({
+        row: row.row, x: Math.max(-lim, Math.min(lim, x)), z: row.z + 0.2, y: row.y - 0.12, w: 1.15, h: 0.95 * row.scale,
+        period: Math.max(2.6, 4.4 - 0.12 * (n - 5)) + r() * 0.8, ph: r(),
+      });
+    }
+  }
+  // The screen with its sliding window, between the middle rows and the
+  // back ones.
+  const screen = n >= 7 && rows.length > 2
+    ? { z: (ROWS[1].z + ROWS[2].z) / 2, y0: ROWS[1].y + 0.1, y1: 4.7, gap: Math.max(1.25, 2.1 - 0.07 * (n - 7)), reach: 2.2, period: Math.max(3.6, 6.5 - 0.25 * (n - 7)) }
+    : null;
+  return { n, rows, boards, screen };
+}
+
+// How far up a pop-up board is at time t, 0 (down, out of sight in the
+// shelf) to 1 (all the way up): up for a while, down for a while, quick
+// between.
+export function boardUp(b, t) {
+  const c = (((t / b.period + b.ph) % 1) + 1) % 1;
+  const ramp = 0.07;
+  if (c < 0.45) return 0;
+  if (c < 0.45 + ramp) return (c - 0.45) / ramp;
+  if (c < 1 - ramp) return 1;
+  return (1 - c) / ramp;
+}
+
+// Where the middle of the screen's window is at time t.
+export function windowX(s, t) {
+  return s.reach * Math.sin((2 * Math.PI * t) / s.period);
+}
+
+// How far along its loop a looping row has carried things by time t
+// (steady -- or lurching).
+export function travelled(row, t) {
+  const j = row.jerk;
+  return row.dir * row.speed * (j ? t + (j.a * Math.sin(j.w * t + j.ph) - j.a * Math.sin(j.ph)) / j.w : t);
 }
 
 // Where a figure on its row is at time t: its x, and whether it's out in
@@ -101,7 +153,7 @@ export function figureX(row, f, t) {
     return f.at + row.reach * Math.sin((2 * Math.PI * t) / row.period);
   }
   const L = 2 * SPAN;
-  const p = (((f.at + row.dir * row.speed * t) % L) + L) % L; // 0..L
+  const p = (((f.at + travelled(row, t)) % L) + L) % L; // 0..L
   return p - SPAN;
 }
 export const inView = (x) => Math.abs(x) < CURTAIN;
@@ -113,7 +165,8 @@ export function figureVX(row, f, t) {
     const w = (2 * Math.PI) / row.period;
     return row.reach * w * Math.cos(w * t);
   }
-  return row.dir * row.speed;
+  const j = row.jerk;
+  return row.dir * row.speed * (j ? 1 + j.a * Math.cos(j.w * t + j.ph) : 1);
 }
 
 // The pull on the slingshot -- (dx, dy) as fractions of the screen's

@@ -763,6 +763,23 @@ back than the one before, and ten ball buddies a round take their turn.
   right-to-left, round and round -- out from behind one side curtain, back
   behind the other; from round 2 some rows rock back and forth instead.
   Every round a little quicker. From round 3, one golden star worth 100.
+- **Harder as you go:** past round 4 speed alone made little difference,
+  so each of the next rounds brings something new to get past, and every
+  round after has more of it (each said once, at the start of the round
+  that brings it):
+  - round 5, **pop-up boards** (`boards`, `boardUp`): striped boards in
+    front of the two nearest rows that spring up out of the shelf, stay a
+    while and drop again -- a buddy bounces off one that's up. Two to
+    start, up to five, quicker as the rounds go on;
+  - round 6, **lurching belts** (`jerk`, `travelled`): the nearest and the
+    third rows speed up, stall and jerk back a little each time round
+    instead of running steadily (and the belt itself moves with them);
+  - round 7, **the screen** (`screen`, `windowX`): a painted wall across
+    the gallery in front of the back two rows, with a window in it sliding
+    from side to side -- shoot through the window to reach them. The
+    window narrows (2.1 m down to 1.25) and quickens as the rounds go on.
+  All of it moves by the conveyors' clock and is moved like the figures
+  (kinematic bodies, by their velocity), so it's the same every time.
 - **Physics** (cannon-es): a buddy is a ball that bounces off the shelves,
   the panels and the floor, and off other buddies. The figures riding the
   conveyors are moved by their velocity (so a hit feels which way they're
@@ -1306,8 +1323,9 @@ windows lighting up and going dark through the day, and someone passing
 behind a lit window now and then.
 
 - **Tap a floor in a lift's shaft** to send it there. Tap more floors to
-  line up to 4 stops (numbered in its shaft); it goes to them in order. A
-  fifth tap gets a buzz. A lift you haven't sent anywhere waits with its
+  line up more stops -- as many as you like (numbered in its shaft) --
+  and it goes to them in order; none is ever dropped for a later tap. A
+  lift you haven't sent anywhere waits with its
   doors open. At each stop it goes on only once everyone for that floor is
   out and everyone waiting there is in -- nobody is ever carried past their
   floor.

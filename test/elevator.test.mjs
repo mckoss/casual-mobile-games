@@ -58,16 +58,28 @@ test('one next stop at a time: a new one turns the lift round at once', () => {
   assert.equal(car.pos, 0);
 });
 
-test('tap ahead: up to four stops lined up for a lift, visited in order; a fifth is refused', () => {
+test('tap ahead: as many stops as you like lined up for a lift, every one visited, in order', () => {
   const sim = only([{ t: 400, from: 1, to: 2 }]);
   const g = sim.building.ground;
-  const stops = [g + 4, g + 2, g + 6, g + 1];
+  const stops = [g + 4, g + 2, g + 6, g + 1, g + 8, g + 3, g + 7, g + 2];
   for (const f of stops) assert.ok(sim.request(0, f));
-  assert.equal(sim.request(0, g + 8), false, 'no room for a fifth');
-  assert.ok(sim.request(0, g + 1), 'the last one again: fine, going there already');
-  const ev = run(sim, 40);
+  assert.ok(sim.request(0, g + 2), 'the last one again: fine, going there already');
+  const ev = run(sim, 80);
   assert.deepEqual(ev.filter((e) => e.type === 'stop' && e.car === 0).map((e) => e.floor), stops);
-  assert.ok(sim.request(0, g + 8), 'room again once they\'re done');
+});
+
+test('tap ahead while it\'s stopped, doors open, with stops lined up: the new one goes last, not first', () => {
+  const g = TALL.building.ground;
+  const sim = only([{ t: 0.1, from: g + 2, to: g + 1 }, { t: 400, from: 1, to: 2 }]);
+  const car = sim.cars[0];
+  for (const f of [g + 2, g + 6, g + 4]) sim.request(0, f);
+  const ev = [];
+  for (let k = 0; k < 2000 && !(car.phase === 'loading' && car.target === null && sim.floorOf(car) === g + 2); k++) ev.push(...sim.step(1 / 30));
+  assert.equal(car.phase, 'loading', 'stopped at the first, doors open');
+  sim.request(0, g + 9);
+  sim.request(0, g + 3);
+  ev.push(...run(sim, 80));
+  assert.deepEqual(ev.filter((e) => e.type === 'stop' && e.car === 0).map((e) => e.floor).slice(0, 5), [g + 2, g + 6, g + 4, g + 9, g + 3]);
 });
 
 test('swipe a lift up or down: off to the first floor that way where someone is waiting (or getting off), that it can still stop at', () => {

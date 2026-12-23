@@ -8,6 +8,12 @@ import { BUDDY_COLORS } from './figures.js';
 import { ICON, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const YAY = new URL('../benji/sounds/yay.mp3', import.meta.url).href;
+// What's new in a round, said at its start.
+const NEW = {
+  5: 'Look out: <b>boards pop up</b> in front of the figures!',
+  6: 'Some belts <b>lurch</b> -- they stop, and jerk back!',
+  7: 'Shoot through the <b>window</b> to reach the back rows!',
+};
 const NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg>';
 
 export function mount(root, ctx, sub) {
@@ -59,7 +65,7 @@ export function mount(root, ctx, sub) {
             <div class="cv-score"><b>0</b><small>points</small>${best(n)?.score ? `<em class="cv-best">best ${best(n).score}</em>` : ''}</div>
             <div class="cv-left">${Array.from({ length: BUDDIES }, (_, k) => `<i style="--c:${BUDDY_COLORS[k % BUDDY_COLORS.length]}"></i>`).join('')}</div>
           </div>
-          <div class="cv-hint" hidden>Pull the slingshot <b>down</b>, aim, and let go!</div>
+          <div class="cv-hint" hidden>${NEW[n] || 'Pull the slingshot <b>down</b>, aim, and let go!'}</div>
         </div>
         <div class="dialog" hidden></div>
       </div>`;
@@ -76,7 +82,7 @@ export function mount(root, ctx, sub) {
         sfx: ctx.sfx,
         haptic: ctx.haptic,
         onReady: () => {
-          if (n === 1 && play.shots === 0) hint.hidden = false;
+          if ((n === 1 || NEW[n]) && play.shots === 0) hint.hidden = false;
         },
         onShot: (left) => {
           hint.hidden = true;

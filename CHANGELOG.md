@@ -6,6 +6,17 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.153.4
+- Elevator Operator: tap as many floors ahead as you like -- no more
+  limit of four -- and the lift goes to every one, in the order you
+  tapped. (A floor tapped while the lift was stopped with its doors open
+  used to jump ahead of the ones already lined up.)
+- Carnival Shoot-Out gets harder as you go: from round 5, boards pop up
+  in front of the figures and drop again; from round 6, some belts lurch
+  -- stalling and jerking back; and from round 7, a screen stands in
+  front of the back rows with a window sliding to and fro to shoot
+  through. More of each, and quicker, in later rounds.
+
 ## 1.153.3
 - The music's back up to its proper volume (it had come out quieter in
   1.153.1) -- and the carnival's calliope a little louder than before.
