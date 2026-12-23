@@ -19,6 +19,7 @@ const CRACK = 0.6; // the most of a stone piece one fish can knock off
 const KNOCK = 0.5; // nor do things coming together slower than this, m/s (resting weight)
 const LADDER = 0x0002; // (fishermen go up and down ladders, not into them)
 const JIB = 0.3; // a crane's jib, thick
+export const BOOM = { reach: 2.4, push: 20, hurt: 30 }; // fireworks going off: how far, how hard a shove (kg m/s at the middle), how much damage
 const TEAR = { push: 46, speed: 24 }; // a fish hitting a net this hard (kg m/s) or fast (m/s) rips through it (a clownfish never does)
 
 // A walker's route as points (his middle, a hair above each floor), and
@@ -91,7 +92,7 @@ export class Yard {
       // (What hangs off a crane swings on and on: hardly damped, and it
       // doesn't spin on its rope.)
       const hung = p.hang != null;
-      const b = this.world.createBody({ type: p.hull ? 'kinematic' : 'dynamic', position: new PL.Vec2(p.x, p.y), linearDamping: hung ? 0.02 : 0, angularDamping: hung ? 0.5 : 0 });
+      const b = this.world.createBody({ type: p.hull ? 'kinematic' : 'dynamic', position: new PL.Vec2(p.x, p.y), angle: p.a || 0, linearDamping: hung ? 0.02 : 0, angularDamping: hung ? 0.5 : 0 });
       const density = p.density ?? m.density;
       let shape;
       if (p.shape === 'ball') shape = new PL.Circle(p.w / 2);
@@ -104,7 +105,8 @@ export class Yard {
         for (const e of [-1, 1]) b.createFixture(new PL.Box(0.05, p.h / 2, new PL.Vec2(e * (p.w / 2 - 0.05), 0), 0), fix);
       } else shape = new PL.Box(p.w / 2, p.h / 2);
       if (shape) b.createFixture(shape, { density, friction: m.friction, restitution: p.bounce ?? m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
-      const tough = p.basket ? Infinity : hung ? 8 : p.hull ? 3 : p.deck ? DECK : 1;
+      // (A crate of fireworks: a good knock sets it off.)
+      const tough = p.basket ? Infinity : hung ? 8 : p.hull ? 3 : p.deck ? DECK : p.boom ? 0.45 : p.boulder ? 20 : 1;
       const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
       b.setUserData(thing);
@@ -129,7 +131,7 @@ export class Yard {
       // or his floor goes.)
       const glide = !!g.route || g.boat != null;
       const b = this.world.createBody({
-        type: 'dynamic', position: new PL.Vec2(g.x, g.y + (glide ? 0.1 : 0)), angularDamping: 2,
+        type: 'dynamic', position: new PL.Vec2(g.x, g.y + (glide ? 0.1 : 0)), angle: g.a || 0, angularDamping: 2,
         fixedRotation: glide, gravityScale: glide ? 0 : 1,
       });
       // Upright: boots flat, shoulders and head rounded off.
@@ -428,7 +430,9 @@ export class Yard {
         if (t.kind === 'man') this.hooks.onDunk?.(t);
         else this.hooks.onBreak?.(t);
       }
+      const booms = this.gone.filter((t) => t.piece?.boom && t.at);
       this.gone = [];
+      for (const t of booms) this.blast(t);
       // A fish down in the sea swims home (or one way off).
       for (const f of this.fish) {
         if (!f.alive) continue;
@@ -653,6 +657,49 @@ export class Yard {
       return !found;
     });
     return found;
+  }
+
+  // A crate of fireworks going off: everything within `BOOM.reach` of it is
+  // flung away from it -- the nearer, the harder -- and knocked about as if
+  // hit that hard (stone and iron too: this is what gets through them);
+  // another crate of fireworks in reach goes off in its turn.
+  blast(t) {
+    const at = t.at;
+    this.hooks.onBoom?.(t);
+    const fling = (body, mass, cap) => {
+      const p = body.getPosition();
+      const d = Math.hypot(p.x - at.x, p.y - at.y);
+      if (d > BOOM.reach) return 0;
+      const k = 1 - d / BOOM.reach;
+      const n = d > 0.05 ? { x: (p.x - at.x) / d, y: (p.y - at.y) / d } : { x: 0, y: 1 };
+      // (Up a bit as well as out: things fly.)
+      const dv = Math.min(cap, (BOOM.push * k) / Math.max(0.6, mass));
+      const v = body.getLinearVelocity();
+      body.setAwake(true);
+      body.setLinearVelocity(new PL.Vec2(v.x + n.x * dv, v.y + (n.y + 0.35) * dv));
+      body.setAngularVelocity(body.getAngularVelocity() + (n.x > 0 ? -1 : 1) * dv * 0.4);
+      return k;
+    };
+    for (const o of this.things) {
+      if (!o.alive || o === t) continue;
+      if (o.piece?.hull || o.piece?.basket) continue; // (boats sail on)
+      const k = fling(o.body, o.body.getMass(), o.kind === 'man' ? 7 : 12);
+      if (!k) continue;
+      if (o.kind === 'man') {
+        o.stunned = true;
+        if (o.glide) {
+          o.glide = false;
+          o.body.setGravityScale(1);
+          o.body.setFixedRotation(false);
+        }
+      }
+      // (Not the decking -- the dock is the floor -- nor what hangs off a crane.)
+      if ((o.rope && !o.piece.slung) || o.piece?.deck) continue;
+      o.hp -= BOOM.hurt * k * (o.kind === 'man' ? 0.12 : 1);
+      o.hit = this.time;
+      if (o.hp <= 0) this.gone.push(o);
+    }
+    for (const f of this.fish) if (f.alive) fling(f.body, f.body.getMass(), 10);
   }
 
   // A fish done with (it's come to rest, or home): off the field.

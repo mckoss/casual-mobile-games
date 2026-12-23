@@ -868,16 +868,40 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   across them), posts, planks, crates, barrels, roofs, a shack (two walls,
   a plank, a fisherman inside, maybe a roof), a lighthouse (stone storeys up
   to a glass lamp room with the keeper, and a roof). From a low jetty with
-  one fisherman, through the tackle shop, the long wharf, the captain's
-  hut, stone roofs, the boathouse and the lighthouse, to harbour steps,
-  the warehouse, watchtowers, the fish market and the whole harbour:
+  one fisherman, through the long wharf, the captain's
+  hut, stone roofs, the boathouse and the lighthouse, to
+  the warehouse, the fish market and the whole harbour:
   taller and busier as they go, two docks at different heights, more
   fishermen, a captain (big, navy, a white beard, tougher). The decking
   is tougher than the rest (`DECK`): the dock is the floor.
+- **Something to work out, not just more of the same:** the aim is that
+  each level has an idea of its own -- a contraption to spot and set off --
+  rather than a taller pile of the last one. The first of these replace
+  the plainest early levels (and the difficulty line matters less than
+  that each level is its own small surprise):
+  - *Dominoes* (2): stone slabs stood in a row along the pier, the last a
+    pillar with the lookout on top. Tip the first and they all go.
+  - *The boulder* (5): a great round stone (`boulder`: it never breaks)
+    at the top of three docks stepping down away from the beach. A shove
+    and it rolls down them, through everyone.
+  - *See-saws* (11, `seesaw`): a plank across a post standing in the sea,
+    one end down on the dock with a fisherman standing on it (leaning with
+    it: pieces and fishermen can start at an angle, `a`), the other up in
+    the air. Come down on the high end -- the anglerfish's dive is made
+    for it -- and he's flung in.
+  - *Fireworks* (13, `fireworks`, `blast` in `world.js`): crates of
+    festival fireworks (red, a gold star, rockets sticking out) against
+    and under stone huts. A crate broken goes off (`BOOM`): everything
+    within 2.4 m is flung away, the nearer the harder, and knocked about
+    as if hit that hard -- stone included, which is the point; fishermen
+    are thrown but hardly hurt (it's what falls on them, or the sea, that
+    does it); the decking and what hangs off a crane don't mind. A flash,
+    a shower of coloured sparks, "BANG!", and a bang with crackle and
+    whistles (`bang` in `audio.js`).
 - **Harder to knock down, not just fewer fish** (from 12): strong
   buildings with one weak point, so a level takes a shot to open and a
   shot to finish. The warehouse (12) has a stone storey standing on
-  wooden props; each watchtower (13) one stone leg and one wooden one;
+  wooden props;
   the fish market (14) hides behind a stone sea wall -- knock it down or
   lob over; the harbour's stone hut (15) stands on a table with wooden
   legs. The tips say where to look the first time.
@@ -887,7 +911,7 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   (`ACTS`): fishing off the end of a dock (rod, line and a float that bobs
   and dips), walking up and down, drinking tea, reading the paper, napping
   (Zs), sweeping or looking out through a spyglass. Walkers (from level 4:
-  round the tackle shop, along the wharf...) walk their beat and turn at
+  along the docks and the wharf...) walk their beat and turn at
   the ends; they glide just off the floor, so they don't push the dock
   around or keep it awake. When a fish comes at them every fisherman
   panics (a "!") and a walker runs for it, fast, the other way, as far as

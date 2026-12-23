@@ -1,6 +1,10 @@
 # Mad Fish: how hard is each level?
 
-Mad Fish has thirty-six levels. This is how we measure how hard each one is,
+Mad Fish has thirty-six levels. (Levels 2, 5, 11 and 13 were replaced in
+1.154.0 -- Dominoes, The Boulder, See-Saw, Fireworks -- and their rows in
+the tables below are the old levels' until the evaluator is next run:
+since then, that each level has an idea of its own matters more than the
+line.) This is how we measure how hard each one is,
 what the measurements say, and how the levels were tuned with them so that
 the game gets harder steadily, with a breather wherever there's something
 new to learn.

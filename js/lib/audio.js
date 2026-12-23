@@ -333,6 +333,16 @@ function siren(kind, n = 1, vol = 1) {
 }
 
 const SFX = {
+  // Fireworks going off: a bang with a boom under it, then crackle and a
+  // whistle or two.
+  bang: () => {
+    thump(0.9, 0.5, 300);
+    knock(0.5, 0.25, 1400, 0.7);
+    tone('sine', 110, 40, 0.45, 0.5);
+    for (let k = 0; k < 7; k++) knock(0.16, 0.05, 2500 + Math.random() * 3000, 3, 0.15 + k * 0.07 + Math.random() * 0.04);
+    tone('sine', 900, 2400, 0.35, 0.07, 0.08);
+    tone('sine', 1200, 3000, 0.3, 0.05, 0.3);
+  },
   tap: () => tone('sine', 660, 880, 0.08, 0.15),
   womp: () => trombone(),
   // (Pitched high enough for phone speakers, which can't play deep bass.)

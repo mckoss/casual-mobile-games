@@ -148,6 +148,32 @@ function lighthouse(L, x, base, storeys) {
   return roof(L, 'wood', x, y, 2.2, 1.1);
 }
 
+// A crate of fireworks (for the harbour festival): knock it hard enough
+// to break it and it goes off -- see `blast` in world.js.
+function fireworks(L, x, base, s = 0.8) {
+  L.pieces.push({ ...piece('wood', x, base + s / 2, s, s), boom: true });
+  return base + s;
+}
+// A see-saw: a post standing in the sea at `pivot` (as fixed as a piling),
+// a long plank across its top, one end down on the dock (its top at
+// `base`) at x, the other as far the other side, up in the air; someone
+// standing on the low end (if `size`).
+function seesaw(L, x, base, pivot, { up = 0.7, size = 'deckhand', act = 'tea' } = {}) {
+  const top = base + up;
+  L.pilings.push({ x: pivot, y: (top + SEABED) / 2, w: P, h: top - SEABED });
+  const half = Math.hypot(pivot - x, up);
+  const a = Math.atan2(up, pivot - x);
+  // (Its underside on the post's top and on the dock's edge.)
+  L.pieces.push({ ...piece('wood', pivot - (T / 2) * Math.sin(a), top + (T / 2) * Math.cos(a), 2 * half, T), a, seesaw: true });
+  if (size) {
+    // (Standing square on the plank, leaning with it.)
+    const k = FISHERMEN[size];
+    const along = half - 0.7; // from the pivot, down the plank
+    const sx = pivot - along * Math.cos(a) - (T + 0.02) * Math.sin(a);
+    const sy = top - along * Math.sin(a) + (T + 0.02) * Math.cos(a);
+    L.fishermen.push({ x: sx - (k.h / 2) * Math.sin(a), y: sy + (k.h / 2) * Math.cos(a), a, size, act, face: -1, route: null });
+  }
+}
 // A boat: a hull riding the water at x, its deck `w` long, sailing `sway`
 // either way and back every `period` s (and bobbing). It's built on (its
 // deck's at `top`) inside `fn(top)`: everything put on it goes with it.
@@ -266,14 +292,14 @@ export const LEVELS = [
     fisherman(L, 15.5, d, 'deckhand', { act: 'fish', face: 1 });
     crate(L, 13.2, d);
   } },
-  // 2. Crates on the pier.
-  { name: 'Crates', fish: ['bop', 'bop', 'bop'], build(L) {
-    const d = dock(L, 12, 19.2, 0.8);
-    crate(L, 13.5, d);
-    crate(L, 13.5, d + 0.7);
-    fisherman(L, 15, d, 'deckhand', { act: 'tea' });
-    barrel(L, 16.6, d);
-    fisherman(L, 18, d, 'deckhand', { act: 'fish', face: 1 });
+  // 2. Dominoes: tall boards stood in a row along the pier, the fisherman
+  // at the far end of them -- tip the first.
+  { name: 'Dominoes', fish: ['bop', 'bop', 'bop'], tip: 'A row of <b>dominoes</b>! Knock the first one over and watch them go...', build(L) {
+    const d = dock(L, 12, 19.6, 0.8);
+    for (let k = 0; k < 4; k++) post(L, 'stone', 13 + k * 1.2, d, 2.2);
+    // (The last one a pillar, with the lookout up on top of it.)
+    L.pieces.push(piece('stone', 18, d + 1.1, 0.7, 2.2));
+    fisherman(L, 18, d + 2.2, 'deckhand', { act: 'spyglass', face: -1 });
   } },
   // 3. The bait shack.
   { name: 'Bait Shack', fish: ['bop', 'bop', 'bop', 'bop'], build(L) {
@@ -288,15 +314,20 @@ export const LEVELS = [
     const b = dock(L, 16.6, 21.4, 2.2);
     shack(L, 19, b, { mat: 'glass', act: 'nap' });
   } },
-  // 5. Two storeys.
-  { name: 'The Tackle Shop', fish: ['bop', 'school', 'bop', 'school', 'bop'], build(L) {
-    const d = dock(L, 12, 21.6, 1);
-    const a = shack(L, 16.8, d, { w: 2.8, act: 'walk' });
-    shack(L, 16.8, a, { w: 2.8, mat: 'glass', roofed: true, act: 'read' });
-    crate(L, 13.5, d);
-    barrel(L, 14.4, d);
-    crate(L, 20.4, d);
-    fisherman(L, 20.4, d + 0.7, 'deckhand', { act: 'fish', face: 1 });
+  // 5. The boulder: a great round stone at the top of the harbour steps
+  // (three docks, each lower than the last, away from the beach) -- set it
+  // rolling and it bowls down them, through everyone.
+  { name: 'The Boulder', fish: ['bop', 'school', 'bop', 'bop'], tip: 'A <b>boulder</b> at the top of the steps! Give it a shove and it rolls...', build(L) {
+    const a = dock(L, 11, 14.6, 3.4);
+    barrel(L, 12.6, a, 1.3, 'stone');
+    L.pieces.at(-1).boulder = true; // (it rolls; it doesn't break)
+    const b = dock(L, 14.9, 18.5, 2.1);
+    fisherman(L, 16, b, 'deckhand', { act: 'read' });
+    fisherman(L, 17.4, b, 'deckhand', { act: 'tea' });
+    const c = dock(L, 18.8, 23.6, 0.8);
+    fisherman(L, 20.2, c, 'deckhand', { act: 'nap' });
+    crate(L, 21.4, c, 0.7, 'glass');
+    fisherman(L, 22.8, c, 'deckhand', { act: 'fish', face: 1 });
   } },
   // 6. The long wharf: a shack, crates, a barrel -- and Zip.
   { name: 'The Long Wharf', fish: ['zip', 'zip', 'bop', 'zip', 'bop', 'bop'], build(L) {
@@ -342,15 +373,16 @@ export const LEVELS = [
     crate(L, 14.8, d);
     fisherman(L, 15.9, d, 'deckhand', { act: 'tea' });
   } },
-  // 11. The harbour steps: three docks, each higher than the last.
-  { name: 'Harbour Steps', fish: ['zip', 'puff', 'bop', 'school', 'dive', 'bop', 'bop'], build(L) {
-    const a = dock(L, 11, 14.6, 0.8);
-    shack(L, 12.8, a, { roofed: true, act: 'walk' });
-    const b = dock(L, 15.4, 19, 2.2);
-    const c = shack(L, 17.2, b, { top: 'stone', act: 'read' });
-    shack(L, 17.2, c, { mat: 'glass', roofed: true, act: 'nap' });
-    const e = dock(L, 19.8, 24.6, 3.6);
-    shack(L, 22.2, e, { w: 2.8, h: 1.9, size: 'captain', roofed: true, act: 'spyglass' });
+  // 11. See-saws: a long plank over a post out in the water, one end down
+  // on the dock with a fisherman standing on it (the captain behind a stone
+  // wall), the
+  // other up in the air -- come down on the high end and he's flung in.
+  { name: 'See-Saw', fish: ['dive', 'bop', 'dive', 'bop'], tip: 'A <b>see-saw</b>! Come down hard on the high end and whoever is on the low end goes flying.', build(L) {
+    const a = dock(L, 10.6, 13, 1);
+    seesaw(L, 12.2, a, 15, { size: 'deckhand' });
+    const b = dock(L, 19.4, 21.8, 1);
+    seesaw(L, 21, b, 23.8, { size: 'captain' });
+    L.pieces.push(piece('stone', 19.7, b + 1.1, 0.5, 2.2));
   } },
   // 12. The warehouse: three storeys, wide -- and built the wrong way up:
   // stone above, on wooden props below, behind a wall of stone crates.
@@ -371,17 +403,19 @@ export const LEVELS = [
     roof(L, 'wood', 16.5, y, 3.4);
     roof(L, 'wood', 19.5, y, 3.4);
   } },
-  // 13. Two lookouts of stone, each up on a pair of legs -- a stone one
-  // in front, a wooden one behind it -- and the captain's hut between.
-  { name: 'Watchtowers', fish: ['zip', 'school', 'dive'], build(L) {
+  // 13. Festival night: stone huts a fish can only crack -- and crates
+  // of fireworks for the harbour festival stacked beside and under them.
+  { name: 'Fireworks', fish: ['bop', 'school', 'bop'], tip: 'Crates of <b>fireworks</b>! Give one a good knock and... BANG!', build(L) {
     const d = dock(L, 12, 24, 1.4);
-    for (const [x, act] of [[14.5, 'spyglass'], [21, 'tea']]) {
-      post(L, 'stone', x - 0.7, d, 2.4);
-      post(L, 'wood', x + 0.7, d, 2.4);
-      const y = plank(L, 'stone', x, d + 2.4, 2.4);
-      roof(L, 'wood', x, shack(L, x, y, { w: 2, h: 1.5, mat: 'stone', top: 'stone', act }), 2.4);
-    }
-    shack(L, 17.75, d, { w: 3.2, h: 1.9, mat: 'stone', top: 'stone', size: 'captain', roofed: true, act: 'walk' });
+    // (A stone hut with a crate against its wall; and the captain's, up on
+    // stone legs, a crate under the floor.)
+    fireworks(L, 13.75, d);
+    shack(L, 15.6, d, { w: 2.4, h: 1.6, mat: 'stone', top: 'stone', roofed: true, roofMat: 'stone', act: 'tea' });
+    post(L, 'stone', 19.3, d, 1.5);
+    post(L, 'stone', 22.3, d, 1.5);
+    fireworks(L, 20.8, d);
+    const y = plank(L, 'stone', 20.8, d + 1.5, 3.6);
+    shack(L, 20.8, y, { w: 2.6, h: 1.7, mat: 'stone', top: 'stone', size: 'captain', roofed: true, roofMat: 'stone', act: 'spyglass' });
   } },
   // 14. The fish market: stalls, crates, a clock tower -- behind a sea
   // wall of stone blocks.

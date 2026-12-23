@@ -818,6 +818,32 @@ export function piece(g, v, t, pos, angle) {
       g.lineTo(w * 0.38, y);
     }
     g.stroke();
+  } else if (p.shape === 'ball' && t.mat === 'stone') {
+    // A boulder: grey, speckled, a crack or two (so you see it roll).
+    g.fillStyle = '#8d99ae';
+    g.beginPath();
+    g.arc(0, 0, w / 2, 0, TAU);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.beginPath();
+    g.arc(-w * 0.14, -w * 0.16, w * 0.2, 0, TAU);
+    g.fill();
+    g.fillStyle = '#6c757d';
+    for (const [x, y, r] of [[0.2, 0.1, 0.07], [-0.22, 0.2, 0.05], [0.05, -0.3, 0.04], [0.28, -0.18, 0.035], [-0.3, -0.05, 0.03]]) {
+      g.beginPath();
+      g.arc(x * w, y * w, r * w, 0, TAU);
+      g.fill();
+    }
+    g.strokeStyle = '#4a4e69';
+    g.lineWidth = Math.max(1, s * 0.05);
+    g.beginPath();
+    g.arc(0, 0, w / 2, 0, TAU);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-w * 0.05, w * 0.48);
+    g.lineTo(-w * 0.1, w * 0.25);
+    g.lineTo(w * 0.04, w * 0.12);
+    g.stroke();
   } else if (p.shape === 'ball') {
     // A barrel, from the end: hoops.
     g.fillStyle = '#a0662f';
@@ -850,6 +876,34 @@ export function piece(g, v, t, pos, angle) {
       g.lineTo(half, y);
       g.stroke();
     }
+  } else if (p.boom) {
+    // A crate of fireworks: red, a gold star on it, rockets poking out of
+    // the top.
+    for (const [k, c] of [[-0.25, '#ffd60a'], [0.05, '#4cc9f0'], [0.3, '#f72585']]) {
+      g.fillStyle = '#8a5a2b';
+      g.fillRect(k * w - s * 0.015, -h / 2 - s * 0.32, s * 0.03, s * 0.34);
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(k * w - s * 0.07, -h / 2 - s * 0.2);
+      g.lineTo(k * w + s * 0.07, -h / 2 - s * 0.2);
+      g.lineTo(k * w + s * 0.07, -h / 2 - s * 0.42);
+      g.lineTo(k * w, -h / 2 - s * 0.54);
+      g.lineTo(k * w - s * 0.07, -h / 2 - s * 0.42);
+      g.fill();
+    }
+    g.fillStyle = '#d62828';
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.strokeStyle = '#7f1010';
+    g.lineWidth = Math.max(1, s * 0.05);
+    g.strokeRect(-w / 2, -h / 2, w, h);
+    g.fillStyle = '#ffd60a';
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = (i % 2 ? 0.14 : 0.32) * w;
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.fill();
   } else {
     if (t.mat === 'wood') {
       g.fillStyle = WOOD;

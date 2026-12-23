@@ -40,6 +40,7 @@ export class Play {
     this.lastTrail = [];
     this.yard = new Yard(L, {
       onBreak: (t) => this.broke(t),
+      onBoom: (t) => this.boomed(t),
       onDunk: (t) => this.dunked(t),
       onHurt: (t) => this.cry(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
@@ -329,6 +330,17 @@ export class Play {
     this.hooks.onScore?.(this.score);
   }
 
+  // A crate of fireworks goes off: a flash, a shower of coloured sparks,
+  // rockets whizzing off -- and the bang.
+  boomed(t) {
+    const { x, y } = t.at;
+    this.effects.push({ type: 'flash', x, y, t0: this.time });
+    this.burst(x, y, 46, ['#ffd60a', '#f72585', '#4cc9f0', '#ffffff', '#80ed99', '#ff9e00'], 9);
+    this.popup(x, y + 1.2, 'BANG!', true);
+    this.hooks.sfx?.('bang');
+    this.hooks.haptic?.(60);
+  }
+
   dunked(t) {
     const pts = FISHERMEN[t.size].points;
     this.score += pts;
@@ -566,6 +578,7 @@ export class Play {
       return true;
     }
     if (e.type === 'ring') return age < 0.9;
+    if (e.type === 'flash') return age < 0.45;
     if (e.type === 'text') return age < 1.4;
     return false;
   }
@@ -693,6 +706,17 @@ export class Play {
         g.beginPath();
         g.ellipse(v.sx(e.x), v.sy(e.y), v.s * (0.3 + age * 2.2) * e.k, v.s * (0.08 + age * 0.4) * e.k, 0, 0, Math.PI * 2);
         g.stroke();
+      } else if (e.type === 'flash') {
+        const k = age / 0.45;
+        const r = v.s * (0.6 + 3.2 * k);
+        const gr = g.createRadialGradient(v.sx(e.x), v.sy(e.y), 0, v.sx(e.x), v.sy(e.y), r);
+        gr.addColorStop(0, `rgba(255,255,255,${1 - k})`);
+        gr.addColorStop(0.4, `rgba(255,214,10,${0.8 * (1 - k)})`);
+        gr.addColorStop(1, 'rgba(255,120,0,0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(v.sx(e.x), v.sy(e.y), r, 0, Math.PI * 2);
+        g.fill();
       } else if (e.type === 'bit') {
         g.save();
         g.translate(v.sx(e.x), v.sy(e.y));
