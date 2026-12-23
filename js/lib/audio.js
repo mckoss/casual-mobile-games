@@ -333,12 +333,28 @@ function siren(kind, n = 1, vol = 1) {
 }
 
 const SFX = {
+  // Something going in the water: a little "ploop" for a small thing, a
+  // proper splash (the slap, then the spray falling back) for a big one;
+  // a heavy thing goes in with a deep "kerplunk".
+  plop: ({ size = 0.6, heavy = false } = {}) => {
+    const k = Math.max(0.25, Math.min(1.6, size));
+    thump(0.5 * k, 0.25 + 0.5 * k, 900 + 600 * k);
+    knock(0.22 * k, 0.12 + 0.2 * k, 3200, 0.8, 0.02);
+    thump(0.18 * k, 0.5 * k, 5000, 0.12);
+    tone('sine', heavy ? 240 : 520 / Math.sqrt(k), heavy ? 70 : 180 / Math.sqrt(k), 0.14 + 0.1 * k, 0.16 * Math.min(1, k));
+    if (heavy) thump(0.5 * k, 0.5, 200);
+  },
   // Two things knocking together: stone on stone a sharp clack, iron a
   // clang, wood a hollow knock, stone on wood a clonk, glass a clink.
   clack: ({ kind = 'stone', vol = 0.6 } = {}) => {
     if (kind === 'stone') {
-      knock(0.55 * vol, 0.05, 1900 + Math.random() * 500, 2.5);
-      thump(0.5 * vol, 0.09, 500);
+      // (Rock on rock: a hard crack, a deep thud under it, and the knock
+      // of the block itself ringing a moment.)
+      knock(1.3 * vol, 0.07, 1500 + Math.random() * 500, 1.2);
+      knock(0.7 * vol, 0.04, 3400, 2);
+      thump(1.4 * vol, 0.3, 260);
+      thump(0.9 * vol, 0.12, 900);
+      tone('triangle', 190 + Math.random() * 40, 85, 0.2, 0.5 * vol);
     } else if (kind === 'iron') {
       knock(0.4 * vol, 0.06, 2600, 4);
       tone('triangle', 720 + Math.random() * 80, 700, 0.35, 0.12 * vol);
@@ -347,11 +363,12 @@ const SFX = {
       knock(0.3 * vol, 0.04, 4200 + Math.random() * 1200, 6);
       tone('sine', 2400 + Math.random() * 600, 2300, 0.12, 0.05 * vol);
     } else if (kind === 'thud') {
-      knock(0.35 * vol, 0.06, 900, 1.5);
-      thump(0.6 * vol, 0.11, 380);
+      knock(0.7 * vol, 0.07, 900, 1.5);
+      thump(1.1 * vol, 0.2, 320);
+      tone('triangle', 150, 80, 0.14, 0.3 * vol);
     } else {
-      knock(0.45 * vol, 0.07, 650 + Math.random() * 250, 3);
-      thump(0.35 * vol, 0.08, 700);
+      knock(0.8 * vol, 0.08, 650 + Math.random() * 250, 3);
+      thump(0.6 * vol, 0.1, 700);
     }
   },
   // Fireworks going off: a big boom you feel (a crack on top, a long low

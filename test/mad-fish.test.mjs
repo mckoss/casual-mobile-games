@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   level, launch, arc, shown, par, stars,
   LEVELS, COUNT, KINDS, FISHERMEN, MATS, ACTS, DECK, CAST, POUCH, VMAX, MIN_PULL, WATER, SHORE, SPARE,
-  HUNG, CRADLE, CLACK, SLUNG,
+  HUNG, CRADLE, CLACK, SLUNG, HANG,
 } from '../games/mad-fish/model.js';
 import { Yard, BOOM } from '../games/mad-fish/world.js';
 import { solve, shotOf, play } from '../tools/mad-fish-solve.mjs';
@@ -97,7 +97,7 @@ test('every level stands up by itself: nothing moves (but the walkers, and the b
     // The boats sail to and fro (most of the way, in 15 s).
     for (const B of y.boats) {
       const [lo, hi] = sailed.get(B);
-      assert.ok(hi - lo > B.d.sway, `level ${L.n}: boat sailed ${(hi - lo).toFixed(2)}`);
+      if (!B.d.gate) assert.ok(hi - lo > B.d.sway, `level ${L.n}: boat sailed ${(hi - lo).toFixed(2)}`);
     }
     assert.equal(y.menLeft(), L.fishermen.length);
     assert.ok(y.still(), 'walkers walking (and boats sailing) count as still');
@@ -488,10 +488,10 @@ test('the lift: its basket takes two up off the low dock to the tower top and ba
 test('a knocked fisherman cries out (a deckhand "Oof!", the captain "Oy!"), and the cries are recorded', async () => {
   const fs = await import('node:fs');
   for (const name of ['oof', 'oy']) assert.ok(fs.statSync(new URL(`../games/mad-fish/sounds/${name}.mp3`, import.meta.url)).size > 1000);
-  // Fish flung flat across level 5: someone gets a knock and stays up.
+  // Fish flung flat across level 9 (the boathouse): someone gets a knock and stays up.
   let hurt = 0, quiet = 0;
   for (let deg = 4; deg <= 50; deg += 3) {
-    const y = new Yard(level(5), { onHurt: (t) => { hurt++; assert.ok(t.alive && t.hp > 0 && t.hp < t.max); } });
+    const y = new Yard(level(9), { onHurt: (t) => { hurt++; assert.ok(t.alive && t.hp > 0 && t.hp < t.max); } });
     // (Nobody cries out while the level settles.)
     for (let k = 0; k < 240; k++) y.step(1 / 60);
     if (!hurt) quiet++;
@@ -601,9 +601,94 @@ test('fireworks (13): a crate knocked goes off -- what is near is flung and brok
   assert.equal(y.menLeft(), 1, 'the hut came down on the one inside');
 });
 
+test('a chain reaction (15): the first domino, the boulder off the crag and down the slope, the fireworks, the captain\'s hut', () => {
+  const booms = [];
+  const y = yardOf(15, { onBoom: (t) => booms.push(y.time) });
+  const first = y.things.filter((t) => t.mat === 'stone' && t.piece.shape === 'box').sort((a, b) => a.piece.x - b.piece.x)[0];
+  const ball = y.things.find((t) => t.piece?.boulder);
+  const captain = y.things.find((t) => t.size === 'captain');
+  knock(y, first, { dy: 0.7, v: 13, secs: 10 });
+  assert.ok(ball.body.getPosition().x > ball.piece.x + 5, 'the boulder rolled down');
+  assert.ok(booms.length >= 1, 'the fireworks went off');
+  assert.ok(!captain.alive, 'and the captain is in');
+});
+
+test('the gate (21): iron, up and down for ever; a fish meets it when it is down and goes under it when it is up', () => {
+  const L = level(21);
+  const tries = (wait) => {
+    const y = yardOf(21);
+    const gate = y.things.find((t) => t.piece?.gate);
+    for (let k = 0; k < wait * 60; k++) y.step(1 / 60);
+    const up = gate.body.getPosition().y - gate.piece.y;
+    y.fling('bop', { x: gate.piece.x - 3, y: gate.piece.y - 0.5, vx: 16, vy: 1 });
+    for (let k = 0; k < 240; k++) y.step(1 / 60);
+    assert.ok(gate.alive && gate.hp === gate.max, 'never breaks');
+    return { up, left: y.menLeft() };
+  };
+  // Over a whole cycle: sometimes right down, sometimes right up.
+  const B = L.boats.find((b) => b.gate);
+  const rise = B.path[1][1] - B.path[0][1];
+  const seen = Array.from({ length: 16 }, (_, k) => tries(k * 0.5));
+  const down = seen.filter((s) => s.up < 0.1);
+  const up = seen.filter((s) => s.up > rise - 0.1);
+  assert.ok(down.length >= 3 && up.length >= 2, `${down.length} down, ${up.length} up`);
+  assert.ok(down.every((s) => s.left === L.fishermen.length), 'down: nobody touched');
+  assert.ok(up.some((s) => s.left < L.fishermen.length), 'up: in it goes');
+});
+
+test('a rockslide (24): boulders on the crag, shoved off, come down the slope and along the dock', () => {
+  const y = yardOf(24);
+  const balls = y.things.filter((t) => t.piece?.boulder).sort((a, b) => a.piece.x - b.piece.x);
+  assert.equal(balls.length, 2);
+  assert.ok(balls.every((b) => b.density > MATS.stone.density), 'heavier than they look');
+  const men = y.menLeft();
+  knock(y, balls[0], { v: 15, secs: 10 });
+  assert.ok(balls.every((b) => !b.alive || b.body.getPosition().y < b.piece.y - 3), 'both down off the crag');
+  assert.ok(y.menLeft() <= men - 2, `${men - y.menLeft()} bowled in`);
+});
+
+test('the big wheel (26): its baskets go round and round, level, their riders with them; knocked out of one, a rider falls', () => {
+  const L = level(26);
+  assert.equal(L.wheels.length, 1);
+  const y = yardOf(26);
+  const W = L.wheels[0];
+  const cars = y.things.filter((t) => t.piece?.basket);
+  assert.equal(cars.length, W.cars);
+  const riders = y.things.filter((t) => t.kind === 'man' && t.boat != null);
+  assert.equal(riders.length, 4);
+  const top = new Map();
+  const low = new Map();
+  for (let k = 0; k < W.period * 60 + 180; k++) {
+    y.step(1 / 60);
+    for (const c of cars) {
+      const p = c.body.getPosition();
+      // (Round the hub, a basket's hang below the rim; and level.)
+      assert.ok(Math.abs(Math.hypot(p.x - W.x, p.y + HANG - W.y) - W.r) < 0.05);
+      assert.ok(Math.abs(c.body.getAngle()) < 0.02);
+      top.set(c, Math.max(top.get(c) ?? -9, p.y));
+      low.set(c, Math.min(low.get(c) ?? 99, p.y));
+    }
+  }
+  for (const c of cars) assert.ok(top.get(c) - low.get(c) > 2 * W.r - 0.2, 'all the way round');
+  assert.equal(y.menLeft(), L.fishermen.length, 'nobody fell out by himself');
+  for (const m of riders) {
+    const c = y.boats[m.boat].hull.body.getPosition();
+    const p = m.body.getPosition();
+    assert.ok(Math.abs(p.x - c.x) < 0.3 && p.y > c.y - 0.3 && p.y < c.y + 1.2, 'still in his basket');
+  }
+  // A fish straight at one of them.
+  const m = riders[0];
+  const p = m.body.getPosition();
+  y.fling('bop', { x: p.x - 1.5, y: p.y + 0.3, vx: 18, vy: 0 });
+  for (let k = 0; k < 300; k++) y.step(1 / 60);
+  assert.ok(!m.alive, 'out, and in the sea');
+  assert.ok(cars.every((c) => c.alive), 'the baskets go on');
+});
+
 test('iron: the hardest thing in the harbour, only at the very end', () => {
   assert.ok(MATS.iron.hp > 3 * MATS.stone.hp && MATS.iron.density > MATS.stone.density);
-  const first = all().findIndex((L) => L.pieces.some((p) => p.mat === 'iron')) + 1;
+  // (Not counting the gate of level 21: that's a thing of its own.)
+  const first = all().findIndex((L) => L.pieces.some((p) => p.mat === 'iron' && !p.gate)) + 1;
   assert.ok(first >= 28, `first iron on ${first}`);
 });
 
@@ -615,10 +700,10 @@ test('ice: floats, and slides', () => {
 test('the new things come one at a time, each with a word about it (rocks, casting, ladders, boats, nets, the crane, ice, hoisted nets, slings, the lift), then all together', () => {
   const ls = all();
   const has = {
-    cast: (L) => L.fishermen.some((g) => g.cast), ladder: (L) => L.pieces.some((p) => p.ladder), boat: (L) => L.boats.length > 0,
+    cast: (L) => L.fishermen.some((g) => g.cast), ladder: (L) => L.pieces.some((p) => p.ladder), boat: (L) => L.boats.some((b) => !b.wheel && !b.gate),
     nets: (L) => L.nets.length > 0, crane: (L) => L.cranes.length > 0, ice: (L) => L.pieces.some((p) => p.mat === 'ice'),
     hoist: (L) => L.nets.some((n) => n.hoist), rock: (L) => L.rocks.length > 0, sling: (L) => L.pieces.some((p) => p.slung),
-    lift: (L) => L.boats.some((b) => b.path),
+    lift: (L) => L.boats.some((b) => b.path && !b.gate),
   };
   const first = Object.fromEntries(Object.entries(has).map(([k, f]) => [k, ls.find(f).n]));
   assert.deepEqual(first, { cast: 16, ladder: 17, boat: 18, nets: 19, crane: 20, ice: 23, hoist: 25, rock: 10, sling: 27, lift: 30 });
@@ -718,7 +803,7 @@ test('how hard: the evaluator plays by the game\'s rules, scores 0 to 100, and a
   assert.equal(difficulty({ skill: 0, flail: 0, hit: 0 }), 100);
   // The line: up all the way, but for a dip where there's a new fish or a tip.
   const news = Array.from({ length: COUNT }, (_, i) => i + 1).filter(isNew);
-  assert.deepEqual(news, [2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 25, 27, 30]);
+  assert.deepEqual(news, [2, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30]);
   for (let n = 2; n <= COUNT; n++) if (!isNew(n) && !isNew(n - 1)) assert.ok(target(n) > target(n - 1));
   for (const n of news) if (!isNew(n - 1)) assert.ok(target(n) < target(n - 1), `level ${n}: a breather`);
   assert.ok(target(COUNT) > target(1) + 30);

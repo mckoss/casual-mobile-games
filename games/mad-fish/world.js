@@ -9,7 +9,7 @@
 // catches a fish it meets, and so do nets hung up to dry. No drawing here:
 // it runs in node too (the tests, and tools/mad-fish-solve.mjs).
 import * as PL from './lib/planck.js';
-import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD, CLIMB, BOB, rockShape } from './model.js';
+import { G, MATS, FISHERMEN, KINDS, DECK, SHORE, WATER, SEABED, BEACH, CAST, ROD, CLIMB, BOB, rockShape, turned } from './model.js';
 
 export const STEP = 1 / 60;
 const TOUCH = 0.8; // impulses this small don't hurt
@@ -106,7 +106,7 @@ export class Yard {
       } else shape = new PL.Box(p.w / 2, p.h / 2);
       if (shape) b.createFixture(shape, { density, friction: m.friction, restitution: p.bounce ?? m.restitution, filterCategoryBits: p.ladder ? LADDER : 1 });
       // (A crate of fireworks: a good knock sets it off.)
-      const tough = p.basket ? Infinity : hung ? 8 : p.hull ? 3 : p.deck ? DECK : p.boom ? 0.45 : p.boulder ? 20 : 1;
+      const tough = p.basket || p.gate ? Infinity : hung ? 8 : p.hull ? 3 : p.deck ? DECK : p.boom ? 0.45 : p.boulder ? 20 : p.tough || 1;
       const thing = { kind: 'piece', piece: p, mat: p.mat, body: b, density, hp: m.hp * Math.sqrt((p.w * p.h) / 0.5) * tough, alive: true, boat: p.boat };
       thing.max = thing.hp;
       b.setUserData(thing);
@@ -199,8 +199,12 @@ export class Yard {
         const t = f.getBody().getUserData();
         if (t && t.alive && (t.kind === 'piece' || t.kind === 'man')) {
           // (A block on a crane never breaks: it swings.)
-          if ((t.rope && !t.piece.slung) || t.piece?.basket) continue;
+          if ((t.rope && !t.piece.slung) || t.piece?.basket || t.piece?.gate) continue;
+          // (A boulder rolls along the decking: it doesn't go through it.)
+          if (t.piece?.deck && (f === contact.getFixtureA() ? ub : ua)?.piece?.boulder) continue;
           let d = j - TOUCH;
+          // (A boulder bowls over whoever it rolls into.)
+          if (t.kind === 'man' && (f === contact.getFixtureA() ? ub : ua)?.piece?.boulder) d *= 8;
           // A fish smashing into stone only cracks it, however hard: it
           // takes a second fish to break it through. (Not a diving
           // anglerfish, heavy as stone itself: that's what it's for.)
@@ -278,6 +282,11 @@ export class Yard {
   boatAt(B, time = this.time) {
     const { d } = B;
     if (d.path) return this.pathAt(B, time);
+    // (A basket on the big wheel: round and round.)
+    if (d.wheel) {
+      const a = d.wheel.at + turned(time, d.wheel.period);
+      return { x: d.wheel.x + d.wheel.r * Math.sin(a), y: d.wheel.y + d.wheel.r * Math.cos(a) };
+    }
     // (Getting under way gently, over the first two seconds: no jolt.)
     const tau = time < 2 ? (time * time) / 4 : time - 1;
     return {
@@ -394,6 +403,13 @@ export class Yard {
       const lo = box.lowerBound.y;
       const hi = box.upperBound.y;
       if (lo >= WATER) continue;
+      // (Going in: a splash, the first time -- if it's falling, not just
+      // afloat there from the start.)
+      if (!t.wet) {
+        t.wet = true;
+        const vy = b.getLinearVelocity().y;
+        if (this.armed && vy < -1.2 && b.getPosition().x > SHORE) this.hooks.onPlop?.(t, -vy);
+      }
       const under = Math.min(1, (WATER - lo) / Math.max(0.01, hi - lo));
       const area = b.getMass() / t.density;
       b.applyForceToCenter(new PL.Vec2(0, area * under * G * 1.0), true);
@@ -432,7 +448,7 @@ export class Yard {
         if (t.kind === 'man') this.hooks.onDunk?.(t);
         else this.hooks.onBreak?.(t);
       }
-      const booms = this.gone.filter((t) => t.piece?.boom && t.at);
+      const booms = [...new Set(this.gone)].filter((t) => t.piece?.boom && t.at);
       this.gone = [];
       for (const t of booms) this.blast(t);
       // A fish down in the sea swims home (or one way off).

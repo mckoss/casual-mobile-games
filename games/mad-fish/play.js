@@ -41,6 +41,7 @@ export class Play {
     this.yard = new Yard(L, {
       onBreak: (t) => this.broke(t),
       onBoom: (t) => this.boomed(t),
+      onPlop: (t, v) => this.plopped(t, v),
       onKnock: (a, b, j) => this.knocked(a, b, j),
       onDunk: (t) => this.dunked(t),
       onHurt: (t) => this.cry(t),
@@ -346,7 +347,7 @@ export class Play {
     this.lastKnock = now;
     const hard = ['iron', 'stone'].find((m) => ma === m || mb === m);
     const kind = ma === 'glass' || mb === 'glass' || ma === 'ice' || mb === 'ice' ? 'glass' : hard && (ma !== 'wood' && mb !== 'wood') ? hard : hard ? 'thud' : 'wood';
-    this.hooks.sfx?.('clack', { kind, vol: Math.min(1, 0.25 + j / 12) });
+    this.hooks.sfx?.('clack', { kind, vol: Math.min(1, 0.5 + j / 10) });
   }
 
   // A crate of fireworks goes off: a flash, a shower of coloured sparks,
@@ -428,7 +429,19 @@ export class Play {
       this.effects.push({ type: 'drop', x, y, vx: Math.cos(a) * sp * 0.6, vy: -Math.sin(a) * sp, t0: this.time, life: 0.9, r: 0.06 + Math.random() * 0.08 });
     }
     this.effects.push({ type: 'ring', x, y, t0: this.time, k });
-    if (quiet) this.hooks.sfx?.('drop');
+    if (quiet) this.hooks.sfx?.('plop', { size: 0.5 });
+  }
+
+  // A piece of the docks falling in the sea: a splash its own size (and no
+  // more than a few at once, when a whole shack goes in).
+  plopped(t, v) {
+    const p = t.piece;
+    const big = Math.min(1.6, 0.35 + Math.sqrt(p.w * p.h) * 0.5 + v * 0.03);
+    const at = t.body.getPosition();
+    this.splash(at.x, WATER, big * 0.7);
+    if (this.time - (this.lastPlop || -1) < 0.09) return;
+    this.lastPlop = this.time;
+    this.hooks.sfx?.('plop', { size: big, heavy: t.mat === 'stone' || t.mat === 'iron' });
   }
 
   burst(x, y, n, colors, sp) {

@@ -898,6 +898,27 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
     does it); the decking and what hangs off a crane don't mind. A flash,
     a shower of coloured sparks, "BANG!", and a bang with crackle and
     whistles (`bang` in `audio.js`).
+  And, further on (where it had been mostly more of the same):
+  - *A chain reaction* (15): dominoes along the top of a crag (`crag`: a
+    rock with a flat top and a long slope down), a boulder at the brink
+    beyond them, and on the dock at the foot of the slope a crate of
+    fireworks against the captain's stone hut. One fish at the first
+    domino does the lot.
+  - *The gate* (21, `gate`): the fishermen under a crane's long jib
+    (nothing comes down through that) with its tower behind them, and in
+    front an iron gate that's down a while, hauled up, up a while and let
+    down again, for ever. It never breaks: shoot when it's up.
+  - *A rockslide* (24): two boulders on top of a crag in front of the
+    dock. Shove the back one into the front one and both come down the
+    slope and along the dock. A boulder (`boulder`) is heavier than
+    stone, never breaks, rolls along the decking without going through
+    it, and bowls over whoever it rolls into.
+  - *The big wheel* (26, `wheel`, `bigWheel` in `draw.js`): a Ferris
+    wheel on the dock, six coloured baskets going round (`turned`), a
+    fisherman in four of them. The wheel and its frame stand behind
+    (nothing hits them); the baskets are like the lift's -- they go where
+    they go, stay level, never break, and carry their riders. Knock a
+    rider out and he falls.
 - **Harder to knock down, not just fewer fish** (from 12): strong
   buildings with one weak point, so a level takes a shot to open and a
   shot to finish. The warehouse (12) has a stone storey standing on
@@ -1003,6 +1024,12 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   sound by what they're made of -- stone on stone a sharp clack, iron a
   clang, wood a hollow knock, stone on wood a clonk, glass or ice a clink,
   a fish a thud -- louder the harder, no more than one every 70 ms.
+  Stone on stone is the big one (dominoes): a hard crack with a deep thud
+  under it.
+- **Splashes are heard** (`onPlop`, `plopped`; `plop` in `audio.js`): a
+  fish coming down in the sea goes in with a small splash, and every piece
+  of the docks that falls in with one its own size -- a plank a plop, a
+  wall a proper splash, stone a deep kerplunk -- and the spray to match.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
   fixed steps of 1/60 s. The sea holds things up by how much of them is
   under (and slows them), so wood bobs and stone sinks. Each level settles

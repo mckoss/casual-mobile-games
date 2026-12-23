@@ -28,7 +28,7 @@ the whole arcade.
   in with real crayons (or as you coloured them).
 - **Mad Fish** -- the fish are mad at the fishermen: fling them from a
   slingshot to knock down the docks and dunk every fisherman in the sea
-  (they fish, drink tea, nap... and run). Thirty-six levels: dominoes, a boulder, see-saws, fireworks, boats, ladders,
+  (they fish, drink tea, nap... and run). Thirty-six levels: dominoes, boulders, see-saws, fireworks, a big wheel, boats, ladders,
   nets, a crane, and lines cast out that catch fish.
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
   aim and let fly with a ball buddy at the figures riding the conveyors --

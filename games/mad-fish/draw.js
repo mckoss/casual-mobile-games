@@ -2,7 +2,7 @@
 // palm and the driftwood slingshot, the pilings and docks and everything
 // built on them, the fishermen (in raincoats and sou'westers; the captain in
 // his cap), and the mad fish themselves -- round, tropical, cross.
-import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH, ROD, rockShape } from './model.js';
+import { KINDS, FISHERMEN, SHORE, WATER, SEABED, BEACH, POUCH, ROD, HANG, rockShape, turned } from './model.js';
 
 // The view: world (metres, y up) to screen (CSS pixels, y down).
 export class View {
@@ -438,6 +438,7 @@ export function scene(g, v, L, yard, t) {
   for (const p of L.pilings) piling(g, v, p);
   for (const r of L.rocks || []) rock(g, v, r, t);
   for (const c of L.cranes) crane(g, v, c);
+  for (const w of L.wheels || []) bigWheel(g, v, w, yard.time);
   // The docks and the fishermen.
   for (const th of yard.things) {
     if (!th.alive) continue;
@@ -455,7 +456,7 @@ export function scene(g, v, L, yard, t) {
       if (th.piece.slung) for (const e of [-0.42, 0.42]) rope(g, v, hook, th.body.getWorldPoint({ x: th.piece.w * e, y: th.piece.h / 2 }));
       else rope(g, v, hook, th.body.getWorldPoint({ x: 0, y: th.piece.h / 2 }));
     }
-    if (th.piece?.basket && th.alive) basket(g, v, th, L.cranes[yard.boats[th.boat].d.lift]);
+    if (th.piece?.basket && th.alive) basket(g, v, th, yard.boats[th.boat].d.wheel ? null : L.cranes[yard.boats[th.boat].d.lift]);
   }
   for (const N of yard.nets) {
     const stand = [N.a, N.b].find((q) => q.alive && Math.abs(q.body.getAngle()) < 0.35);
@@ -704,6 +705,52 @@ export function castLine(g, v, line, time) {
   g.arc(v.sx(hook.x), v.sy(hy), r, Math.PI, 0);
   g.fill();
 }
+// The big wheel, behind everything: its frame up from the dock to the
+// hub, the rim (two rings), spokes out to where each basket hangs, bulbs
+// round the rim.
+export function bigWheel(g, v, w, time) {
+  const s = v.s;
+  const cx = v.sx(w.x);
+  const cy = v.sy(w.y);
+  const a0 = turned(time, w.period);
+  g.strokeStyle = '#8d99ae';
+  g.lineCap = 'round';
+  g.lineWidth = Math.max(2, s * 0.16);
+  g.beginPath();
+  for (const e of [-1, 1]) {
+    g.moveTo(cx, cy);
+    g.lineTo(v.sx(w.x + e * w.r * 0.55), v.sy(w.base));
+  }
+  g.stroke();
+  g.strokeStyle = '#d62828';
+  g.lineWidth = Math.max(1.5, s * 0.09);
+  for (const k of [1, 0.82]) {
+    g.beginPath();
+    g.arc(cx, cy, w.r * k * s, 0, TAU);
+    g.stroke();
+  }
+  g.strokeStyle = '#adb5bd';
+  g.lineWidth = Math.max(1, s * 0.05);
+  g.beginPath();
+  for (let k = 0; k < w.cars * 2; k++) {
+    const a = a0 + (k / (w.cars * 2)) * TAU;
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.sin(a) * w.r * s, cy - Math.cos(a) * w.r * s);
+  }
+  g.stroke();
+  for (let k = 0; k < w.cars * 4; k++) {
+    const a = a0 + (k / (w.cars * 4)) * TAU;
+    g.fillStyle = (k + Math.floor(time * 3)) % 2 ? '#ffd60a' : '#fffaf0';
+    g.beginPath();
+    g.arc(cx + Math.sin(a) * w.r * s, cy - Math.cos(a) * w.r * s, Math.max(1.5, s * 0.07), 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = '#ffd60a';
+  g.beginPath();
+  g.arc(cx, cy, s * 0.3, 0, TAU);
+  g.fill();
+  g.lineCap = 'butt';
+}
 // A piece of a dock (or a building): where its body is now.
 // A lift's basket, in front of whoever rides it: the trolley running on
 // the jib over it, two ropes down to its rim, and its wicker sides. (Its
@@ -712,15 +759,28 @@ export function basket(g, v, t, c) {
   const s = v.s;
   const p = t.piece;
   const pos = t.body.getPosition();
-  const top = c.base + c.h;
-  g.fillStyle = '#5c677d';
-  g.fillRect(v.sx(pos.x - 0.3), v.sy(top + 0.02), 0.6 * s, 0.22 * s);
-  for (const e of [-1, 1]) rope(g, v, { x: pos.x + e * 0.15, y: top }, { x: pos.x + e * (p.w / 2 - 0.08), y: pos.y + p.h / 2 });
+  if (c) {
+    const top = c.base + c.h;
+    g.fillStyle = '#5c677d';
+    g.fillRect(v.sx(pos.x - 0.3), v.sy(top + 0.02), 0.6 * s, 0.22 * s);
+    for (const e of [-1, 1]) rope(g, v, { x: pos.x + e * 0.15, y: top }, { x: pos.x + e * (p.w / 2 - 0.08), y: pos.y + p.h / 2 });
+  } else {
+    // (On the big wheel: two arms down from the rim, and a little canopy.)
+    const hang = { x: pos.x, y: pos.y + HANG };
+    g.strokeStyle = '#5c677d';
+    g.lineWidth = Math.max(1.5, s * 0.07);
+    g.beginPath();
+    for (const e of [-1, 1]) {
+      g.moveTo(v.sx(hang.x), v.sy(hang.y));
+      g.lineTo(v.sx(pos.x + e * (p.w / 2 - 0.06)), v.sy(pos.y + p.h / 2));
+    }
+    g.stroke();
+  }
   g.save();
   g.translate(v.sx(pos.x), v.sy(pos.y));
   const w = p.w * s;
   const h = p.h * s;
-  g.fillStyle = '#c8963e';
+  g.fillStyle = c ? '#c8963e' : ['#e63946', '#ffb703', '#2a9d8f', '#4cc9f0', '#f72585', '#80ed99'][(p.car || 0) % 6];
   g.fillRect(-w / 2, -h / 2 + h * 0.35, w, h * 0.65);
   g.strokeStyle = '#8a5a2b';
   g.lineWidth = Math.max(1, s * 0.03);

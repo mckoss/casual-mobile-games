@@ -174,6 +174,54 @@ function seesaw(L, x, base, pivot, { up = 0.7, size = 'deckhand', act = 'tea' } 
     L.fishermen.push({ x: sx - (k.h / 2) * Math.sin(a), y: sy + (k.h / 2) * Math.cos(a), a, size, act, face: -1, route: null });
   }
 }
+// A big wheel (a Ferris wheel) on the dock at x: `cars` baskets round a
+// rim `r` across, turning once every `period` s, a fisherman in each that
+// `riders` names (null: empty). The wheel and its frame stand behind (like
+// the lift's crane: nothing hits them); the baskets are as a lift's --
+// they go where they go, never break, and their riders go with them.
+export const HANG = 0.9; // a basket's middle, below where it hangs from the rim
+function wheel(L, x, base, { r = 3, cars = 6, period = 16, riders = [] } = {}) {
+  const hub = { x, y: base + r + HANG + 0.55 };
+  const id0 = L.wheels.length;
+  L.wheels.push({ x, y: hub.y, base, r, period, cars });
+  const bw = 1.3;
+  const bh = 0.55;
+  for (let k = 0; k < cars; k++) {
+    const at = (k / cars) * 2 * Math.PI;
+    const gx = hub.x + r * Math.sin(at);
+    const gy = hub.y - HANG + r * Math.cos(at);
+    const id = L.boats.length;
+    L.boats.push({ id, x: gx, w: bw, sway: 0, period: 1, phase: 0, wheel: { x: hub.x, y: hub.y - HANG, r, period, at, of: id0 } });
+    L.pieces.push({ ...piece('wood', gx, gy, bw, bh, 'basket'), boat: id, hull: true, basket: true, car: k });
+    if (riders[k]) {
+      fisherman(L, gx, gy - bh / 2 + 0.1, riders[k], { act: k % 2 ? 'spyglass' : 'tea', face: -1 });
+      L.fishermen.at(-1).boat = id;
+    }
+  }
+}
+// How far round a wheel has turned by `time` (radians; getting going
+// gently, like the boats).
+export const turned = (time, period) => (2 * Math.PI * (time < 2 ? (time * time) / 4 : time - 1)) / period;
+// An iron gate at x on `base`, `h` tall: down a while, then hauled up
+// `rise`, up a while, and down again, for ever. Nothing breaks it or
+// moves it.
+function gate(L, x, base, { h = 2.4, rise = 2.6, down = 2.2, up = 1.6, speed = 2.4 } = {}) {
+  const id = L.boats.length;
+  const y = base + h / 2 + 0.04;
+  L.boats.push({ id, x, w: 0.4, sway: 0, period: 1, phase: 0, path: [[x, y, down], [x, y + rise, up]], speed, gate: true });
+  L.pieces.push({ ...piece('iron', x, y, 0.4, h), boat: id, hull: true, gate: true });
+}
+// A boulder: a great round stone, heavier than it looks, that rolls and
+// never breaks.
+function boulder(L, x, base, d = 1.2) {
+  L.pieces.push({ ...piece('stone', x, base + d / 2, d, d, 'ball'), boulder: true, density: 4.5 });
+  return base + d;
+}
+// A crag with a flat top (from x0 to x1, `high` up) and a slope down from
+// it to `low` at x2 -- the land, like any rock.
+function crag(L, x0, x1, x2, high, low) {
+  L.rocks.push({ x: (x0 + x1) / 2, top: high, w: x1 - x0, foot: (x2 - x0) / 2 + 0.6, pts: [[x0 - 0.7, SEABED], [x2 + 0.3, SEABED], [x2, low], [x1, high], [x0, high], [x0 - 0.25, high - 1.2]] });
+}
 // A boat: a hull riding the water at x, its deck `w` long, sailing `sway`
 // either way and back every `period` s (and bobbing). It's built on (its
 // deck's at `top`) inside `fn(top)`: everything put on it goes with it.
@@ -241,6 +289,7 @@ function rock(L, x, top, { w = 1.6, tower = false } = {}) {
 // The outline of a rock, round from the seabed (it's convex). A
 // lighthouse's: its tower, tapering, and the cap.
 export function rockShape(r) {
+  if (r.pts) return r.pts;
   if (r.tower) {
     return [[r.x - r.foot, SEABED], [r.x + r.foot, SEABED], [r.x + r.w / 2, r.top - 0.9], [r.x + 0.25, r.top], [r.x - 0.25, r.top], [r.x - r.w / 2, r.top - 0.9]];
   }
@@ -319,8 +368,7 @@ export const LEVELS = [
   // rolling and it bowls down them, through everyone.
   { name: 'The Boulder', fish: ['bop', 'school', 'bop', 'bop'], tip: 'A <b>boulder</b> at the top of the steps! Give it a shove and it rolls...', build(L) {
     const a = dock(L, 11, 14.6, 3.4);
-    barrel(L, 12.6, a, 1.3, 'stone');
-    L.pieces.at(-1).boulder = true; // (it rolls; it doesn't break)
+    boulder(L, 12.6, a, 1.3);
     const b = dock(L, 14.9, 18.5, 2.1);
     fisherman(L, 16, b, 'deckhand', { act: 'read' });
     fisherman(L, 17.4, b, 'deckhand', { act: 'tea' });
@@ -432,19 +480,17 @@ export const LEVELS = [
     crate(L, 24.1, d);
     crate(L, 24.1, d + 0.7);
   } },
-  // 15. The whole harbour: piers high and low, the lighthouse, and the
-  // harbourmaster's house of stone, up on wooden stilts.
-  { name: 'The Harbour', fish: ['zip', 'dive', 'puff', 'bop'], build(L) {
-    const a = dock(L, 10.5, 15.3, 1);
-    shack(L, 12.9, a, { mat: 'glass', roofed: true, act: 'walk' });
-    const b = dock(L, 16.1, 20.9, 2.6);
-    post(L, 'wood', 17.4, b, 1.1);
-    post(L, 'wood', 19.6, b, 1.1);
-    const f = plank(L, 'stone', 18.5, b + 1.1, 3.2);
-    const c = shack(L, 18.5, f, { w: 2.8, mat: 'stone', top: 'stone', size: 'captain', act: 'tea' });
-    shack(L, 18.5, c, { w: 2.8, h: 1.4, mat: 'wood', roofed: true, act: 'read' });
-    const e = dock(L, 21.7, 26.5, 1.6);
-    lighthouse(L, 24.1, e, 3);
+  // 15. A chain reaction: dominoes along the top of a crag, a boulder at
+  // the brink beyond them, a slope down to the dock -- and on the dock,
+  // fireworks against the captain's stone hut.
+  { name: 'Chain Reaction', fish: ['bop', 'bop', 'school'], tip: 'One thing leads to another... Start with the <b>first domino</b>.', build(L) {
+    crag(L, 10, 15.4, 20.6, 4.6, 1.5);
+    for (let k = 0; k < 3; k++) { post(L, 'stone', 11.1 + k * 1.2, 4.6, 2.2); L.pieces.at(-1).tough = 3; }
+    boulder(L, 15.2, 4.6, 1.1);
+    const b = dock(L, 20.9, 29.3, 1);
+    fireworks(L, 23, b);
+    shack(L, 24.9, b, { w: 2.6, h: 1.8, mat: 'stone', top: 'stone', size: 'captain', roofed: true, roofMat: 'stone', act: 'read' });
+    fisherman(L, 28.4, b, 'deckhand', { act: 'fish', face: 1 });
   } },
   // 16. A fisherman casting his line, again and again, out towards the
   // beach: a line going out catches a fish -- time it.
@@ -492,13 +538,17 @@ export const LEVELS = [
     shack(L, 16.8, a, { mat: 'glass', roofed: true, act: 'nap' });
     crate(L, 18.8, d);
   } },
-  // 21. Two casting, out of step, and one walking.
-  { name: 'Two Rods', fish: ['zip', 'school', 'bop'], build(L) {
-    const d = dock(L, 11, 21.5, 1.2);
-    fisherman(L, 12, d, 'deckhand', { act: 'cast', reach: 4, period: 3.4 });
-    crate(L, 15.6, d);
-    fisherman(L, 15.6, d + 0.7, 'deckhand', { act: 'cast', reach: 6, period: 2.9, phase: 1.5 });
-    shack(L, 18.8, d, { mat: 'stone', top: 'stone', roofed: true, act: 'walk' });
+  // 21. The gate: the fishermen under the long jib of a crane (nothing
+  // comes down through that), its tower behind them -- and in front, an
+  // iron gate going up and down.
+  { name: 'The Gate', fish: ['zip', 'bop', 'zip', 'bop'], tip: 'An iron <b>gate</b>, up and down, up and down. Nothing gets through it -- wait till it\'s <b>up</b>!', build(L) {
+    const d = dock(L, 12, 21.6, 1);
+    gate(L, 13.9, d, { h: 2.7, rise: 2.8 });
+    L.cranes.push({ x: 22.4, base: d, h: 3, arm: 8.6, dir: -1, rope: 0 });
+    fisherman(L, 15.8, d, 'deckhand', { act: 'tea' });
+    crate(L, 17, d);
+    fisherman(L, 18.2, d, 'captain', { act: 'read' });
+    fisherman(L, 20, d, 'deckhand', { act: 'nap' });
   } },
   // 22. The trawler: a wheelhouse, and a fisherman casting off the back.
   // On the dock a crane with three blocks in a row: a cradle.
@@ -524,16 +574,18 @@ export const LEVELS = [
     shack(L, 19.6, d, { w: 2.2, mat: 'ice', top: 'wood', act: 'walk' });
     crate(L, 19.6, d + 1.9, 0.8, 'ice');
   } },
-  // 24. The lookout tower: two ladders, up to the top -- and down.
-  { name: 'The Lookout', fish: ['zip', 'dive', 'bop', 'bop', 'bop'], build(L) {
-    rock(L, 8.4, 7.8);
-    const d = dock(L, 12, 21, 1);
-    const a = shack(L, 17, d, { h: 1.8, mat: 'stone', act: 'read' });
-    const b = shack(L, 17.4, a, { w: 1.8, h: 1.8, act: 'nap' });
-    ladder(L, 15.35, d, a);
-    ladder(L, 16.05, a, b);
-    fisherman(L, 13.5, d, 'deckhand', { act: 'walk', route: [[12.6, d], [15.35, d], [15.35, a], [16.05, a], [16.05, b], [17.9, b]] });
-    crate(L, 20, d);
+  // 24. A rockslide: a crag in front of the docks, boulders along its
+  // top, and a long slope down from it to the dock.
+  { name: 'Rockslide', fish: ['bop', 'zip', 'bop', 'bop'], tip: '<b>Boulders</b> up on the crag! Shove them off and they come down the slope...', build(L) {
+    crag(L, 10, 13.2, 19.6, 5.4, 1.5);
+    for (const x of [10.8, 12.2]) boulder(L, x, 5.4, 1.2);
+    const d = dock(L, 19.9, 29.5, 1);
+    fisherman(L, 21.4, d, 'deckhand', { act: 'tea' });
+    crate(L, 22.6, d, 0.7, 'glass');
+    fisherman(L, 23.8, d, 'deckhand', { act: 'read' });
+    fisherman(L, 25.8, d, 'deckhand', { act: 'sweep' });
+    crate(L, 27, d, 0.7, 'glass');
+    fisherman(L, 28.6, d, 'deckhand', { act: 'fish', face: 1 });
   } },
   // 25. The net loft: nets out front, hauled up and let down, and someone
   // casting off the top.
@@ -546,16 +598,13 @@ export const LEVELS = [
     crate(L, 21.6, d);
     fisherman(L, 21.6, d + 0.7, 'deckhand', { act: 'tea' });
   } },
-  // 26. Two boats crossing the harbour, the lighthouse behind.
-  { name: 'Harbour Ferry', fish: ['school', 'school', 'zip'], build(L) {
-    boat(L, 10.3, { w: 2.8, sway: 1.3, period: 7 }, (top) => {
-      shack(L, 10.4, top, { w: 1.9, h: 1.4, roofed: true, act: 'tea' });
-    });
-    boat(L, 16.8, { w: 3.6, sway: 1.7, period: 10, phase: Math.PI }, (top) => {
-      shack(L, 16.6, top, { w: 2, h: 1.4, top: 'stone', roofed: true, act: 'nap' });
-    });
-    const d = dock(L, 22, 27, 1.4);
-    lighthouse(L, 24.5, d, 2);
+  // 26. The fair's in town: a big wheel on the dock, the fishermen riding
+  // round in its baskets.
+  { name: 'The Big Wheel', fish: ['bop', 'school', 'zip', 'bop', 'bop'], tip: 'The <b>big wheel</b>! Round and round they go -- knock them out of their baskets.', build(L) {
+    const d = dock(L, 12, 24, 1);
+    wheel(L, 18, d, { r: 3.3, cars: 6, period: 16, riders: ['deckhand', null, 'deckhand', 'captain', null, 'deckhand'] });
+    crate(L, 13, d);
+    fisherman(L, 22.8, d, 'deckhand', { act: 'tea' });
   } },
   // 27. The boatyard: the crane (behind, again), and off its jib, in a
   // row, a stone block and two boats up in slings, a fisherman in each --
@@ -688,7 +737,7 @@ export const COUNT = LEVELS.length;
 // A level built: its pieces, fishermen and pilings (and its fish).
 export function level(n) {
   const def = LEVELS[n - 1];
-  const L = { n, name: def.name, tip: def.tip, pieces: [], fishermen: [], pilings: [], boats: [], nets: [], cranes: [], rocks: [], fish: def.fish.slice() };
+  const L = { n, name: def.name, tip: def.tip, pieces: [], fishermen: [], pilings: [], boats: [], nets: [], cranes: [], rocks: [], wheels: [], fish: def.fish.slice() };
   def.build(L);
   const xs = [
     ...L.pieces.map((p) => p.x + p.w / 2), ...L.pilings.map((p) => p.x), ...L.fishermen.map((g) => g.x + 1),
@@ -697,7 +746,7 @@ export function level(n) {
   ];
   L.start = Math.min(...L.pilings.map((p) => p.x), ...L.boats.map((b) => b.x - b.sway * Math.sin(b.phase) - b.sway - b.w / 2), ...L.cranes.map((c) => c.x + Math.min(0, c.dir * c.arm))) - 1;
   L.end = Math.max(...xs) + 2;
-  L.top = Math.max(...L.boats.filter((b) => b.path).flatMap((b) => b.path.map((q) => q[1] + 2.2)), ...L.rocks.map((r) => r.top + 0.3), ...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
+  L.top = Math.max(...L.wheels.map((w) => w.y + w.r + 0.6), ...L.boats.filter((b) => b.path).flatMap((b) => b.path.map((q) => q[1] + 2.2)), ...L.rocks.map((r) => r.top + 0.3), ...L.pieces.map((p) => p.y + p.h / 2), ...L.fishermen.map((g) => g.y + FISHERMEN[g.size].h / 2 + 0.3), ...L.cranes.map((c) => c.base + c.h + 0.4));
   return L;
 }
 
