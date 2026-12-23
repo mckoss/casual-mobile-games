@@ -41,6 +41,7 @@ export class Play {
     this.yard = new Yard(L, {
       onBreak: (t) => this.broke(t),
       onBoom: (t) => this.boomed(t),
+      onKnock: (a, b, j) => this.knocked(a, b, j),
       onDunk: (t) => this.dunked(t),
       onHurt: (t) => this.cry(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
@@ -328,6 +329,24 @@ export class Play {
     } else this.popup(t.at.x, t.at.y, `${pts}`, false);
     this.hooks.sfx?.(t.mat === 'glass' ? 'shatter' : t.mat === 'stone' || t.mat === 'iron' ? 'tile' : 'bump');
     this.hooks.onScore?.(this.score);
+  }
+
+  // Two things knock together -- slabs toppling into each other, a boulder
+  // coming down a step, a wall falling on the deck: a clack, a clonk or a
+  // clink by what they're made of, louder the harder (and not too many at
+  // once: a few a second, the hardest first heard).
+  knocked(a, b, j) {
+    // (A fish is soft: it thuds, on whatever it hits.)
+    const mat = (u) => (u?.kind === 'piece' ? u.mat : u?.kind === 'land' ? 'stone' : u?.kind === 'fish' ? 'wood' : null);
+    const ma = mat(a);
+    const mb = mat(b);
+    if (!ma || !mb || this.state === 'intro') return;
+    const now = this.time;
+    if (now - (this.lastKnock || -1) < 0.07) return;
+    this.lastKnock = now;
+    const hard = ['iron', 'stone'].find((m) => ma === m || mb === m);
+    const kind = ma === 'glass' || mb === 'glass' || ma === 'ice' || mb === 'ice' ? 'glass' : hard && (ma !== 'wood' && mb !== 'wood') ? hard : hard ? 'thud' : 'wood';
+    this.hooks.sfx?.('clack', { kind, vol: Math.min(1, 0.25 + j / 12) });
   }
 
   // A crate of fireworks goes off: a flash, a shower of coloured sparks,

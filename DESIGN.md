@@ -998,6 +998,11 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   read-aloud voices only ever said it calmly) -- recorded clips
   (`games/mad-fish/sounds/`, the rest made by `tools/mad-fish-voice.py`), each man no more than once a second and
   never two at once.
+- **Knocks are heard** (`onKnock`, `knocked` in `play.js`, `clack` in
+  `audio.js`): any two things coming together hard enough to hurt make a
+  sound by what they're made of -- stone on stone a sharp clack, iron a
+  clang, wood a hollow knock, stone on wood a clonk, glass or ice a clink,
+  a fish a thud -- louder the harder, no more than one every 70 ms.
 - **Physics:** [planck.js](https://github.com/piqnt/planck.js) (Box2D),
   fixed steps of 1/60 s. The sea holds things up by how much of them is
   under (and slows them), so wood bobs and stone sinks. Each level settles

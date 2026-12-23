@@ -333,6 +333,27 @@ function siren(kind, n = 1, vol = 1) {
 }
 
 const SFX = {
+  // Two things knocking together: stone on stone a sharp clack, iron a
+  // clang, wood a hollow knock, stone on wood a clonk, glass a clink.
+  clack: ({ kind = 'stone', vol = 0.6 } = {}) => {
+    if (kind === 'stone') {
+      knock(0.55 * vol, 0.05, 1900 + Math.random() * 500, 2.5);
+      thump(0.5 * vol, 0.09, 500);
+    } else if (kind === 'iron') {
+      knock(0.4 * vol, 0.06, 2600, 4);
+      tone('triangle', 720 + Math.random() * 80, 700, 0.35, 0.12 * vol);
+      thump(0.4 * vol, 0.08, 400);
+    } else if (kind === 'glass') {
+      knock(0.3 * vol, 0.04, 4200 + Math.random() * 1200, 6);
+      tone('sine', 2400 + Math.random() * 600, 2300, 0.12, 0.05 * vol);
+    } else if (kind === 'thud') {
+      knock(0.35 * vol, 0.06, 900, 1.5);
+      thump(0.6 * vol, 0.11, 380);
+    } else {
+      knock(0.45 * vol, 0.07, 650 + Math.random() * 250, 3);
+      thump(0.35 * vol, 0.08, 700);
+    }
+  },
   // Fireworks going off: a bang with a boom under it, then crackle and a
   // whistle or two.
   bang: () => {

@@ -542,7 +542,8 @@ const yardOf = (n, hooks = {}) => {
 };
 
 test('something to work out on each level: dominoes (2) -- tip the first and they all go, the lookout on the last with them', () => {
-  const y = yardOf(2);
+  const knocks = [];
+  const y = yardOf(2, { onKnock: (a, b, j) => knocks.push([a?.mat, b?.mat, j]) });
   const slabs = y.things.filter((t) => t.mat === 'stone').sort((a, b) => a.piece.x - b.piece.x);
   assert.equal(slabs.length, 5);
   assert.equal(y.menLeft(), 1);
@@ -550,6 +551,8 @@ test('something to work out on each level: dominoes (2) -- tip the first and the
   knock(y, slabs[0], { dy: 0.7, v: 12, secs: 8 });
   for (const s of slabs) assert.ok(!s.alive || Math.abs(s.body.getAngle()) > 0.5, `the slab at ${s.piece.x} is down`);
   assert.equal(y.menLeft(), 0, 'and he is in');
+  // Each slab clacks into the next (the game makes a sound of every knock).
+  assert.ok(knocks.filter(([a, b, j]) => a === 'stone' && b === 'stone' && j > 1).length >= 4, `${knocks.length} knocks`);
 });
 
 test('the boulder (5): a shove and it rolls down the harbour steps, through whoever is on them', () => {

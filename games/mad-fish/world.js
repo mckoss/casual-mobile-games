@@ -193,6 +193,8 @@ export class Yard {
       let j = 0;
       for (let i = 0; i < n; i++) j += impulse.normalImpulses[i];
       if (j <= TOUCH) return;
+      // (What knocked what, and how hard: for the sound of it.)
+      this.hooks.onKnock?.(ua, ub, j);
       for (const f of [contact.getFixtureA(), contact.getFixtureB()]) {
         const t = f.getBody().getUserData();
         if (t && t.alive && (t.kind === 'piece' || t.kind === 'man')) {

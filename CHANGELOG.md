@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.154.2
+- Mad Fish: things knocking together make a sound -- stone slabs clack
+  into each other, wood knocks, glass clinks, a fish thuds -- louder the
+  harder the knock. (Only things breaking made a noise before.)
+
 ## 1.154.1
 - Elevator Operator: no more swiping a lift up or down -- a swipe sent
   it off at once and threw away the floors you'd lined up. Taps only: a
