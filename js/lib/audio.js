@@ -1203,7 +1203,7 @@ export function musicLoop(name) {
     const tune = TUNES[name];
     const e = 60 / tune.bpm / 2;
     const n = Math.round(tune.steps * e * LOOP_RATE);
-    const p = record(name, tune.steps, n + TAIL * LOOP_RATE, LOOP_RATE).then((buf) => {
+    const p = record(name, tune.steps, n + TAIL * LOOP_RATE, LOOP_RATE, 1).then((buf) => {
       // (What rings on past the end belongs at the start, the next time round.)
       const d = buf.getChannelData(0);
       for (let i = n; i < d.length; i++) d[i - n] += d[i];
@@ -1262,7 +1262,9 @@ export function renderMusic(name, secs = 3, rate = 22050) {
 }
 
 // A tune's first `steps` eighths, into a recording `length` samples long.
-function record(name, steps, length, rate) {
+// (gain: the recording's level -- 1 for the music itself, as loud as it
+// used to be made live; a little under for the tests' few seconds.)
+function record(name, steps, length, rate, gain = 0.6) {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const tune = TUNES[name];
   const saved = [ac, master, noise];
@@ -1270,7 +1272,7 @@ function record(name, steps, length, rate) {
   try {
     ac = off;
     master = off.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = gain;
     master.connect(off.destination);
     noise = off.createBuffer(1, rate * 2, rate);
     const d = noise.getChannelData(0);

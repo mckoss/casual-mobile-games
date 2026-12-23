@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.153.3
+- The music's back up to its proper volume (it had come out quieter in
+  1.153.1) -- and the carnival's calliope a little louder than before.
+
 ## 1.153.2
 - Benji's Town: driving round a turning circle, the view from the
   driver's seat looks where the road goes -- on round the curve, then
