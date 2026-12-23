@@ -195,20 +195,6 @@ class Tower {
     return true;
   }
 
-  // A swipe up or down a lift's shaft (at x): off it goes to the first floor
-  // that way where someone wants it. False if not on a shaft.
-  swipe(x, dir) {
-    const i = this.shaftX.findIndex((sx) => x >= sx - this.gap / 2 && x <= sx + this.shaftW + this.gap / 2);
-    if (i < 0) return false;
-    const f = this.sim.swipe(i, dir);
-    if (f === null) this.hooks.sfx?.('buzz');
-    else {
-      this.ripples.push({ i, f, t: 0 });
-      this.hooks.sfx?.('tap');
-    }
-    return true;
-  }
-
   // Nothing moving on screen (bar the cat): nobody walking, no cars on the
   // move, no helicopters, no taps rippling.
   still() {
@@ -994,8 +980,7 @@ export class Play {
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
-    // A tap on a shaft lines up a floor; a swipe up or down it sends the
-    // lift to the next floor that way where someone wants it.
+    // A tap on a shaft lines up a floor.
     canvas.addEventListener('pointerdown', (e) => this.press(e));
     canvas.addEventListener('pointermove', (e) => this.drag(e));
     canvas.addEventListener('pointerup', (e) => this.release(e));
@@ -1185,10 +1170,9 @@ export class Play {
       this.look(v.z, v.x - dx / v.z, v.y - dy / v.z);
       return;
     }
-    if (this.paused || this.day.over || this.autopilot) return;
-    if (Math.abs(dy) < 24 || Math.abs(dy) < 1.5 * Math.abs(dx)) return;
-    touch.swiped = true;
-    touch.t.swipe(touch.x - touch.t.ox, dy < 0 ? 1 : -1);
+    // (A finger sliding on a shaft is still a tap, on the floor it came
+    // down on: there's no swipe -- it used to send the lift off at once
+    // and throw away the stops lined up.)
   }
 
   release(e) {

@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.154.1
+- Elevator Operator: no more swiping a lift up or down -- a swipe sent
+  it off at once and threw away the floors you'd lined up. Taps only: a
+  finger that slides on a shaft is a tap on the floor it came down on.
+
 ## 1.154.0
 - Mad Fish: four levels are now puzzles of their own instead of more
   crates and shacks. **Dominoes** (2): tip the first stone slab and the
