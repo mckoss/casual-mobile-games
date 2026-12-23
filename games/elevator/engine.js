@@ -428,7 +428,8 @@ export class Sim {
 
   // A tap on a floor in lift i's shaft: the floor joins the stops lined up
   // for it, visited in order -- as many as you like, each kept till it's
-  // been to it (nothing lined up is ever dropped for a later tap).
+  // been to it (nothing lined up is ever dropped for a later tap); each
+  // floor once (a tap on one that's lined up already changes nothing).
   // (Always true: there's always room.)
   request(i, f) {
     const car = this.cars[i];
@@ -438,6 +439,9 @@ export class Sim {
     const stops = car.target === null ? car.queue : [car.target, ...car.queue];
     const last = stops.length ? stops.at(-1) : car.phase === 'moving' ? null : this.floorOf(car);
     if (f === last) return true; // (going there already)
+    // (A floor that's lined up already isn't lined up again, later on: the
+    // tap is ignored.)
+    if (stops.includes(f)) return true;
     if (car.target === null && !car.queue.length) car.target = f;
     else car.queue.push(f);
     return true;

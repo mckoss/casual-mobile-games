@@ -1380,7 +1380,9 @@ behind a lit window now and then.
 
 - **Tap a floor in a lift's shaft** to send it there. Tap more floors to
   line up more stops -- as many as you like (numbered in its shaft) --
-  and it goes to them in order; none is ever dropped for a later tap. A
+  and it goes to them in order; none is ever dropped for a later tap,
+  and a tap on a floor that's lined up already is ignored (it isn't
+  lined up a second time, later on). A
   lift you haven't sent anywhere waits with its
   doors open. At each stop it goes on only once everyone for that floor is
   out and everyone waiting there is in -- nobody is ever carried past their

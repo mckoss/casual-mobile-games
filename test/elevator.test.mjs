@@ -61,9 +61,11 @@ test('one next stop at a time: a new one turns the lift round at once', () => {
 test('tap ahead: as many stops as you like lined up for a lift, every one visited, in order', () => {
   const sim = only([{ t: 400, from: 1, to: 2 }]);
   const g = sim.building.ground;
-  const stops = [g + 4, g + 2, g + 6, g + 1, g + 8, g + 3, g + 7, g + 2];
+  const stops = [g + 4, g + 2, g + 6, g + 1, g + 8, g + 3, g + 7, g + 5];
   for (const f of stops) assert.ok(sim.request(0, f));
-  assert.ok(sim.request(0, g + 2), 'the last one again: fine, going there already');
+  // A floor that's lined up already: tapped again, nothing changes.
+  for (const f of [g + 5, g + 2, g + 4, g + 8]) sim.request(0, f);
+  assert.deepEqual([sim.cars[0].target, ...sim.cars[0].queue], stops);
   const ev = run(sim, 80);
   assert.deepEqual(ev.filter((e) => e.type === 'stop' && e.car === 0).map((e) => e.floor), stops);
 });
