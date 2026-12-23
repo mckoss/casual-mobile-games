@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.154.3
+- Mad Fish: the fireworks sound like fireworks -- a deep boom, rockets
+  whistling up to their own smaller bangs, and a crackle of sparks.
+
 ## 1.154.2
 - Mad Fish: things knocking together make a sound -- stone slabs clack
   into each other, wood knocks, glass clinks, a fish thuds -- louder the

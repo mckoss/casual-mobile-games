@@ -354,15 +354,22 @@ const SFX = {
       thump(0.35 * vol, 0.08, 700);
     }
   },
-  // Fireworks going off: a bang with a boom under it, then crackle and a
-  // whistle or two.
+  // Fireworks going off: a big boom you feel (a crack on top, a long low
+  // rumble under it), then the rockets -- three whistles climbing, each
+  // ending in its own smaller bang -- and a crackle of sparks dying away.
   bang: () => {
-    thump(0.9, 0.5, 300);
-    knock(0.5, 0.25, 1400, 0.7);
-    tone('sine', 110, 40, 0.45, 0.5);
-    for (let k = 0; k < 7; k++) knock(0.16, 0.05, 2500 + Math.random() * 3000, 3, 0.15 + k * 0.07 + Math.random() * 0.04);
-    tone('sine', 900, 2400, 0.35, 0.07, 0.08);
-    tone('sine', 1200, 3000, 0.3, 0.05, 0.3);
+    knock(0.9, 0.12, 1800, 0.6);
+    thump(1, 0.9, 220);
+    thump(0.8, 1.4, 90);
+    tone('sine', 95, 32, 0.9, 0.7);
+    tone('triangle', 160, 50, 0.35, 0.35);
+    [[0.18, 700, 2300], [0.34, 900, 2900], [0.52, 600, 2000]].forEach(([at, f0, f1]) => {
+      tone('sine', f0, f1, 0.42, 0.09, at);
+      tone('triangle', f0 * 1.01, f1 * 1.02, 0.42, 0.04, at);
+      knock(0.5, 0.1, 1500, 0.7, at + 0.42);
+      thump(0.5, 0.35, 260, at + 0.42);
+    });
+    for (let k = 0; k < 22; k++) knock(0.1 + Math.random() * 0.12, 0.035, 3000 + Math.random() * 4000, 4, 0.55 + k * 0.045 + Math.random() * 0.03);
   },
   tap: () => tone('sine', 660, 880, 0.08, 0.15),
   womp: () => trombone(),
