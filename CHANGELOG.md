@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.153.5
+- Louder music: Mad Fish's hornpipe and the carnival's calliope (both
+  quiet before) and the lift music all play at the same, fuller level.
+
 ## 1.153.4
 - Elevator Operator: tap as many floors ahead as you like -- no more
   limit of four -- and the lift goes to every one, in the order you

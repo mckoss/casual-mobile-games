@@ -258,7 +258,7 @@ export function mount(root, ctx, sub) {
     const music = () => {
       musicBtn.classList.toggle('off', !musicOn);
       musicBtn.setAttribute('aria-pressed', String(musicOn));
-      if (musicOn && play && !play.paused) ctx.startMusic?.('hornpipe', 0.3);
+      if (musicOn && play && !play.paused) ctx.startMusic?.('hornpipe', 0.9);
       else ctx.stopMusic?.();
     };
     musicBtn.onclick = () => {

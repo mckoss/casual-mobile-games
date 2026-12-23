@@ -113,7 +113,7 @@ export function mount(root, ctx, sub) {
     const music = () => {
       musicBtn.classList.toggle('off', !musicOn);
       musicBtn.setAttribute('aria-pressed', String(musicOn));
-      if (musicOn && !play.paused && dialog.hidden) ctx.startMusic?.('muzak');
+      if (musicOn && !play.paused && dialog.hidden) ctx.startMusic?.('muzak', 0.63);
       else ctx.stopMusic?.();
     };
     musicBtn.onclick = () => {
