@@ -1024,6 +1024,9 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   sound by what they're made of -- stone on stone a sharp clack, iron a
   clang, wood a hollow knock, stone on wood a clonk, glass or ice a clink,
   a fish a thud -- louder the harder, no more than one every 70 ms.
+  Only a real knock is heard: the two meeting faster than `HEARD`
+  (1.1 m/s), and the same two things no more than twice a second (a
+  boulder sat on the planks rattled like a helicopter).
   Stone on stone is the big one (dominoes): a hard crack with a deep thud
   under it.
 - **Splashes are heard** (`onPlop`, `plopped`; `plop` in `audio.js`): a

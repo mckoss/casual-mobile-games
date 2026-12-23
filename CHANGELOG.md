@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.155.2
+- Mad Fish: a boulder come to rest on the dock no longer rattles away
+  like a helicopter -- things knock aloud only when they really hit.
+
 ## 1.155.1
 - Elevator Operator: tapping a floor that's already lined up for a lift
   doesn't line it up a second time.

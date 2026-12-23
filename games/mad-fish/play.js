@@ -25,6 +25,7 @@ const CHEERS = {
 };
 const BOUNCE = { school: 0.17, zip: 0.19, bop: 0.24, puff: 0.32, dive: 0.38 };
 const FLIP = 0.8; // (a poked fish: its hop and backflip, seconds)
+const HEARD = 1.1; // (things knock aloud only when they meet faster than this, m/s)
 
 export class Play {
   constructor(canvas, L, hooks = {}) {
@@ -42,7 +43,7 @@ export class Play {
       onBreak: (t) => this.broke(t),
       onBoom: (t) => this.boomed(t),
       onPlop: (t, v) => this.plopped(t, v),
-      onKnock: (a, b, j) => this.knocked(a, b, j),
+      onKnock: (a, b, j, v) => this.knocked(a, b, j, v),
       onDunk: (t) => this.dunked(t),
       onHurt: (t) => this.cry(t),
       onSplash: (f) => this.splash(f.at.x, Math.max(f.at.y, WATER), 0.6, true),
@@ -336,7 +337,20 @@ export class Play {
   // coming down a step, a wall falling on the deck: a clack, a clonk or a
   // clink by what they're made of, louder the harder (and not too many at
   // once: a few a second, the hardest first heard).
-  knocked(a, b, j) {
+  knocked(a, b, j, speed = 9) {
+    // (Only a real knock: two things coming together at some speed -- not
+    // a boulder sat rumbling on the planks -- and the same two things no
+    // more than twice a second.)
+    if (speed < HEARD) return;
+    const pair = a && b && (this.heard ||= new WeakMap());
+    if (pair) {
+      const [p, q] = [a, b];
+      const m = pair.get(p) || pair.set(p, new WeakMap()).get(p);
+      if (this.time - (m.get(q) ?? -9) < 0.5) return;
+      m.set(q, this.time);
+      const n = pair.get(q) || pair.set(q, new WeakMap()).get(q);
+      n.set(p, this.time);
+    }
     // (A fish is soft: it thuds, on whatever it hits.)
     const mat = (u) => (u?.kind === 'piece' ? u.mat : u?.kind === 'land' ? 'stone' : u?.kind === 'fish' ? 'wood' : null);
     const ma = mat(a);
