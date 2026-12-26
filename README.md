@@ -30,6 +30,10 @@ the whole arcade.
   slingshot to knock down the docks and dunk every fisherman in the sea
   (they fish, drink tea, nap... and run). Thirty-six levels: dominoes, boulders, see-saws, fireworks, a big wheel, boats, ladders,
   nets, a crane, and lines cast out that catch fish.
+- **Huff & Puff** -- the three little pigs are engineers: join straw, sticks,
+  bricks and rope into houses the wolf can't blow down, bridges that carry a
+  cart and towers that stand up to the wind; test it, see what broke first,
+  and build it better. Twenty-four levels.
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
   aim and let fly with a ball buddy at the figures riding the conveyors --
   past pop-up boards, lurching belts and a sliding window in later rounds;
@@ -133,6 +137,7 @@ games/chop/                 The Chopping Game: model.js (the block, its chunks, 
 games/color-me/             Color Me: model.js (a picture's colours and parts, the crayons, the coloring-book page, scribbling, undo, keeping a page; runs in Node), play.js (view, zoom), store.js (colourings kept in IndexedDB), print.js (sheets to print)
 games/carnival/             Carnival Shoot-Out: model.js (rounds, conveyors, the launch and its arc, stars; runs in Node), figures.js (the buddies and figures, in three.js shapes), play.js (the booth in 3D, the physics), lib/ (three.js and cannon-es, cut down by tools/build-libs.mjs)
 games/mad-fish/             Mad Fish: model.js (the fish, the levels and their docks and fishermen, the launch, stars; runs in Node), story.js (why the fish are mad), world.js (the physics: the sea, damage, the tricks, walking and climbing fishermen, casting, boats, nets, the crane; runs in Node), draw.js (the pictures), play.js (camera, aiming, the shots), lib/ (planck.js, cut down by tools/build-libs.mjs)
+games/huff-puff/            Huff & Puff: model.js (the materials, the levels, what can go where, stars; runs in Node), engine.js (the physics: a pin-jointed truss, wind, the cart, snow, stomping; runs in Node), draw.js (the pictures), thumb.js (a level, small), play.js (building and testing)
 js/lib/photos.js            the player's photos, stored on the device (IndexedDB)
 js/lib/orientation.js       orientation lock with fallback
 js/lib/campaign.js          shared level select, progress and dialogs

@@ -1089,6 +1089,56 @@ fisherman in the sea. Thirty levels, in 2D (Canvas), with real physics.
   (about 200 KB) by `tools/build-libs.mjs`; the hub's card is drawn with
   the game's own pictures, without the physics.
 
+## Huff & Puff
+
+The three little pigs are engineers. A
+junior bridge builder for ages six and up: join pieces of straw, stick,
+brick and rope into houses the wolf can't blow down, bridges that carry a
+cart, and towers that stand up to the wind; press the button and watch;
+see what gave first, and build it better. Twenty-four levels in four
+chapters.
+
+- **Building:** drag from a joint to a point on the grid (or tap one, then
+  the other). A piece snaps to the nearest point it can reach, so a finger
+  that goes too far still builds something sensible. Pieces have a longest
+  length (`max`), and cost coins by the metre, rounded up. A piece through
+  a joint is joined there; one that ends on another cuts it in two. Rub out,
+  undo, two fingers to look closer. What you build is kept.
+- **The physics** (`engine.js`) are a pin-jointed truss: every piece a very
+  stiff spring, every joint a hinge. That's the whole lesson, for nothing:
+  a square folds flat and a triangle can't. Steps are fixed (960 a second)
+  and there's no chance in it, so a building always does the same, on any
+  device, and the tests can check every level in Node.
+- **The materials** are each good at one thing (`MATS`): straw is cheap and
+  weak; sticks push and pull, but squeezed, a long one bends (its limit
+  falls with the square of its length, as a real column's does); bricks are
+  very strong squeezed and very weak pulled, and heavy; rope only pulls.
+- **Seeing the forces:** in a test every piece glows from green to red by
+  how near it is to breaking, with arrows for squeezed (→←) or pulled (←→),
+  and time slows when one snaps. Back at building, the pieces keep the
+  colours of their worst moment, with a red cross on the first to go, and
+  the card says in words what happened: folded, pulled apart, bent, squashed.
+- **The tests:** the wolf huffs (gently) and puffs (hard), stronger the
+  higher up, and pushing on whatever's tall and wide; he walks round and
+  blows from the other side; snow weighs on the roof; he stomps, and the
+  ground shakes; a cart of pigs, then pumpkins, crosses the bridge, pressing
+  on the road where its wheels are. In the last level it's the wolf himself,
+  asked to supper.
+- **The levels** each have one idea (the tip says it; the bulb gives a hint,
+  and then a blueprint to build along). *Windy houses*: a brace, a stronger
+  material, a brace on every floor, one brace for a whole row, rope on the
+  side that's pulled, an X, building from nothing, bricks under snow.
+  *Bridges*: props, a trestle, a truss above, hanging, brick arch with rope
+  hangers, a long truss, a pier, a cable-stayed bridge. *Tall buildings*: a
+  ladder of triangles, a wide base, guys, a water tower, an earthquake, a
+  skyscraper. *Master builders*: wind and a load; eight squares with nothing
+  in the middle.
+- **Stars** are for coins: the blueprint always gets two at least, and a
+  computer search (simulated annealing) found a building for each level that
+  gets three, with something in hand (kept in `test/huff-puff.test.mjs`).
+- **Nobody's hurt:** a pig who comes down lands on her feet, and the wolf is
+  more silly than scary: he loses his hat and goes dizzy.
+
 ## Car Jam
 
 A top-down parking-lot puzzle. The lot is jammed full of cars and hedged in,
