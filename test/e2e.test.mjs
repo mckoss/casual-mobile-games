@@ -334,6 +334,114 @@ test('tap maze: blocked arrows cost a heart, clearing the board wins', { skip: !
   }
 });
 
+test('huff & puff: a square folds, a brace holds it, the next level opens; the tools fit the screen, upright and sideways; a bridge carries the cart', { skip: !chromium, timeout: 150000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const at = (p) => page.evaluate(([x, y]) => {
+      const P = window.__huffPuff;
+      const r = P.canvas.getBoundingClientRect();
+      return [r.left + P.v.sx(x), r.top + P.v.sy(y)];
+    }, p);
+    const drag = async (a, b) => {
+      const [x0, y0] = await at(a);
+      const [x1, y1] = await at(b);
+      await page.mouse.move(x0, y0);
+      await page.mouse.down();
+      await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
+      await page.mouse.move(x1, y1, { steps: 4 });
+      await page.mouse.up();
+    };
+    // Everything to press is on the screen, big enough for a finger, clear of
+    // the picture and of each other, with its words inside it.
+    const fits = async (what) => {
+      const bad = await page.evaluate(() => {
+        const out = [];
+        const box = (el) => el.getBoundingClientRect();
+        const stage = box(document.querySelector('.hp-screen .stage'));
+        const all = [...document.querySelectorAll('.hp-screen .bar button, .hp-build button')];
+        if (stage.width < 250 || stage.height < 200) out.push(`stage ${stage.width}x${stage.height}`);
+        if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push('the page scrolls');
+        for (const el of all) {
+          const r = box(el);
+          const name = el.textContent.trim() || el.dataset.act;
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${name} off the screen`);
+          if (r.width < 40 || r.height < 40) out.push(`${name} ${r.width}x${r.height}`);
+          for (const t of el.querySelectorAll('b, small, canvas')) {
+            const q = box(t);
+            if (q.left < r.left - 1 || q.right > r.right + 1 || q.top < r.top - 1 || q.bottom > r.bottom + 1) out.push(`${name}: ${t.tagName} sticks out`);
+          }
+          const over = (q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1;
+          if (over(stage)) out.push(`${name} over the picture`);
+          for (const other of all) if (other !== el && over(box(other))) out.push(`${name} over ${other.textContent.trim()}`);
+        }
+        return out;
+      });
+      assert.deepEqual(bad, [], what);
+    };
+    const done = () => page.locator('.dialog:not([hidden])').waitFor({ timeout: 40000 });
+
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.locator('[data-game=huff-puff]').click();
+    await page.locator('.lvl[data-n="1"]').waitFor();
+    assert.equal(await page.locator('.lvl:not(.locked)').count(), 1, 'only the first level is open');
+    await page.locator('.lvl[data-n="1"]').click();
+    await page.waitForFunction(() => window.__huffPuff);
+    await page.waitForTimeout(400);
+    await fits('upright');
+
+    // As it stands, it folds.
+    await page.locator('[data-act=go]').click();
+    await done();
+    assert.match(await page.locator('.dialog').textContent(), /folded/);
+    await page.locator('.dialog [data-act=fix]').click();
+    await page.waitForTimeout(700); // (the camera comes back)
+    await drag([3, 0], [5, 2]);
+    assert.equal(await page.evaluate(() => window.__huffPuff.pieces.length), 1);
+    await page.locator('[data-act=go]').click();
+    await done();
+    assert.equal(await page.locator('.dialog .stars i.on').count(), 3);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pocket-arcade:huff-puff:progress')).unlocked), 2);
+    await page.locator('.dialog [data-act=next]').click();
+    await page.waitForFunction(() => window.__huffPuff.L.n === 2);
+
+    // A bridge, sideways: built piece by piece, and the cart gets over. Then
+    // the level with the most to press.
+    await page.evaluate(() => localStorage.setItem('pocket-arcade:huff-puff:progress', JSON.stringify({ unlocked: 24, stars: {} })));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(`http://localhost:${server.address().port}/#/huff-puff/11`);
+    await page.reload();
+    await page.waitForFunction(() => window.__huffPuff?.L.n === 11);
+    await page.waitForTimeout(400);
+    await fits('sideways');
+    await page.locator('[data-mat=stick]').click();
+    for (const p of await page.evaluate(() => window.__huffPuff.L.plan)) await drag(p.a, p.b);
+    assert.equal(await page.evaluate(() => window.__huffPuff.pieces.length), 7);
+    await page.locator('[data-act=go]').click();
+    await done();
+    assert.equal(await page.locator('.dialog .stars i.on').count(), 3);
+    for (const [width, height] of [[360, 640], [412, 780], [844, 390], [820, 1180]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`http://localhost:${server.address().port}/#/huff-puff/22`);
+      await page.reload();
+      await page.waitForFunction(() => window.__huffPuff?.L.n === 22);
+      await page.waitForTimeout(300);
+      await fits(`${width}x${height}`);
+    }
+    // Back to the list: all there, a picture on each.
+    await page.locator('[data-act=levels]').click();
+    await page.waitForFunction(() => document.querySelectorAll('.hp-thumb').length === 24);
+    assert.equal(await page.locator('.hp-chapter').count(), 4);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('analytics events recorded offline are sent once back online', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

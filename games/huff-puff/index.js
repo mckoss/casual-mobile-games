@@ -1,0 +1,353 @@
+// Huff & Puff: the three little pigs are engineers. Build
+// houses the wolf can't blow down, bridges that hold a cart, and towers that
+// stand up to the wind, out of straw, sticks, bricks and rope -- each good at
+// one thing and bad at another -- and see which piece gives first.
+import { level, stars, COUNT, CHAPTERS, LEVELS, MATS, costOf } from './model.js';
+import { Play } from './play.js';
+import { swatch } from './draw.js';
+import { picture } from './thumb.js';
+import { ICON, STAR, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
+
+const STUCK = 3; // failed goes before it offers the blueprint
+
+const RUB = '<svg viewBox="0 0 24 24"><path d="M4 15.5L13.5 6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.5H7.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 10.5l6 6M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c"/><circle cx="12" cy="12" r="7" fill="none" stroke="#d99a12" stroke-width="2"/></svg>';
+const GO = { puff: 'Let him blow!', cart: 'Send the cart!', snow: 'Let it snow!', stomp: 'Let him stomp!' };
+const CHEERS = ['It stands!', 'Solid as a brick!', 'Not by the hair on our chinny-chin-chins!', 'Built to last!'];
+const bold = (t) => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
+const NO = {
+  short: () => 'That’s too short.',
+  long: (mat) => `${MATS[mat].name} only reaches ${Math.floor(MATS[mat].max)} squares.`,
+  outside: () => 'You can’t build out there.',
+  buried: () => 'That’s inside the ground.',
+  solid: () => 'You can only join on at the round joints.',
+  taken: () => 'There’s a piece there already.',
+  coins: () => 'Not enough coins. Rub something out first.',
+  pigs: () => 'A pig still has nothing to stand on! Build up to her balloon.',
+};
+
+// What went wrong, in words.
+function reason(L, res) {
+  const m = res.first;
+  if (!m) {
+    if (res.why === 'cart') return 'Nothing broke, but the road **sagged** too far. Hold it up in more places.';
+    return 'Nothing broke: it **folded**. Joints turn like hinges, so four sides can fold flat. Three can’t!';
+  }
+  const what = { straw: 'some straw', stick: 'a stick', brick: 'some bricks', rope: 'a rope', road: 'the road', wall: 'a wall', beam: 'a beam', roof: 'the roof' }[m.mat];
+  const What = what[0].toUpperCase() + what.slice(1);
+  if (m.mat === 'road') return 'The **road** snapped first. It needs holding up nearer the break.';
+  if (m.how === 'pulled') {
+    return `${What} got **pulled apart** first. ${m.mat === 'brick' ? 'Bricks hate being pulled: use something else there.' : m.mat === 'straw' ? 'Try something stronger there.' : 'Give it a helper, so they share the pull.'}`;
+  }
+  if (m.how === 'bent') return `${What} was squeezed till it **bent** and broke. Long pieces bend easily: use shorter ones, or join it to something in the middle.`;
+  return `${What} got **squashed** first. ${L.mats.includes('brick') && m.mat !== 'brick' ? 'Bricks are the best at being squeezed.' : 'Share the weight between more pieces.'}`;
+}
+
+export function mount(root, ctx, sub) {
+  const progress = loadProgress(ctx);
+  let play = null;
+  let cleanup = [];
+
+  function teardown() {
+    play?.destroy();
+    play = null;
+    cleanup.forEach((fn) => fn());
+    cleanup = [];
+  }
+
+  function showLevels() {
+    teardown();
+    renderLevelSelect(root, ctx, {
+      id: 'huff-puff',
+      title: 'Huff & Puff',
+      intro: 'The three little pigs have learned some engineering. Build it, test it, see what breaks, and build it better.',
+      outro: 'Spend fewer coins for more stars.',
+      progress,
+      count: COUNT,
+      note: (n) => LEVELS[n - 1].name,
+    });
+    root.querySelector('.levels-screen').classList.add('hp-levels');
+    const tiles = [...root.querySelectorAll('.lvl')];
+    // The next one to do is the one lit up.
+    const next = Math.min(COUNT, [...Array(COUNT).keys()].findIndex((k) => !progress.data.stars[k + 1]) + 1 || COUNT);
+    tiles.forEach((b) => b.classList.toggle('current', Number(b.dataset.n) === next));
+    for (const c of CHAPTERS) {
+      const h = document.createElement('div');
+      h.className = 'hp-chapter';
+      h.innerHTML = `<h3>${c.name}</h3><span>${c.about}</span>`;
+      root.querySelector(`.lvl[data-n="${c.from}"]`)?.before(h);
+    }
+    // A picture of each, a few at a time.
+    const todo = tiles.filter((b) => !b.disabled);
+    let live = true;
+    const some = () => {
+      if (!live) return;
+      for (const b of todo.splice(0, 4)) {
+        const c = document.createElement('canvas');
+        c.className = 'hp-thumb';
+        c.width = 224;
+        c.height = 148;
+        const g = c.getContext('2d');
+        g.scale(2, 2);
+        const n = Number(b.dataset.n);
+        picture(g, 112, 74, level(n), { built: Boolean(progress.data.stars[n]) });
+        b.prepend(c);
+      }
+      if (todo.length) setTimeout(some, 0);
+      else if (next > 1) root.querySelector('.lvl.current')?.scrollIntoView({ block: 'center' });
+    };
+    some();
+    root.querySelector('.levels-scroll').scrollTop = 0;
+    cleanup.push(() => (live = false));
+  }
+
+  function showPlay(n) {
+    teardown();
+    const L = level(n);
+    const builds = ctx.load('builds', {});
+    ctx.track('level_start', { level: n });
+    root.innerHTML = `
+      <div class="screen play-screen hp-screen">
+        <header class="bar">
+          <button class="icon-btn" data-act="levels" aria-label="Levels">${ICON.back}</button>
+          <h2>${n}. ${L.name}</h2>
+          <button class="icon-btn" data-act="hint" aria-label="Hint">${ICON.hint}</button>
+          <button class="icon-btn" data-act="restart" aria-label="Clear and start again">${ICON.restart}</button>
+        </header>
+        <div class="hp-body">
+          <div class="stage"><canvas class="board"></canvas>
+            <div class="hp-coins" role="status"><span class="hp-coin">${COIN}</span><b data-left></b><span class="hp-goal" data-goal></span></div>
+            <div class="hp-tip" hidden></div>
+            <div class="hp-note" role="status" hidden></div>
+          </div>
+          <footer class="hp-tools">
+            <div class="hp-build">
+              <div class="hp-mats">
+                ${L.mats.map((m) => `<button class="hp-mat" data-mat="${m}" aria-pressed="false"><canvas></canvas><b>${MATS[m].name}</b><small>${costOf(m, 1)} a square</small></button>`).join('')}
+                <button class="hp-mat hp-side" data-act="rub" aria-pressed="false">${RUB}<b>Rub out</b></button>
+                <button class="hp-mat hp-side" data-act="undo">${ICON.undo}<b>Undo</b></button>
+              </div>
+              <button class="btn primary hp-go" data-act="go">${GO[L.tests[0].t]}</button>
+            </div>
+            <div class="hp-testing" hidden>
+              <div class="hp-meter"><span>Hardest-working piece</span><i><em></em></i></div>
+              <button class="btn" data-act="stop">Back to building</button>
+            </div>
+          </footer>
+        </div>
+        <div class="dialog" hidden></div>
+      </div>`;
+    const $ = (q) => root.querySelector(q);
+    const tip = $('.hp-tip');
+    const note = $('.hp-note');
+    const dlg = $('.dialog');
+    let noteTimer = 0;
+    const say = (text) => {
+      note.innerHTML = bold(text);
+      note.hidden = false;
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => (note.hidden = true), 2600);
+    };
+    cleanup.push(() => clearTimeout(noteTimer));
+    const showTip = (html) => {
+      tip.innerHTML = html;
+      tip.hidden = false;
+    };
+    const paint = () => {
+      const spent = play.spent();
+      const now = stars(L, spent);
+      $('[data-left]').textContent = `${spent} of ${L.coins}`;
+      const line = now === 3 ? L.stars[0] : now === 2 ? L.stars[1] : L.coins;
+      $('[data-goal]').innerHTML = `${[1, 2, 3].map((k) => `<i class="${k <= now ? 'on' : ''}">${STAR}</i>`).join('')}<small>up to ${line}</small>`;
+      root.querySelectorAll('[data-mat]').forEach((b) => {
+        const on = !play.erasing && b.dataset.mat === play.mat;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      const rub = $('[data-act=rub]');
+      rub.classList.toggle('on', play.erasing);
+      rub.setAttribute('aria-pressed', String(play.erasing));
+      rub.disabled = !play.pieces.length;
+      if (rub.disabled && play.erasing) {
+        play.erase(false);
+        paint();
+      }
+      $('[data-act=undo]').disabled = !play.past.length;
+    };
+    const saveBuild = () => {
+      const all = ctx.load('builds', {});
+      all[n] = play.pieces.map((p) => [p.mat, p.a, p.b]);
+      ctx.save('builds', all);
+    };
+    // (Yours from last time, if they still go.)
+    const kept = (builds[n] || []).filter(([m]) => L.mats.includes(m)).map(([mat, a, b]) => ({ mat, a, b }));
+    play = new Play($('canvas.board'), L, {
+      sfx: ctx.sfx,
+      haptic: ctx.haptic,
+      onChange: () => {
+        paint();
+        saveBuild();
+      },
+      onRefuse: (no, mat) => say(NO[no](mat)),
+      onPhase: (phase) => {
+        $('.hp-build').hidden = phase !== 'build';
+        $('.hp-testing').hidden = phase === 'build';
+        root.querySelector('.hp-screen').classList.toggle('testing', phase !== 'build');
+        if (phase !== 'build') tip.hidden = true;
+        play?.resize();
+        paint();
+      },
+      onStrain: (u) => {
+        const bar = $('.hp-meter em');
+        if (bar) {
+          bar.style.width = `${Math.round(u * 100)}%`;
+          bar.style.background = u > 0.8 ? '#e22626' : u > 0.5 ? '#facc28' : '#40be5a';
+        }
+      },
+      onEnd: (res) => {
+        const me = play;
+        const id = setTimeout(() => me === play && ended(n, L, res), res.won ? 1500 : 200);
+        cleanup.push(() => clearTimeout(id));
+      },
+    }, { pieces: kept });
+    // Handle for the tests.
+    window.__huffPuff = play;
+    root.querySelectorAll('.hp-mat canvas').forEach((c) => swatch(c, c.parentElement.dataset.mat));
+    paint();
+    showTip(`${bold(L.tip)}`);
+    // (Out of the way as soon as you start.)
+    $('canvas.board').addEventListener('pointerdown', () => (tip.hidden = true));
+    tip.onclick = (e) => {
+      if (!e.target.closest('button')) tip.hidden = true;
+    };
+    root.querySelectorAll('[data-mat]').forEach((b) => {
+      b.onclick = () => {
+        play.pick(b.dataset.mat);
+        ctx.sfx('tap');
+        say(`**${MATS[b.dataset.mat].name}**: ${MATS[b.dataset.mat].about}.`);
+        paint();
+      };
+    });
+    $('[data-act=rub]').onclick = () => {
+      play.erase(!play.erasing);
+      ctx.sfx('tap');
+      if (play.erasing) say('Tap a piece to rub it out.');
+      paint();
+    };
+    $('[data-act=undo]').onclick = () => {
+      if (play.undo()) ctx.sfx('tap');
+      paint();
+    };
+    $('[data-act=go]').onclick = () => {
+      dlg.hidden = true;
+      if (play.test()) ctx.sfx('whoosh');
+    };
+    $('[data-act=stop]').onclick = () => {
+      ctx.sfx('tap');
+      play.back();
+    };
+    $('[data-act=levels]').onclick = () => ctx.back('#/huff-puff');
+    $('[data-act=restart]').onclick = () => {
+      ctx.sfx('tap');
+      dlg.hidden = true;
+      play.back();
+      play.clear();
+      paint();
+      showTip(bold(L.tip));
+    };
+    $('[data-act=hint]').onclick = () => {
+      ctx.sfx('tap');
+      play.back();
+      hint();
+    };
+    const hint = () => {
+      showTip(`${bold(L.hint)}<button class="btn" data-act="plan">${play.plan ? 'Hide the blueprint' : 'Show me a blueprint'}</button>`);
+      tip.querySelector('[data-act=plan]').onclick = () => {
+        ctx.sfx('tap');
+        blueprint(!play.plan);
+      };
+    };
+    const blueprint = (on) => {
+      play.plan = on;
+      if (on) showTip('Build along the dotted lines. It’s one way to do it, and there are others!');
+      else tip.hidden = true;
+    };
+    play.blueprint = blueprint;
+
+    const vis = () => {
+      if (!play) return;
+      play.paused = document.visibilityState === 'hidden';
+      play.lastT = performance.now();
+    };
+    document.addEventListener('visibilitychange', vis);
+    const resize = () => play?.resize();
+    window.addEventListener('resize', resize);
+    // (The tools come and go, and the canvas with them.)
+    const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    seen?.observe($('.stage'));
+    cleanup.push(() => {
+      document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('resize', resize);
+      seen?.disconnect();
+    });
+  }
+
+  function ended(n, L, res) {
+    const dlg = root.querySelector('.dialog');
+    if (!dlg || !play) return;
+    const fails = ctx.load('fails', {});
+    const again = () => {
+      dlg.hidden = true;
+      play.back();
+    };
+    if (!res.won) {
+      fails[n] = (fails[n] || 0) + 1;
+      ctx.save('fails', fails);
+      ctx.track('level_fail', { level: n });
+      ctx.sfx('lose');
+      const stuck = fails[n] >= STUCK;
+      showDialog(dlg, ctx, {
+        title: 'Down it came!',
+        text: `${bold(reason(L, res))}${res.first ? '<br><small>The red ✕ shows where.</small>' : ''}`,
+        buttons: [
+          ...(stuck ? [{ label: 'Show me how', act: 'plan', run: () => {
+            again();
+            play.blueprint(true);
+          } }] : [{ label: 'Levels', act: 'levels', run: () => ctx.back('#/huff-puff') }]),
+          { label: 'Fix it', act: 'fix', primary: true, run: again },
+        ],
+      });
+      return;
+    }
+    delete fails[n];
+    ctx.save('fails', fails);
+    const got = stars(L, res.spent);
+    progress.complete(n, got);
+    ctx.track('level_complete', { level: n, stars: got, spent: res.spent });
+    ctx.sfx('win');
+    ctx.haptic(40);
+    const more = got < 3 ? ` Spend ${got < 2 ? L.stars[1] : L.stars[0]} or less for ${got < 2 ? 'two' : 'three'} stars.` : '';
+    const last = n >= COUNT;
+    showDialog(dlg, ctx, {
+      title: last ? 'Supper for four!' : CHEERS[(n - 1) % CHEERS.length],
+      stars: got,
+      text: `You spent <b>${res.spent}</b> coin${res.spent === 1 ? '' : 's'}.${more}<span class="hp-fact">${bold(L.fact)}</span>`,
+      buttons: [
+        { label: got < 3 ? 'Use fewer' : 'Build on', act: 'replay', run: again },
+        last
+          ? { label: 'Levels', act: 'levels', primary: true, run: () => ctx.back('#/huff-puff') }
+          : { label: 'Next level', act: 'next', primary: true, run: () => ctx.navigate(`#/huff-puff/${n + 1}`, { replace: true }) },
+      ],
+    });
+  }
+
+  function route(s) {
+    const n = parseInt(s, 10);
+    if (n >= 1 && n <= Math.min(COUNT, progress.data.unlocked)) showPlay(n);
+    else showLevels();
+  }
+
+  route(sub);
+  return { route, destroy: teardown };
+}

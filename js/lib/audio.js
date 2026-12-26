@@ -626,6 +626,40 @@ const SFX = {
       tone(k % 2 ? 'triangle' : 'sine', hz, hz * 0.92, 0.09, 0.05 + 0.04 * m, k * 0.04);
     });
   },
+  // Huff & Puff: the wolf blowing (breath, swelling and dying away: noise
+  // through a filter that opens and shuts), his foot coming down, and a piece
+  // of wood that's nearly had enough.
+  blow: (dur = 1.7) => {
+    const t = ac.currentTime;
+    for (const [type, f0, f1, vol] of [['bandpass', 300, 900, 0.5], ['highpass', 1500, 2600, 0.07]]) {
+      const src = ac.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const f = ac.createBiquadFilter();
+      f.type = type;
+      f.Q.value = type === 'bandpass' ? 0.9 : 0.5;
+      f.frequency.setValueAtTime(f0, t);
+      f.frequency.linearRampToValueAtTime(f1, t + dur * 0.4);
+      f.frequency.linearRampToValueAtTime(f0, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + dur * 0.35);
+      g.gain.setValueAtTime(vol, t + dur * 0.8);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(t, Math.random());
+      src.stop(t + dur + 0.02);
+    }
+  },
+  stomp: () => {
+    thump(0.9, 0.35, 160);
+    ping(70, 0.3, 0.5, 0, 38);
+  },
+  creak: () => {
+    for (let k = 0; k < 4; k++) tone('sawtooth', 150 + Math.random() * 60, 120 + Math.random() * 40, 0.035, 0.05, k * (0.035 + Math.random() * 0.02), 900);
+  },
   stick: () => knock(0.15, 0.04, 900, 2),
   // The Chopping Game's celebration, the surprise free: like a pane of glass
   // breaking (a bright crash) and its pieces tinkling down for a second and

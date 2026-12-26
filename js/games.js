@@ -29,6 +29,14 @@ export const GAMES = [
     art: () => import('../games/color-me/art.js'),
   },
   {
+    id: 'huff-puff',
+    title: 'Huff & Puff',
+    blurb: 'The three little pigs are engineers now! Build houses the wolf can’t blow down, bridges that hold a cart and towers that stand up to the wind, out of straw, sticks, bricks and rope.',
+    color: '#59b7ea',
+    load: () => import('../games/huff-puff/index.js'),
+    art: () => import('../games/huff-puff/art.js'),
+  },
+  {
     id: 'mad-fish',
     title: 'Mad Fish',
     blurb: 'The fish are mad at the fishermen! Fling them from a slingshot on the beach to knock down the docks, piers and lighthouses out over the water, and dunk every fisherman in the sea.',
