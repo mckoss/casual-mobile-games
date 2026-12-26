@@ -6,6 +6,13 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.158.0
+- Huff & Puff: the wolf and the three pigs have voices of their own. He
+  huffs, puffs, gloats and stomps; they shout "Wheee!", "Oh no!" and
+  "Hooray!".
+- Huff & Puff: what a material costs is shown in coins to count, for each
+  meter, with a meter marked on the ground (it said "2 a square").
+
 ## 1.157.0
 - Huff & Puff reads itself out loud, for anyone too little to read: what
   each level is about, the hints, the materials, the wolf's huffing and
