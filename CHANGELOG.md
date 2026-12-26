@@ -6,6 +6,12 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.157.0
+- Huff & Puff reads itself out loud, for anyone too little to read: what
+  each level is about, the hints, the materials, the wolf's huffing and
+  what went wrong or right at the end. Tap the speaker to hear it again;
+  "Read to me", above the levels, turns it off.
+
 ## 1.156.0
 - New game: **Huff & Puff**. The three little pigs are engineers! Join
   straw, sticks, bricks and rope into houses the wolf can't blow down,
