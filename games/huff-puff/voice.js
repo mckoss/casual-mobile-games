@@ -8,7 +8,7 @@
 export const SAYS = {
   huff: 'I’ll huff…',
   puff: '…and I’ll PUFF!',
-  ha: 'Ha! Down it comes!',
+  ha: 'Bwa-ha-ha! Down it comes!',
   phew: 'Phew… you win!',
   stomp: 'No puff left… I’ll STOMP!',
   soup: 'Soup? For me?',
