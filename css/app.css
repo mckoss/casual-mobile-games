@@ -1367,6 +1367,15 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .hp-goal i svg { width: 17px; height: 17px; fill: rgba(255, 255, 255, .25); }
 .hp-goal i.on svg { fill: var(--star); }
 .hp-goal small { margin-left: 5px; color: var(--muted); font-size: 13px; }
+.hp-say {
+  position: absolute; right: 8px; top: 6px; width: 46px; height: 46px; padding: 10px; border: 0; border-radius: 50%;
+  background: #fffbe6; color: #b3401f; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer;
+}
+.hp-say svg { display: block; width: 26px; height: 26px; }
+.hp-say[hidden] { display: none; }
+.hp-screen .dialog-card { position: relative; }
+.hp-read { display: flex; align-items: center; gap: 8px; margin: 0 auto 14px; min-height: 46px; padding: 9px 18px; font-size: 16px; }
+.hp-read svg { width: 24px; height: 24px; }
 .hp-tip, .hp-note {
   position: absolute; left: 10px; right: 10px; margin: 0 auto; max-width: 440px; text-align: center; border-radius: 14px;
   font-weight: 600; line-height: 1.35; box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
@@ -1402,7 +1411,7 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .hp-meter em { display: block; height: 100%; width: 0; border-radius: 7px; background: #40be5a; transition: width .1s linear; }
 .hp-testing .btn { font-size: 15px; padding: 12px 14px; }
 .hp-fact { display: block; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #eaf6ff; color: #1f3b57; font-size: 15px; line-height: 1.4; }
-.hp-screen .dialog-card h3 { font-size: 24px; line-height: 1.15; }
+.hp-screen .dialog-card h3 { font-size: 24px; line-height: 1.15; padding: 0 34px; }
 .hp-screen .dialog-card p b { color: var(--card-ink); }
 /* A phone on its side: the tools down the right. */
 @media (orientation: landscape) and (max-height: 560px) {

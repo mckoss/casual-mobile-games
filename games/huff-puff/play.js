@@ -373,6 +373,7 @@ export class Play {
     this.state = 'test';
     this.wolf = { x: this.wolfHome(-1) - 3, hat: 0, side: -1, mood: 'sly', to: this.wolfHome(-1) };
     this.say = null;
+    this.saying = '';
     this.bits = [];
     this.streaks = [];
     this.sim = new Sim(this.L, this.pieces, {
@@ -707,9 +708,14 @@ export class Play {
       if (!sim.blowing || !sim.wind) text = k >= this.now.blows ? '' : ['I’ll huff…', '…and I’ll PUFF!'][Math.min(k, 1)];
     }
     const c = sim?.cart;
-    if (!text) return;
     const guest = this.now?.t === 'cart';
-    if (guest && !c && !(sim.across || []).length) return;
+    if (guest && !c && !(sim.across || []).length) text = '';
+    // (Out loud too, once each.)
+    if (text !== this.saying) {
+      this.saying = text;
+      if (text) this.hooks.onSpeech?.(text, guest && this.now.who !== 'wolf' ? 'pig' : 'wolf');
+    }
+    if (!text) return;
     const x = guest ? (c ? c.x : this.L.gap[1] + 1.4) : w.x;
     const y = guest ? (c ? Math.max(c.y, -1) : 0) + 1.8 : 1.95;
     D.speech(g, v, text, Math.max(20, Math.min(v.W - 20, v.sx(x))), Math.max(100, v.sy(y)));

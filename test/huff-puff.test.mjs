@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { level, stars, COUNT, LEVELS, CHAPTERS, MATS, parse, place, refuse, total, unready, squeezeLimit, costOf, joints, key, dist } from '../games/huff-puff/model.js';
 import { Sim, trial } from '../games/huff-puff/engine.js';
+import { spoken, sentences } from '../games/huff-puff/voice.js';
 
 // Built piece by piece, as a player would: each from a joint that's there.
 function build(L, plan) {
@@ -162,6 +163,20 @@ test('two short pieces never cost less than one long one', () => {
     for (const p of [[2, 2], [4, 2], [2, 4], [4, 4], [6, 2]]) {
       const len = dist([0, 0], p);
       assert.ok(2 * costOf(m, len / 2) >= costOf(m, len));
+    }
+  }
+});
+
+test('read out loud: words for the signs, no capitals, nothing left a voice would trip on, in short pieces', () => {
+  assert.equal(spoken('…and I’ll **PUFF**!<br><small>The red ✕</small>'), "and I'll puff! The red cross");
+  assert.equal(spoken('it <b>folded</b>. You spent <b>6</b> coins.'), 'it folded. You spent 6 coins.');
+  assert.match(spoken(level(13).tip), /arrows pointing in is squeezed, arrows pointing out is pulled/);
+  assert.deepEqual(sentences('A **triangle** can’t! Drag a stick.'), ["A triangle can't!", 'Drag a stick.']);
+  for (const d of LEVELS) {
+    for (const k of ['name', 'tip', 'hint', 'fact']) {
+      assert.match(spoken(d[k]), /^[\w\s.,:;!?'()-]+$/, `${d.name}: ${k}`);
+      assert.equal(sentences(d[k]).join(' '), spoken(d[k]), 'all of it is said');
+      for (const s of sentences(d[k])) assert.ok(s.length < 180, s);
     }
   }
 });

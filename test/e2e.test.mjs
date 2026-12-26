@@ -442,6 +442,75 @@ test('huff & puff: a square folds, a brace holds it, the next level opens; the t
   }
 });
 
+test('huff & puff reads itself out: the tip, the wolf, what went wrong; again when asked; not when turned off', { skip: !chromium, timeout: 90000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // (A stand-in for the phone's voice: 40 ms a line.)
+    await page.addInitScript(() => {
+      window.__said = [];
+      let timer = 0;
+      window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          getVoices: () => [],
+          speak(u) {
+            if (!u.text.trim()) return;
+            window.__said.push({ text: u.text, pitch: u.pitch });
+            timer = setTimeout(() => u.onend?.(), 40);
+          },
+          cancel: () => clearTimeout(timer),
+        },
+      });
+    });
+    const said = () => page.evaluate(() => window.__said.map((s) => s.text).join(' '));
+    const hears = (text) => page.waitForFunction((t) => window.__said.map((s) => s.text).join(' ').includes(t), text, { timeout: 20000 });
+    const forget = () => page.evaluate(() => (window.__said.length = 0));
+
+    // Straight to a level, untouched: it waits for a touch.
+    await page.goto(`http://localhost:${server.address().port}/#/huff-puff/1`);
+    await page.waitForFunction(() => window.__huffPuff);
+    assert.equal(await said(), '');
+    await page.locator('canvas.board').click({ position: { x: 20, y: 300 } });
+    await hears("The wobbly house. A square folds flat when you push it. A triangle can't!");
+    await page.waitForFunction(() => window.__said.at(-1)?.text.startsWith('Drag a stick'));
+    await forget();
+    await page.locator('.stage [data-act=say]').click();
+    await hears('A square folds flat');
+    assert.ok(await page.locator('.hp-tip').isVisible(), 'and shows it again');
+
+    await forget();
+    await page.locator('[data-act=go]').click();
+    await hears("I'll huff Ha! Down it comes!");
+    assert.ok(await page.evaluate(() => window.__said.find((s) => s.text.includes('huff')).pitch < 1), 'the wolf is deep');
+    await page.locator('.dialog:not([hidden])').waitFor({ timeout: 40000 });
+    await hears('Down it came! Nothing broke: it folded.');
+    await forget();
+    await page.locator('.dialog .hp-say').click();
+    await hears('Down it came!');
+
+    // Turned off: not a word, unless it's asked for.
+    await page.locator('.dialog [data-act=levels]').click();
+    await page.locator('.hp-read').click();
+    assert.match(await page.locator('.hp-read').textContent(), /off/);
+    await forget();
+    await page.locator('.lvl[data-n="1"]').click();
+    await page.locator('.hp-tip').waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await said(), '');
+    await page.locator('.stage [data-act=say]').click();
+    await hears('A square folds flat');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('analytics events recorded offline are sent once back online', { skip: !chromium, timeout: 60000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
