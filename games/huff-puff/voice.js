@@ -6,7 +6,7 @@
 // The characters: what's in the speech bubble (if there's one). Recorded, as
 // sounds/<name>.mp3, by tools/huff-puff-voice.py.
 export const SAYS = {
-  huff: 'I’ll huff…',
+  huff: 'I’ll… huff…',
   puff: '…and I’ll PUFF!',
   ha: 'Ha ha ha ha haaa! Down it comes!',
   phew: 'Phew… you win!',
