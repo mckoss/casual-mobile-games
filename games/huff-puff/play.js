@@ -595,7 +595,10 @@ export class Play {
       const q = p[1] > 0 ? this.pos([Math.round(p[0]), p[1]]) : { x: p[0], y: 0 };
       D.pig(g, v, p[0] + (q.x - Math.round(q.x0 ?? q.x)) * (p[1] > 0 ? 1 : 0), Math.max(0, q.y + (p[1] > 0 ? 0.08 : 0)), { who: k, mood, t, face: k % 2 ? -1 : 1 });
     });
-    if (!testing) this.dots();
+    if (!testing) {
+      this.dots();
+      this.ruler();
+    }
     this.structure(mood);
     this.people(mood, testing, wind);
     if (!testing) this.hand();
@@ -803,6 +806,32 @@ export class Play {
         g.fill();
       }
     }
+  }
+
+  // How long a meter is (what the pieces are priced by): from one dot to the
+  // next, marked in the ground.
+  ruler() {
+    const { g, v } = this;
+    const x0 = v.sx(this.L.box[0]);
+    const x1 = x0 + v.s;
+    const below = v.sy(0) + Math.max(16, v.s * 0.4);
+    const low = below + 20 > v.H; // (no room for the words underneath)
+    const y = low ? Math.min(below, v.H - 7) : below;
+    g.strokeStyle = g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 2;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x0, y - 4);
+    g.lineTo(x0, y + 4);
+    g.moveTo(x0, y);
+    g.lineTo(x1, y);
+    g.moveTo(x1, y - 4);
+    g.lineTo(x1, y + 4);
+    g.stroke();
+    g.font = '700 12px ui-rounded, system-ui, sans-serif';
+    g.textAlign = low ? 'right' : 'center';
+    g.fillText('1 meter', low ? x0 - 7 : (x0 + x1) / 2, low ? y + 4 : y + 16);
+    g.textAlign = 'left';
   }
 
   ring(p, r, color, w = 3) {

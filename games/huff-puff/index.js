@@ -17,11 +17,12 @@ const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="
 const GO = { puff: 'Let him blow!', cart: 'Send the cart!', snow: 'Let it snow!', stomp: 'Let him stomp!' };
 const INTRO = 'The three little pigs have learned some engineering. Build it, test it, see what breaks, and build it better.';
 const CHEERS = ['It stands!', 'Solid as a brick!', 'Not by the hair on our chinny-chin-chins!', 'Built to last!'];
+const coins = (n) => `${n} coin${n === 1 ? '' : 's'}`;
 const bold = (t) => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
 const NO = {
   short: () => 'That’s too short.',
-  long: (mat) => `${MATS[mat].name} only reaches ${Math.floor(MATS[mat].max)} squares.`,
+  long: (mat) => `${MATS[mat].name} only reaches ${Math.floor(MATS[mat].max)} meters.`,
   outside: () => 'You can’t build out there.',
   buried: () => 'That’s inside the ground.',
   solid: () => 'You can only join on at the round joints.',
@@ -161,7 +162,7 @@ export function mount(root, ctx, sub) {
           <footer class="hp-tools">
             <div class="hp-build">
               <div class="hp-mats">
-                ${L.mats.map((m) => `<button class="hp-mat" data-mat="${m}" aria-pressed="false"><canvas></canvas><b>${MATS[m].name}</b><small>${costOf(m, 1)} a square</small></button>`).join('')}
+                ${L.mats.map((m) => `<button class="hp-mat" data-mat="${m}" aria-pressed="false"><canvas></canvas><b>${MATS[m].name}</b><small aria-label="${coins(costOf(m, 1))} per meter"><span class="hp-price">${COIN.repeat(costOf(m, 1))}</span> per meter</small></button>`).join('')}
                 <button class="hp-mat hp-side" data-act="rub" aria-pressed="false">${RUB}<b>Rub out</b></button>
                 <button class="hp-mat hp-side" data-act="undo">${ICON.undo}<b>Undo</b></button>
               </div>
@@ -274,7 +275,7 @@ export function mount(root, ctx, sub) {
       b.onclick = () => {
         play.pick(b.dataset.mat);
         ctx.sfx('tap');
-        say(`**${MATS[b.dataset.mat].name}**: ${MATS[b.dataset.mat].about}.`);
+        say(`**${MATS[b.dataset.mat].name}**: ${MATS[b.dataset.mat].about}. ${coins(costOf(b.dataset.mat, 1))} per meter.`);
         paint();
       };
     });

@@ -1398,6 +1398,9 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 }
 .hp-mat b { font-size: 14px; line-height: 1.2; white-space: nowrap; }
 .hp-mat small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.hp-mat small { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 4px; }
+.hp-price { display: inline-flex; gap: 1px; }
+.hp-mat .hp-price svg { width: 13px; height: 13px; }
 .hp-mat canvas { width: 46px; height: 30px; }
 .hp-mat svg { width: 26px; height: 26px; }
 .hp-mat.on { background: #fff; color: var(--card-ink); border-color: var(--accent); }

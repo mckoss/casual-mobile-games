@@ -1101,7 +1101,9 @@ chapters.
 - **Building:** drag from a joint to a point on the grid (or tap one, then
   the other). A piece snaps to the nearest point it can reach, so a finger
   that goes too far still builds something sensible. Pieces have a longest
-  length (`max`), and cost coins by the metre, rounded up. A piece through
+  length (`max`), and cost coins by the metre, rounded up: each button shows
+  its price in coins to count, and a mark in the ground shows how long a
+  meter is (one dot to the next). A piece through
   a joint is joined there; one that ends on another cuts it in two. Rub out,
   undo, two fingers to look closer. What you build is kept.
 - **The physics** (`engine.js`) are a pin-jointed truss: every piece a very
