@@ -6,6 +6,12 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.159.0
+- About: a chart of how the arcade has grown, day by day, game by game. See
+  a week, 30 or 90 days, slide back to the start, or pick one game to see
+  how much of it is code, pictures and sounds.
+- Huff & Puff: the wolf has a new voice, and a proper villain's laugh.
+
 ## 1.158.0
 - Huff & Puff: the wolf and the three pigs have voices of their own. He
   huffs, puffs, gloats and stomps; they shout "Wheee!", "Oh no!" and
