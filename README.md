@@ -91,6 +91,10 @@ npm test              # unit tests + headless-browser play-through + offline che
 After changing any app file, run `npm run build` to refresh the generated
 files (`sw-manifest.js` and `js/version.js`); the tests fail if they are stale.
 
+The About box's chart of how the arcade has grown is `js/history-chart.js`; its
+numbers, `js/history.js`, get the day's sizes added by `npm run build`, and
+`node tools/size-history.mjs` works them all out again from the git history.
+
 ### Versions and updates
 
 The app version is `version` in `package.json` (semver: minor for new games
@@ -209,8 +213,9 @@ for the game.
 
 Huff & Puff's wolf and pigs (`games/huff-puff/sounds/*.mp3`) were recorded
 the same way, by `tools/huff-puff-voice.py`: the wolf in Edge's
-en-US-RogerNeural voice, made deeper, the pigs in the child voices
-en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat.
+en-IE-ConnorNeural voice, made deeper, the pigs in the child voices
+en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat. The wolf's
+laugh (`ha.mp3`) is an AI voice too, made with OpenAI's by the project owner.
 
 Benji's Town's pictures of emoji (`games/benji/emoji/*.svg`) are Google's
 [Noto Emoji](https://github.com/googlefonts/noto-emoji), Apache License

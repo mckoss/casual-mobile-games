@@ -407,7 +407,7 @@ export class Play {
         else {
           // (The pigs, then the wolf.)
           this.hooks.onAct?.('oh-no');
-          this.act('ha', 2.5, 0.65);
+          this.act('ha', 4.5, 0.65);
         }
       },
       onAcross: () => this.hooks.sfx?.('checkpoint'),

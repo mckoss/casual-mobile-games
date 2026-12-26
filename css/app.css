@@ -986,6 +986,27 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
 .about-body { overflow-y: auto; padding: 4px 18px 18px; -webkit-overflow-scrolling: touch; }
 .about-body > p { color: #45496d; line-height: 1.45; }
 .about-body h4 { margin: 18px 0 6px; font-size: 16px; }
+.hist-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.hist-bar select { flex: 1 1 140px; min-width: 0; min-height: 44px; border: 1px solid #c2c4d2; border-radius: 12px; background: #fff; color: #1f2140; font: inherit; font-size: 16px; padding: 0 10px; color-scheme: light; }
+.hist-spans { display: flex; flex: 1 1 210px; background: #eef0fa; border-radius: 12px; padding: 3px; }
+.hist-spans button { flex: 1; min-height: 38px; border: 0; border-radius: 9px; background: none; font-size: 14px; font-weight: 700; color: #45496d; white-space: nowrap; }
+.hist-spans [aria-pressed=true] { background: #fff; color: #1f2140; box-shadow: 0 1px 3px rgba(20, 22, 50, .25); }
+.hist-now { margin: 12px 0 2px; color: #55597c; }
+.hist-now b { font-size: 26px; color: #1f2140; }
+.hist-plot { display: flex; }
+.hist-axis { flex: none; }
+.hist-plot text { font-size: 12px; fill: #5d6183; font-variant-numeric: tabular-nums; }
+.hist-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: crosshair; overscroll-behavior-x: contain; }
+.hist-scroll::-webkit-scrollbar { display: none; }
+.hist-scroll:focus-visible, .hist button:focus-visible, .hist select:focus-visible { outline: 3px solid #4361ee; outline-offset: 1px; }
+.hist-area { position: sticky; left: 0; }
+.hist-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.hist-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 3px 9px; width: 100%; min-height: 44px; padding: 5px 4px; border: 0; background: none; color: #1f2140; text-align: left; font-size: 15px; }
+.hist-row i { width: 14px; height: 14px; border-radius: 4px; }
+.hist-row b { font-variant-numeric: tabular-nums; }
+.hist-row em { grid-column: 2 / -1; height: 6px; }
+.hist-row u { display: block; height: 100%; border-radius: 0 3px 3px 0; }
+.hist-note { margin: 4px 0 0; font-size: 13px; color: #5d6183; }
 .about-ver h5 { margin: 14px 0 4px; font-size: 15px; color: #4361ee; }
 .about-ver h5 span { font-size: 11px; background: #4361ee; color: #fff; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
 .about-ver ul { margin: 0; padding-left: 20px; }

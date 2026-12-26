@@ -11,7 +11,7 @@ recorded.) What each says on the screen is SAYS in games/huff-puff/voice.js.
 
     python3 -m venv .venv && .venv/bin/pip install edge-tts
     .venv/bin/python tools/huff-puff-voice.py
-    .venv/bin/python tools/huff-puff-voice.py --wolf en-US-GuyNeural --out /tmp/guy
+    .venv/bin/python tools/huff-puff-voice.py --wolf en-US-RogerNeural --out /tmp/roger
 
 Then run npm run build. (Microsoft publishes no grant to redistribute this
 output: see the note in README.md's credits.)
@@ -27,17 +27,17 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WOLF = "en-US-RogerNeural"
+WOLF = "en-IE-ConnorNeural"
 ANA = "en-US-AnaNeural"
 MAISIE = "en-GB-MaisieNeural"
 # Played slower, the voice is deeper and its owner bigger; then more chest.
 BIG = "asetrate=24000*0.86,aresample=24000,bass=g=5:f=130"
 
-# (text, rate)
+# (text, rate); one after another, if there are several. (Not ha.mp3: the laugh
+# is a performance the project owner supplied, not made here.)
 WOLF_SAYS = {
     "huff": ("I'll huff!", "-15%"),
     "puff": ("And I'll puff!", "-10%"),
-    "ha": ("Ha, ha! Down it comes!", "+25%"),
     "phew": ("Phew! You win!", "+10%"),
     "stomp": ("No puff left. I'll stomp!", "+10%"),
     "soup": ("Soup? For me?", "+5%"),
@@ -66,16 +66,17 @@ def ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", *args], check=True, stdin=subprocess.DEVNULL, timeout=30)
 
 
-async def record(name: str, parts: list[tuple[str, str, str, str]], fx: str, out: Path) -> None:
+async def record(name: str, parts: list[tuple[str, str, str, str]], fx: str, out: Path, in_turn: bool = False) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         trimmed = []
         for k, (text, voice, pitch, rate) in enumerate(parts):
             raw = Path(tmp) / f"{k}.mp3"
             await speak(text, voice, pitch, rate, raw)
             wav = Path(tmp) / f"{k}.wav"
-            ffmpeg("-i", str(raw), "-af", f"{TRIM},areverse,{TRIM},areverse,adelay={k * 45}", str(wav))
+            ffmpeg("-i", str(raw), "-af", f"{TRIM},areverse,{TRIM},areverse,adelay={k and 120 if in_turn else k * 45}", str(wav))
             trimmed += ["-i", str(wav)]
-        mix = f"amix=inputs={len(parts)}:duration=longest," if len(parts) > 1 else ""
+        how = f"concat=n={len(parts)}:v=0:a=1," if in_turn else f"amix=inputs={len(parts)}:duration=longest,"
+        mix = how if len(parts) > 1 else ""
         ffmpeg(*trimmed, "-filter_complex", f"{mix}{fx + ',' if fx else ''}{LOUDNORM}",
                "-ac", "1", "-ar", "24000", "-b:a", "48k", str(out / f"{name}.mp3"))
     print(name)
@@ -88,7 +89,8 @@ async def main() -> None:
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     await asyncio.gather(
-        *(record(n, [(t, args.wolf, "-25Hz", r)], BIG, args.out) for n, (t, r) in WOLF_SAYS.items()),
+        *(record(n, [(t, args.wolf, "-25Hz", r) for t, r in (says if isinstance(says, list) else [says])], BIG, args.out, True)
+          for n, says in WOLF_SAYS.items()),
         *(record(n, parts, "", args.out) for n, parts in PIGS_SAY.items()),
     )
 

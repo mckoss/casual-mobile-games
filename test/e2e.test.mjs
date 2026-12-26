@@ -3086,6 +3086,32 @@ test('about box: the version history, newest first', { skip: !chromium, timeout:
     assert.match(heads[0], /you have this/);
     assert.equal(heads.at(-1), 'v1.0.0');
     assert.ok(heads.length > 20);
+    // How it's grown: every game's size, a week to three months across.
+    const rows = page.locator('.hist-row');
+    assert.match(await page.locator('.hist-now').innerText(), /MB now, in \d+ games/);
+    assert.equal(await rows.count(), 8);
+    const strip = page.locator('.hist-scroll');
+    const atEnd = () => strip.evaluate((e) => e.scrollWidth - e.clientWidth - e.scrollLeft < 2);
+    assert.ok(await atEnd(), 'opens at today');
+    for (const width of [700, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(200);
+      assert.ok(await atEnd(), `still at today, ${width} wide`);
+    }
+    await page.locator('[data-span="7"]').click();
+    assert.ok(await atEnd(), 'and stays there');
+    await strip.evaluate((e) => { e.scrollLeft = 0; });
+    await page.locator('.hist-area text', { hasText: 'Oct 15' }).waitFor({ state: 'attached' });
+    await strip.click({ position: { x: 3, y: 80 } });
+    assert.match(await page.locator('.hist-now').innerText(), /on October 15, in 6 games/);
+    // One game: what it's made of.
+    await page.locator('#hist-game').selectOption('benji');
+    assert.deepEqual(await page.locator('.hist-row span').allTextContents(), ['Its own code and data', 'Its share of shared code', 'Pictures', 'Sounds']);
+    await page.locator('#hist-game').selectOption('');
+    await rows.last().click(); // (the small ones, one by one)
+    assert.ok(await rows.count() > 15);
+    await rows.last().click();
+    assert.notEqual(await page.locator('#hist-game').inputValue(), '');
     await page.locator('.about [data-act=close]').click();
     assert.equal(await page.locator('.about').count(), 0);
   } finally {
