@@ -33,12 +33,11 @@ MAISIE = "en-GB-MaisieNeural"
 # Played slower, the voice is deeper and its owner bigger; then more chest.
 BIG = "asetrate=24000*0.86,aresample=24000,bass=g=5:f=130"
 
-# (text, rate); one after another, if there are several. (A laugh has to be one
-# word: "Ha, ha!" is read out as two.)
+# (text, rate); one after another, if there are several. (Not ha.mp3: the laugh
+# is a performance the project owner supplied, not made here.)
 WOLF_SAYS = {
     "huff": ("I'll huff!", "-15%"),
     "puff": ("And I'll puff!", "-10%"),
-    "ha": [("Bwahahaha!", "+25%"), ("Down it comes!", "+10%")],
     "phew": ("Phew! You win!", "+10%"),
     "stomp": ("No puff left. I'll stomp!", "+10%"),
     "soup": ("Soup? For me?", "+5%"),

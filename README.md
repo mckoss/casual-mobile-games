@@ -214,7 +214,8 @@ for the game.
 Huff & Puff's wolf and pigs (`games/huff-puff/sounds/*.mp3`) were recorded
 the same way, by `tools/huff-puff-voice.py`: the wolf in Edge's
 en-IE-ConnorNeural voice, made deeper, the pigs in the child voices
-en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat.
+en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat. The wolf's
+laugh (`ha.mp3`) is an AI voice too, made with OpenAI's by the project owner.
 
 Benji's Town's pictures of emoji (`games/benji/emoji/*.svg`) are Google's
 [Noto Emoji](https://github.com/googlefonts/noto-emoji), Apache License
