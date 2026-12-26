@@ -6,6 +6,16 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.156.0
+- New game: **Huff & Puff**. The three little pigs are engineers! Join
+  straw, sticks, bricks and rope into houses the wolf can't blow down,
+  bridges that carry a cart and towers that stand up to the wind. Press
+  the button and watch: every piece glows from green to red as it strains,
+  and you see which broke first, so you can build it better. Twenty-four
+  levels, from a wobbly house to a bridge strong enough for the wolf
+  himself, with stars for spending fewer coins, a hint and a blueprint if
+  you're stuck. For ages six and up.
+
 ## 1.155.2
 - Mad Fish: a boulder come to rest on the dock no longer rattles away
   like a helicopter -- things knock aloud only when they really hit.
