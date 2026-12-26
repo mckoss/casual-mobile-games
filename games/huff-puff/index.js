@@ -52,9 +52,9 @@ export function mount(root, ctx, sub) {
   let play = null;
   let cleanup = [];
 
-  // Read out loud, unless it's been turned off (on the list of levels). The
+  // The characters speak whenever the sound's on; the words are read out unless that's been turned off (on the list of levels). The
   // speaker buttons read whether it has or not.
-  const voice = new Voice({ on: () => ctx.getSetting('sound') });
+  const voice = new Voice({ on: () => ctx.getSetting('sound'), loadClip: ctx.loadClip, playClip: ctx.playClip });
   const reading = () => ctx.load('read', true);
   const read = (text, o) => reading() && voice.say(text, o);
   const aloud = (text) => {
@@ -231,7 +231,7 @@ export function mount(root, ctx, sub) {
         saveBuild();
       },
       onRefuse: (no, mat) => say(NO[no](mat)),
-      onSpeech: (text, who) => read(text, { who, cut: true }),
+      onAct: (name, o) => voice.act(name, o),
       onPhase: (phase) => {
         $('.hp-build').hidden = phase !== 'build';
         $('.hp-testing').hidden = phase === 'build';
@@ -254,6 +254,7 @@ export function mount(root, ctx, sub) {
         cleanup.push(() => clearTimeout(id));
       },
     }, { pieces: kept });
+    voice.prepare();
     // Handle for the tests.
     window.__huffPuff = play;
     root.querySelectorAll('.hp-mat canvas').forEach((c) => swatch(c, c.parentElement.dataset.mat));

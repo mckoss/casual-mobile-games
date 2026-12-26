@@ -1,12 +1,25 @@
-// Huff & Puff out loud, for anyone too little to read: the phone's own voice
-// (nothing to download, and it can read a number of coins it's never seen).
-// A line at a time, in turn; the wolf has a deep voice, everyone else a
-// bright one.
+// Huff & Puff out loud. The wolf and the pigs are recordings, played as they
+// act (SAYS). Everything there is to read is read, for anyone too little to,
+// in the phone's own voice: nothing to download, and it can say a number of
+// coins it's never seen. One thing at a time, in turn.
 
-const HOW = {
-  pig: { rate: 0.9, pitch: 1.25 }, // (as Benji's Town's)
-  wolf: { rate: 0.85, pitch: 0.4 },
+// The characters: what's in the speech bubble (if there's one). Recorded, as
+// sounds/<name>.mp3, by tools/huff-puff-voice.py.
+export const SAYS = {
+  huff: 'I’ll huff…',
+  puff: '…and I’ll PUFF!',
+  ha: 'Ha! Down it comes!',
+  phew: 'Phew… you win!',
+  stomp: 'No puff left… I’ll STOMP!',
+  soup: 'Soup? For me?',
+  'wolf-whoops': 'Whoops!',
+  'pig-whoops': 'Whoops!',
+  'made-it': 'We made it!',
+  whee: '',
+  'oh-no': '',
+  hooray: '',
 };
+export const clipFor = (name) => new URL(`./sounds/${name}.mp3`, import.meta.url).href;
 
 // What's on the screen, as it should be said: no tags or asterisks, words for
 // the signs, and no CAPITALS (some voices spell them out).
@@ -30,8 +43,10 @@ export function spoken(text) {
 export const sentences = (text) => (spoken(text).match(/[^.!?]+(?:[.!?]+|$)/g) || []).map((s) => s.trim()).filter(Boolean);
 
 export class Voice {
-  constructor({ on }) {
+  constructor({ on, loadClip, playClip }) {
     this.on = on; // is the sound on?
+    this.loadClip = loadClip;
+    this.playClip = playClip;
     this.queue = [];
     this.now = null;
     this.turn = 0;
@@ -58,17 +73,31 @@ export class Voice {
   }
 
   // cut: instead of what's being said now, not after it.
-  say(text, { who = 'pig', cut = false } = {}) {
+  say(text, { cut = false } = {}) {
     if (!this.on() || !this.can()) return;
     if (cut) this.quiet();
-    for (const s of sentences(text)) this.queue.push({ text: s, who });
+    for (const s of sentences(text)) this.queue.push({ text: s });
     this.next();
+  }
+
+  // A character: instead of whatever's being said, unless it's to come after
+  // another of them.
+  act(name, { after = false } = {}) {
+    if (!this.on()) return;
+    if (!after) this.quiet();
+    this.queue.push({ clip: clipFor(name) });
+    this.next();
+  }
+
+  // (Loaded ahead, so nobody speaks late.)
+  prepare() {
+    for (const name of Object.keys(SAYS)) this.loadClip(clipFor(name));
   }
 
   next() {
     if (this.now || !this.queue.length) return;
     if (!this.ready && !navigator.userActivation?.hasBeenActive) return;
-    const { text, who } = this.queue.shift();
+    const { text, clip } = this.queue.shift();
     const turn = ++this.turn;
     const done = () => {
       if (turn !== this.turn) return;
@@ -76,6 +105,16 @@ export class Voice {
       this.now = null;
       this.next();
     };
+    if (clip) {
+      this.now = { stop() {} };
+      this.loadClip(clip).then((buf) => {
+        if (turn !== this.turn) return;
+        if (!buf) return void done();
+        this.now = { stop: this.playClip(clip, 1) };
+        this.safety = setTimeout(done, buf.duration * 1000 + 80);
+      });
+      return;
+    }
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'en-US';
@@ -84,7 +123,8 @@ export class Voice {
       const mine = voices.filter((v) => /^en[-_]US/i.test(v.lang) && v.localService);
       const voice = mine.find((v) => v.default) || mine[0];
       if (voice) u.voice = voice;
-      Object.assign(u, HOW[who]);
+      u.rate = 0.9; // (as Benji's Town's)
+      u.pitch = 1.25;
       u.onend = u.onerror = done;
       this.now = u; // (kept hold of: Chrome can lose one that isn't, and its onend)
       // (And if it never says it's finished, on after a while anyway.)
@@ -99,7 +139,8 @@ export class Voice {
     this.queue.length = 0;
     this.turn += 1;
     clearTimeout(this.safety);
-    if (this.now) window.speechSynthesis.cancel();
+    if (this.now?.stop) this.now.stop();
+    else if (this.now) window.speechSynthesis.cancel();
     this.now = null;
   }
 
