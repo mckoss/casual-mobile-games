@@ -2,46 +2,56 @@
 """Record Huff & Puff's characters: the wolf's huffing and puffing, and the
 three little pigs.
 
-A BUILD-TIME tool, like tools/mad-fish-voice.py: it calls Microsoft Edge's
-online read-aloud service (through the community ``edge-tts`` wrapper) and
-writes games/huff-puff/sounds/<name>.mp3 -- committed, and cached with the
-game, so it never calls anything and plays them offline. Needs ffmpeg. (What
-the game reads out -- tips, hints, cards -- is the phone's own voice, not
-recorded.) What each says on the screen is SAYS in games/huff-puff/voice.js.
+A BUILD-TIME tool, like tools/mad-fish-voice.py. The wolf is acted by OpenAI's
+text-to-speech, which takes directions (it needs a key, in OPENAI_API_KEY; in
+a cloud session that adds the key by itself, any placeholder will do); the
+pigs are Microsoft Edge's online read-aloud service, through the community
+``edge-tts`` wrapper. It writes games/huff-puff/sounds/<name>.mp3 -- committed,
+and cached with the game, so it never calls anything and plays them offline.
+Needs ffmpeg. (What the game reads out -- tips, hints, cards -- is the phone's
+own voice, not recorded.) What each says on the screen is SAYS in
+games/huff-puff/voice.js.
 
     python3 -m venv .venv && .venv/bin/pip install edge-tts
-    .venv/bin/python tools/huff-puff-voice.py
-    .venv/bin/python tools/huff-puff-voice.py --wolf en-US-RogerNeural --out /tmp/roger
+    .venv/bin/python tools/huff-puff-voice.py            # everyone
+    .venv/bin/python tools/huff-puff-voice.py huff puff  # just these
+    .venv/bin/python tools/huff-puff-voice.py huff --wolf onyx --out /tmp/onyx
 
-Then run npm run build. (Microsoft publishes no grant to redistribute this
-output: see the note in README.md's credits.)
+Every take is different: listen before keeping one. The wolf's "I'll huff!"
+has to be said before he blows (BOAST in engine.js, and the 0.9 s he breathes
+in: 2.2 s or so). Then run npm run build. (Microsoft publishes no grant to
+redistribute the pigs: see the note in README.md's credits.)
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import subprocess
 import tempfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WOLF = "en-IE-ConnorNeural"
+WOLF = "ash"
 ANA = "en-US-AnaNeural"
 MAISIE = "en-GB-MaisieNeural"
-# Played slower, the voice is deeper and its owner bigger; then more chest.
-BIG = "asetrate=24000*0.86,aresample=24000,bass=g=5:f=130"
 
-# (text, rate); one after another, if there are several. (Not ha.mp3: the laugh
-# is a performance the project owner supplied, not made here.)
+# The wolf: who he is, then each line and how he says it. (Not ha.mp3: his
+# laugh is a performance the project owner supplied.)
+WOLF_IS = (
+    "Character: the Big Bad Wolf in a cartoon fairy tale for small children. Voice: very deep, gravelly, "
+    "booming and theatrical, a pantomime villain who relishes every word; funny rather than frightening. "
+)
 WOLF_SAYS = {
-    "huff": ("I'll huff!", "-15%"),
-    "puff": ("And I'll puff!", "-10%"),
-    "phew": ("Phew! You win!", "+10%"),
-    "stomp": ("No puff left. I'll stomp!", "+10%"),
-    "soup": ("Soup? For me?", "+5%"),
-    "wolf-whoops": ("Whoops!", "+0%"),
+    "huff": ("I'll huff!", "A slow, ominous growl of a boast, drawing out 'huff' with lots of breath, building up. Leave it hanging: more is to come."),
+    "puff": ("And I'll puff!", "Louder and bigger than the line before, bursting with breath on a long 'puff'."),
+    "phew": ("Phew! You win!", "Completely out of breath and worn out, a huge wheezing sigh, then a grudging, good-natured surrender."),
+    "stomp": ("No puff left. I'll stomp!", "First wheezy and disappointed, then a sudden wicked idea, 'stomp' heavy and gleeful."),
+    "soup": ("Soup? For me?", "Surprised and touched: a big softy after all. Gentle, hopeful, melting."),
+    "wolf-whoops": ("Whoops!", "A startled comic yelp as he falls, his dignity gone."),
 }
 # One or more pigs, together: [(text, voice, pitch, rate)].
 PIGS_SAY = {
@@ -62,37 +72,56 @@ async def speak(text: str, voice: str, pitch: str, rate: str, dest: Path) -> Non
     await edge_tts.Communicate(text, voice, pitch=pitch, rate=rate, proxy=proxy).save(str(dest))
 
 
+def perform(text: str, how: str, voice: str, dest: Path) -> None:
+    ask = urllib.request.Request(
+        "https://api.openai.com/v1/audio/speech",
+        json.dumps({"model": "gpt-4o-mini-tts", "voice": voice, "input": text, "instructions": WOLF_IS + how, "response_format": "wav"}).encode(),
+        {"Content-Type": "application/json", "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
+    )
+    with urllib.request.urlopen(ask, timeout=60) as got:
+        dest.write_bytes(got.read())
+
+
 def ffmpeg(*args: str) -> None:
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", *args], check=True, stdin=subprocess.DEVNULL, timeout=30)
 
 
-async def record(name: str, parts: list[tuple[str, str, str, str]], fx: str, out: Path, in_turn: bool = False) -> None:
+def finish(raws: list[Path], bitrate: str, out: Path) -> None:
+    """Trim each, put them together (one just after another), all as loud."""
+    ins = [a for raw in raws for a in ("-i", str(raw))]
+    cut = ";".join(f"[{k}]{TRIM},areverse,{TRIM},areverse,adelay={k * 45}[t{k}]" for k in range(len(raws)))
+    mix = "".join(f"[t{k}]" for k in range(len(raws))) + f"amix=inputs={len(raws)}:duration=longest"
+    ffmpeg(*ins, "-filter_complex", f"{cut};{mix},{LOUDNORM}", "-ac", "1", "-ar", "24000", "-b:a", bitrate, str(out))
+    print(out.stem)
+
+
+async def wolf(name: str, voice: str, out: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
-        trimmed = []
-        for k, (text, voice, pitch, rate) in enumerate(parts):
-            raw = Path(tmp) / f"{k}.mp3"
-            await speak(text, voice, pitch, rate, raw)
-            wav = Path(tmp) / f"{k}.wav"
-            ffmpeg("-i", str(raw), "-af", f"{TRIM},areverse,{TRIM},areverse,adelay={k and 120 if in_turn else k * 45}", str(wav))
-            trimmed += ["-i", str(wav)]
-        how = f"concat=n={len(parts)}:v=0:a=1," if in_turn else f"amix=inputs={len(parts)}:duration=longest,"
-        mix = how if len(parts) > 1 else ""
-        ffmpeg(*trimmed, "-filter_complex", f"{mix}{fx + ',' if fx else ''}{LOUDNORM}",
-               "-ac", "1", "-ar", "24000", "-b:a", "48k", str(out / f"{name}.mp3"))
-    print(name)
+        raw = Path(tmp) / "wolf.wav"
+        await asyncio.to_thread(perform, *WOLF_SAYS[name], voice, raw)
+        finish([raw], "64k", out / f"{name}.mp3")
+
+
+async def pigs(name: str, out: Path) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        raws = []
+        for k, (text, voice, pitch, rate) in enumerate(PIGS_SAY[name]):
+            raws.append(Path(tmp) / f"{k}.mp3")
+            await speak(text, voice, pitch, rate, raws[-1])
+        finish(raws, "48k", out / f"{name}.mp3")
 
 
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--wolf", default=WOLF, help="another voice for the wolf")
+    ap.add_argument("names", nargs="*", help="which to record (all of them, if none)")
+    ap.add_argument("--wolf", default=WOLF, help="another of OpenAI's voices for the wolf")
     ap.add_argument("--out", type=Path, default=ROOT / "games" / "huff-puff" / "sounds")
     args = ap.parse_args()
+    names = args.names or [*WOLF_SAYS, *PIGS_SAY]
+    if odd := [n for n in names if n not in WOLF_SAYS and n not in PIGS_SAY]:
+        ap.error(f"nobody says {', '.join(odd)}")
     args.out.mkdir(parents=True, exist_ok=True)
-    await asyncio.gather(
-        *(record(n, [(t, args.wolf, "-25Hz", r) for t, r in (says if isinstance(says, list) else [says])], BIG, args.out, True)
-          for n, says in WOLF_SAYS.items()),
-        *(record(n, parts, "", args.out) for n, parts in PIGS_SAY.items()),
-    )
+    await asyncio.gather(*(wolf(n, args.wolf, args.out) if n in WOLF_SAYS else pigs(n, args.out) for n in names))
 
 
 if __name__ == "__main__":

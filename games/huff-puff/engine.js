@@ -12,6 +12,7 @@ const SETTLE = 1; // seconds for the weight to come on, gently
 const LOST = 1; // a pig (or a roof) this far from where it was has come down
 const AFTER = 2.6; // how long to watch it fall
 const REST = 1; // between one test and the next
+export const BOAST = 1.35; // before he breathes in: "I'll... huff!" takes him a while
 export const WHEELS = 0.9; // between a cart's wheels
 const SPEED = { pigs: 1.5, pumpkins: 1.3, wolf: 1.1 };
 
@@ -124,7 +125,7 @@ export class Sim {
     }
     // (Blowing from the other side: he has to walk round there first.)
     const was = this.L.tests[this.stage - 1];
-    if (test.t === 'puff') this.t = was?.t === 'puff' && was.dir !== test.dir ? -2.2 : -0.6;
+    if (test.t === 'puff') this.t = was?.t === 'puff' && was.dir !== test.dir ? -1.7 - BOAST : -0.1 - BOAST;
     if (test.t === 'cart') this.cart = { x: this.roadStart() - 2.2, who: test.who, weight: test.weight, fell: false, y: 0, tilt: 0, v: SPEED[test.who], wheels: [] };
     this.hooks.onTest?.(test, this.stage);
   }

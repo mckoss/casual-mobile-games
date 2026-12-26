@@ -3,7 +3,7 @@
 // the wolf's huffing, the cart, the snow, the stomping -- with every piece
 // coloured by how hard it's working, and the wreck, if that's how it goes.
 import { MATS, dist, key, joints, place, refuse, total, unready, buried, costOf } from './model.js';
-import { Sim } from './engine.js';
+import { BOAST, Sim } from './engine.js';
 import * as D from './draw.js';
 import { SAYS } from './voice.js';
 
@@ -722,7 +722,7 @@ export class Play {
     let puff = '';
     const w = this.wolf;
     if (this.say && this.time < this.say.until) text = this.time < this.say.from ? '' : this.say.text;
-    else if (this.state === 'test' && this.now?.t === 'puff' && !sim.lostAt && !w.walking && sim.t > -0.5) {
+    else if (this.state === 'test' && this.now?.t === 'puff' && !sim.lostAt && !w.walking && sim.t > -BOAST) {
       // (From just before he breathes in, so there's time to say it.)
       const k = Math.max(0, Math.floor(sim.t / 2.6));
       if ((!sim.blowing || !sim.wind) && k < this.now.blows) puff = k ? 'puff' : 'huff';

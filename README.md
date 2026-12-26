@@ -211,11 +211,11 @@ en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat. The
 captain's "Oy?!" (`oy.mp3`) is the project owner's own voice, recorded
 for the game.
 
-Huff & Puff's wolf and pigs (`games/huff-puff/sounds/*.mp3`) were recorded
-the same way, by `tools/huff-puff-voice.py`: the wolf in Edge's
-en-IE-ConnorNeural voice, made deeper, the pigs in the child voices
-en-US-AnaNeural and en-GB-MaisieNeural -- with the same caveat. The wolf's
-laugh (`ha.mp3`) is an AI voice too, made with OpenAI's by the project owner.
+Huff & Puff's wolf and pigs (`games/huff-puff/sounds/*.mp3`) are AI voices,
+recorded by `tools/huff-puff-voice.py`: the wolf is OpenAI's "ash", acting to
+directions; the pigs are Edge's child voices en-US-AnaNeural and
+en-GB-MaisieNeural -- with the same caveat. The wolf's laugh (`ha.mp3`) was
+made by the project owner, also with OpenAI's.
 
 Benji's Town's pictures of emoji (`games/benji/emoji/*.svg`) are Google's
 [Noto Emoji](https://github.com/googlefonts/noto-emoji), Apache License
