@@ -1136,6 +1136,14 @@ chapters.
 - **Stars** are for coins: the blueprint always gets two at least, and a
   computer search (simulated annealing) found a building for each level that
   gets three, with something in hand (kept in `test/huff-puff.test.mjs`).
+- **Read out loud** (`voice.js`), for those too little to read: the level's
+  name and tip, hints, what a material is good at, why it won't build there,
+  the wolf's huffing (in a deep voice), and the card at the end. A speaker
+  button says the tip or the card again, and "Read to me" on the list of
+  levels turns the rest off. It's the phone's own voice, not recordings like
+  Benji's Town's: there are ten minutes or more of words here (some 2.5 MB of
+  clips), and some have numbers in them. What's drawn on the screen is what's
+  said; `spoken` puts words to the signs (→← and ✕).
 - **Nobody's hurt:** a pig who comes down lands on her feet, and the wolf is
   more silly than scary: he loses his hat and goes dizzy.
 

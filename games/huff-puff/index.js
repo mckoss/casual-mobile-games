@@ -6,13 +6,16 @@ import { level, stars, COUNT, CHAPTERS, LEVELS, MATS, costOf } from './model.js'
 import { Play } from './play.js';
 import { swatch } from './draw.js';
 import { picture } from './thumb.js';
+import { Voice } from './voice.js';
 import { ICON, STAR, loadProgress, renderLevelSelect, showDialog } from '../../js/lib/campaign.js';
 
 const STUCK = 3; // failed goes before it offers the blueprint
 
 const RUB = '<svg viewBox="0 0 24 24"><path d="M4 15.5L13.5 6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19.5H7.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 10.5l6 6M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 const COIN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc93c"/><circle cx="12" cy="12" r="7" fill="none" stroke="#d99a12" stroke-width="2"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const GO = { puff: 'Let him blow!', cart: 'Send the cart!', snow: 'Let it snow!', stomp: 'Let him stomp!' };
+const INTRO = 'The three little pigs have learned some engineering. Build it, test it, see what breaks, and build it better.';
 const CHEERS = ['It stands!', 'Solid as a brick!', 'Not by the hair on our chinny-chin-chins!', 'Built to last!'];
 const bold = (t) => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
@@ -49,7 +52,21 @@ export function mount(root, ctx, sub) {
   let play = null;
   let cleanup = [];
 
+  // Read out loud, unless it's been turned off (on the list of levels). The
+  // speaker buttons read whether it has or not.
+  const voice = new Voice({ on: () => ctx.getSetting('sound') });
+  const reading = () => ctx.load('read', true);
+  const read = (text, o) => reading() && voice.say(text, o);
+  const aloud = (text) => {
+    if (!ctx.getSetting('sound')) ctx.toast('The sound is off. You can turn it on from the home screen.');
+    else if (!voice.can()) ctx.toast('This browser can’t read out loud.');
+    voice.say(text, { cut: true });
+  };
+  const away = () => document.hidden && voice.quiet();
+  document.addEventListener('visibilitychange', away);
+
   function teardown() {
+    voice.quiet();
     play?.destroy();
     play = null;
     cleanup.forEach((fn) => fn());
@@ -61,13 +78,32 @@ export function mount(root, ctx, sub) {
     renderLevelSelect(root, ctx, {
       id: 'huff-puff',
       title: 'Huff & Puff',
-      intro: 'The three little pigs have learned some engineering. Build it, test it, see what breaks, and build it better.',
+      intro: INTRO,
       outro: 'Spend fewer coins for more stars.',
       progress,
       count: COUNT,
       note: (n) => LEVELS[n - 1].name,
     });
     root.querySelector('.levels-screen').classList.add('hp-levels');
+    if (voice.can()) {
+      const b = document.createElement('button');
+      b.className = 'btn hp-read';
+      const label = () => {
+        b.innerHTML = `${SPEAKER}Read to me: <b>${reading() ? 'on' : 'off'}</b>`;
+        b.setAttribute('aria-pressed', String(reading()));
+      };
+      label();
+      b.onclick = () => {
+        ctx.sfx('tap');
+        ctx.save('read', !reading());
+        label();
+        if (reading()) aloud(INTRO);
+        else voice.quiet();
+      };
+      root.querySelector('.levels-intro').after(b);
+    }
+    // (Who's who, the first time.)
+    if (progress.data.unlocked === 1) read(INTRO);
     const tiles = [...root.querySelectorAll('.lvl')];
     // The next one to do is the one lit up.
     const next = Math.min(COUNT, [...Array(COUNT).keys()].findIndex((k) => !progress.data.stars[k + 1]) + 1 || COUNT);
@@ -118,6 +154,7 @@ export function mount(root, ctx, sub) {
         <div class="hp-body">
           <div class="stage"><canvas class="board"></canvas>
             <div class="hp-coins" role="status"><span class="hp-coin">${COIN}</span><b data-left></b><span class="hp-goal" data-goal></span></div>
+            <button class="hp-say" data-act="say" aria-label="Read it to me">${SPEAKER}</button>
             <div class="hp-tip" hidden></div>
             <div class="hp-note" role="status" hidden></div>
           </div>
@@ -144,14 +181,18 @@ export function mount(root, ctx, sub) {
     const dlg = $('.dialog');
     let noteTimer = 0;
     const say = (text) => {
+      read(text, { cut: true });
       note.innerHTML = bold(text);
       note.hidden = false;
       clearTimeout(noteTimer);
       noteTimer = setTimeout(() => (note.hidden = true), 2600);
     };
     cleanup.push(() => clearTimeout(noteTimer));
-    const showTip = (html) => {
-      tip.innerHTML = html;
+    // (more: only to look at, like a button. The speaker shows it again.)
+    let tipNow = null;
+    const showTip = (text, more = '') => {
+      tipNow = text;
+      tip.innerHTML = bold(text) + more;
       tip.hidden = false;
     };
     const paint = () => {
@@ -190,11 +231,13 @@ export function mount(root, ctx, sub) {
         saveBuild();
       },
       onRefuse: (no, mat) => say(NO[no](mat)),
+      onSpeech: (text, who) => read(text, { who, cut: true }),
       onPhase: (phase) => {
         $('.hp-build').hidden = phase !== 'build';
         $('.hp-testing').hidden = phase === 'build';
         root.querySelector('.hp-screen').classList.toggle('testing', phase !== 'build');
         if (phase !== 'build') tip.hidden = true;
+        $('.hp-say').hidden = phase !== 'build';
         play?.resize();
         paint();
       },
@@ -215,7 +258,12 @@ export function mount(root, ctx, sub) {
     window.__huffPuff = play;
     root.querySelectorAll('.hp-mat canvas').forEach((c) => swatch(c, c.parentElement.dataset.mat));
     paint();
-    showTip(`${bold(L.tip)}`);
+    showTip(L.tip);
+    read(`${L.name}. ${L.tip}`, { cut: true });
+    $('[data-act=say]').onclick = () => {
+      if (play.state === 'build' && tip.hidden) showTip(tipNow);
+      aloud(tipNow);
+    };
     // (Out of the way as soon as you start.)
     $('canvas.board').addEventListener('pointerdown', () => (tip.hidden = true));
     tip.onclick = (e) => {
@@ -241,7 +289,9 @@ export function mount(root, ctx, sub) {
     };
     $('[data-act=go]').onclick = () => {
       dlg.hidden = true;
-      if (play.test()) ctx.sfx('whoosh');
+      if (!play.test()) return;
+      voice.quiet();
+      ctx.sfx('whoosh');
     };
     $('[data-act=stop]').onclick = () => {
       ctx.sfx('tap');
@@ -254,7 +304,8 @@ export function mount(root, ctx, sub) {
       play.back();
       play.clear();
       paint();
-      showTip(bold(L.tip));
+      showTip(L.tip);
+      read(L.tip, { cut: true });
     };
     $('[data-act=hint]').onclick = () => {
       ctx.sfx('tap');
@@ -262,7 +313,8 @@ export function mount(root, ctx, sub) {
       hint();
     };
     const hint = () => {
-      showTip(`${bold(L.hint)}<button class="btn" data-act="plan">${play.plan ? 'Hide the blueprint' : 'Show me a blueprint'}</button>`);
+      showTip(L.hint, `<button class="btn" data-act="plan">${play.plan ? 'Hide the blueprint' : 'Show me a blueprint'}</button>`);
+      read(L.hint, { cut: true });
       tip.querySelector('[data-act=plan]').onclick = () => {
         ctx.sfx('tap');
         blueprint(!play.plan);
@@ -270,8 +322,10 @@ export function mount(root, ctx, sub) {
     };
     const blueprint = (on) => {
       play.plan = on;
-      if (on) showTip('Build along the dotted lines. It’s one way to do it, and there are others!');
-      else tip.hidden = true;
+      if (on) {
+        showTip('Build along the dotted lines. It’s one way to do it, and there are others!');
+        read(tipNow, { cut: true });
+      } else tip.hidden = true;
     };
     play.blueprint = blueprint;
 
@@ -298,8 +352,21 @@ export function mount(root, ctx, sub) {
     if (!dlg || !play) return;
     const fails = ctx.load('fails', {});
     const again = () => {
+      voice.quiet();
       dlg.hidden = true;
       play.back();
+    };
+    // The card, and what's on it read out (after whatever the wolf's saying),
+    // with a button to hear it again.
+    const card = (o, words) => {
+      showDialog(dlg, ctx, o);
+      read(words);
+      const b = document.createElement('button');
+      b.className = 'hp-say';
+      b.setAttribute('aria-label', 'Read it to me');
+      b.innerHTML = SPEAKER;
+      b.onclick = () => aloud(words);
+      dlg.querySelector('.dialog-card').append(b);
     };
     if (!res.won) {
       fails[n] = (fails[n] || 0) + 1;
@@ -307,9 +374,10 @@ export function mount(root, ctx, sub) {
       ctx.track('level_fail', { level: n });
       ctx.sfx('lose');
       const stuck = fails[n] >= STUCK;
-      showDialog(dlg, ctx, {
+      const text = `${bold(reason(L, res))}${res.first ? '<br><small>The red ✕ shows where.</small>' : ''}`;
+      card({
         title: 'Down it came!',
-        text: `${bold(reason(L, res))}${res.first ? '<br><small>The red ✕ shows where.</small>' : ''}`,
+        text,
         buttons: [
           ...(stuck ? [{ label: 'Show me how', act: 'plan', run: () => {
             again();
@@ -317,7 +385,7 @@ export function mount(root, ctx, sub) {
           } }] : [{ label: 'Levels', act: 'levels', run: () => ctx.back('#/huff-puff') }]),
           { label: 'Fix it', act: 'fix', primary: true, run: again },
         ],
-      });
+      }, `Down it came! ${text}`);
       return;
     }
     delete fails[n];
@@ -329,17 +397,19 @@ export function mount(root, ctx, sub) {
     ctx.haptic(40);
     const more = got < 3 ? ` Spend ${got < 2 ? L.stars[1] : L.stars[0]} or less for ${got < 2 ? 'two' : 'three'} stars.` : '';
     const last = n >= COUNT;
-    showDialog(dlg, ctx, {
-      title: last ? 'Supper for four!' : CHEERS[(n - 1) % CHEERS.length],
+    const title = last ? 'Supper for four!' : CHEERS[(n - 1) % CHEERS.length];
+    const spent = `You spent <b>${res.spent}</b> coin${res.spent === 1 ? '' : 's'}.${more}`;
+    card({
+      title,
       stars: got,
-      text: `You spent <b>${res.spent}</b> coin${res.spent === 1 ? '' : 's'}.${more}<span class="hp-fact">${bold(L.fact)}</span>`,
+      text: `${spent}<span class="hp-fact">${bold(L.fact)}</span>`,
       buttons: [
         { label: got < 3 ? 'Use fewer' : 'Build on', act: 'replay', run: again },
         last
           ? { label: 'Levels', act: 'levels', primary: true, run: () => ctx.back('#/huff-puff') }
           : { label: 'Next level', act: 'next', primary: true, run: () => ctx.navigate(`#/huff-puff/${n + 1}`, { replace: true }) },
       ],
-    });
+    }, `${title} ${['One star', 'Two stars', 'Three stars'][got - 1]}! ${spent} ${L.fact}`);
   }
 
   function route(s) {
@@ -349,5 +419,12 @@ export function mount(root, ctx, sub) {
   }
 
   route(sub);
-  return { route, destroy: teardown };
+  return {
+    route,
+    destroy() {
+      teardown();
+      voice.destroy();
+      document.removeEventListener('visibilitychange', away);
+    },
+  };
 }
