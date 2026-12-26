@@ -111,7 +111,7 @@ const ICONS = {
 
 // About box: what the app is, and every version's changes, newest first.
 async function showAbout() {
-  const { CHANGELOG } = await import('./changelog.js');
+  const [{ CHANGELOG }, { showHistory }] = await Promise.all([import('./changelog.js'), import('./history-chart.js')]);
   const fmt = (t) => t
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
@@ -128,6 +128,8 @@ async function showAbout() {
       <div class="about-body">
         <p>Casual games for your phone or tablet: no accounts, no ads, and they all work offline.
         Your progress and photos stay on this device.</p>
+        <h4>How the arcade has grown</h4>
+        <div class="hist"></div>
         <h4>What's new, version by version</h4>
         ${CHANGELOG.map((e) => `
           <section class="about-ver${e.v === VERSION ? ' current' : ''}">
@@ -140,6 +142,7 @@ async function showAbout() {
   box.onclick = (e) => e.target === box && close();
   box.querySelector('[data-act=close]').onclick = close;
   document.body.appendChild(box);
+  showHistory(box.querySelector('.hist'));
 }
 
 function renderHub() {

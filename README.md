@@ -91,6 +91,10 @@ npm test              # unit tests + headless-browser play-through + offline che
 After changing any app file, run `npm run build` to refresh the generated
 files (`sw-manifest.js` and `js/version.js`); the tests fail if they are stale.
 
+The About box's chart of how the arcade has grown is `js/history-chart.js`; its
+numbers, `js/history.js`, get the day's sizes added by `npm run build`, and
+`node tools/size-history.mjs` works them all out again from the git history.
+
 ### Versions and updates
 
 The app version is `version` in `package.json` (semver: minor for new games
