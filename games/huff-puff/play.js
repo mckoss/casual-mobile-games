@@ -5,6 +5,7 @@
 import { MATS, dist, key, joints, place, refuse, total, unready, buried, costOf } from './model.js';
 import { Sim } from './engine.js';
 import * as D from './draw.js';
+import { SAYS } from './voice.js';
 
 const FINGER = 30; // (CSS pixels: how near a joint a press has to be, at least)
 const SLOW = 0.3; // when something snaps, time goes this slowly,
@@ -373,7 +374,7 @@ export class Play {
     this.state = 'test';
     this.wolf = { x: this.wolfHome(-1) - 3, hat: 0, side: -1, mood: 'sly', to: this.wolfHome(-1) };
     this.say = null;
-    this.saying = '';
+    this.puffed = '';
     this.bits = [];
     this.streaks = [];
     this.sim = new Sim(this.L, this.pieces, {
@@ -402,7 +403,12 @@ export class Play {
       },
       onLost: (why) => {
         this.wolf.mood = 'glad';
-        this.say = { text: why === 'cart' ? 'Whoops!' : 'Ha! Down it comes!', until: this.time + 2.5 };
+        if (why === 'cart') this.act(this.now.who === 'wolf' ? 'wolf-whoops' : 'pig-whoops', 2.5);
+        else {
+          // (The pigs, then the wolf.)
+          this.hooks.onAct?.('oh-no');
+          this.act('ha', 2.5, 0.65);
+        }
       },
       onAcross: () => this.hooks.sfx?.('checkpoint'),
       onEnd: (won) => this.ended(won),
@@ -412,8 +418,16 @@ export class Play {
     return true;
   }
 
+  // Someone speaks: out loud, and in a bubble for so many seconds (wait: once
+  // whoever's speaking already has finished).
+  act(name, secs, wait = 0) {
+    this.say = { text: SAYS[name], from: this.time + wait, until: this.time + wait + secs };
+    this.hooks.onAct?.(name, { after: wait > 0 });
+  }
+
   began(t, k) {
     this.now = t;
+    if (t.t === 'cart' && t.who === 'pigs') this.hooks.onAct?.('whee');
     const w = this.wolf;
     if (t.t === 'puff') {
       const side = t.dir > 0 ? -1 : 1;
@@ -421,7 +435,7 @@ export class Play {
       w.to = this.wolfHome(side);
     } else if (t.t === 'stomp') {
       w.to = this.wolfHome(-1);
-      if (!k) this.say = { text: 'No puff left… I’ll STOMP!', until: this.time + 2 };
+      if (!k) this.act('stomp', 2.5);
     }
   }
 
@@ -449,7 +463,8 @@ export class Play {
     this.wolf.mood = won ? 'dizzy' : 'glad';
     this.won = won;
     if (won) {
-      this.say = { text: this.now?.who === 'wolf' ? 'Soup? For me?' : 'Phew… you win!', until: this.time + 6 };
+      this.act(this.now?.t !== 'cart' ? 'phew' : this.now.who === 'wolf' ? 'soup' : 'made-it', 6);
+      this.hooks.onAct?.('hooray', { after: true });
       for (let k = 0; k < 70; k++) this.confetti();
     }
     this.hooks.onPhase?.('after');
@@ -580,7 +595,10 @@ export class Play {
       const q = p[1] > 0 ? this.pos([Math.round(p[0]), p[1]]) : { x: p[0], y: 0 };
       D.pig(g, v, p[0] + (q.x - Math.round(q.x0 ?? q.x)) * (p[1] > 0 ? 1 : 0), Math.max(0, q.y + (p[1] > 0 ? 0.08 : 0)), { who: k, mood, t, face: k % 2 ? -1 : 1 });
     });
-    if (!testing) this.dots();
+    if (!testing) {
+      this.dots();
+      this.ruler();
+    }
     this.structure(mood);
     this.people(mood, testing, wind);
     if (!testing) this.hand();
@@ -701,19 +719,22 @@ export class Play {
   voice() {
     const { g, v, sim } = this;
     let text = '';
+    let puff = '';
     const w = this.wolf;
-    if (this.say && this.time < this.say.until) text = this.say.text;
-    else if (this.state === 'test' && this.now?.t === 'puff' && !sim.lostAt && !w.walking && sim.t > 0) {
-      const k = Math.floor(sim.t / 2.6);
-      if (!sim.blowing || !sim.wind) text = k >= this.now.blows ? '' : ['I’ll huff…', '…and I’ll PUFF!'][Math.min(k, 1)];
+    if (this.say && this.time < this.say.until) text = this.time < this.say.from ? '' : this.say.text;
+    else if (this.state === 'test' && this.now?.t === 'puff' && !sim.lostAt && !w.walking && sim.t > -0.5) {
+      // (From just before he breathes in, so there's time to say it.)
+      const k = Math.max(0, Math.floor(sim.t / 2.6));
+      if ((!sim.blowing || !sim.wind) && k < this.now.blows) puff = k ? 'puff' : 'huff';
+      if (puff) text = SAYS[puff];
     }
     const c = sim?.cart;
     const guest = this.now?.t === 'cart';
     if (guest && !c && !(sim.across || []).length) text = '';
     // (Out loud too, once each.)
-    if (text !== this.saying) {
-      this.saying = text;
-      if (text) this.hooks.onSpeech?.(text, guest && this.now.who !== 'wolf' ? 'pig' : 'wolf');
+    if (puff !== this.puffed) {
+      this.puffed = puff;
+      if (puff) this.hooks.onAct?.(puff);
     }
     if (!text) return;
     const x = guest ? (c ? c.x : this.L.gap[1] + 1.4) : w.x;
@@ -785,6 +806,32 @@ export class Play {
         g.fill();
       }
     }
+  }
+
+  // How long a meter is (what the pieces are priced by): from one dot to the
+  // next, marked in the ground.
+  ruler() {
+    const { g, v } = this;
+    const x0 = v.sx(this.L.box[0]);
+    const x1 = x0 + v.s;
+    const below = v.sy(0) + Math.max(16, v.s * 0.4);
+    const low = below + 20 > v.H; // (no room for the words underneath)
+    const y = low ? Math.min(below, v.H - 7) : below;
+    g.strokeStyle = g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 2;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x0, y - 4);
+    g.lineTo(x0, y + 4);
+    g.moveTo(x0, y);
+    g.lineTo(x1, y);
+    g.moveTo(x1, y - 4);
+    g.lineTo(x1, y + 4);
+    g.stroke();
+    g.font = '700 12px ui-rounded, system-ui, sans-serif';
+    g.textAlign = low ? 'right' : 'center';
+    g.fillText('1 meter', low ? x0 - 7 : (x0 + x1) / 2, low ? y + 4 : y + 16);
+    g.textAlign = 'left';
   }
 
   ring(p, r, color, w = 3) {

@@ -442,7 +442,7 @@ test('huff & puff: a square folds, a brace holds it, the next level opens; the t
   }
 });
 
-test('huff & puff reads itself out: the tip, the wolf, what went wrong; again when asked; not when turned off', { skip: !chromium, timeout: 90000 }, async () => {
+test('huff & puff reads itself out: the tip, what went wrong; again when asked; not when turned off', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();
   try {
@@ -460,7 +460,7 @@ test('huff & puff reads itself out: the tip, the wolf, what went wrong; again wh
           getVoices: () => [],
           speak(u) {
             if (!u.text.trim()) return;
-            window.__said.push({ text: u.text, pitch: u.pitch });
+            window.__said.push({ text: u.text });
             timer = setTimeout(() => u.onend?.(), 40);
           },
           cancel: () => clearTimeout(timer),
@@ -484,11 +484,21 @@ test('huff & puff reads itself out: the tip, the wolf, what went wrong; again wh
     assert.ok(await page.locator('.hp-tip').isVisible(), 'and shows it again');
 
     await forget();
+    // (The characters are recordings: what's asked for, noted.)
+    await page.evaluate(() => {
+      const { hooks } = window.__huffPuff;
+      const act = hooks.onAct;
+      window.__acts = [];
+      hooks.onAct = (name, o) => {
+        window.__acts.push(name);
+        act(name, o);
+      };
+    });
     await page.locator('[data-act=go]').click();
-    await hears("I'll huff Ha! Down it comes!");
-    assert.ok(await page.evaluate(() => window.__said.find((s) => s.text.includes('huff')).pitch < 1), 'the wolf is deep');
     await page.locator('.dialog:not([hidden])').waitFor({ timeout: 40000 });
     await hears('Down it came! Nothing broke: it folded.');
+    assert.doesNotMatch(await said(), /huff|Ha!/, 'not the wolf: he’s recorded');
+    assert.deepEqual(await page.evaluate(() => window.__acts), ['huff', 'oh-no', 'ha'], 'and he spoke in turn');
     await forget();
     await page.locator('.dialog .hp-say').click();
     await hears('Down it came!');

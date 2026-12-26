@@ -1101,7 +1101,9 @@ chapters.
 - **Building:** drag from a joint to a point on the grid (or tap one, then
   the other). A piece snaps to the nearest point it can reach, so a finger
   that goes too far still builds something sensible. Pieces have a longest
-  length (`max`), and cost coins by the metre, rounded up. A piece through
+  length (`max`), and cost coins by the metre, rounded up: each button shows
+  its price in coins to count, and a mark in the ground shows how long a
+  meter is (one dot to the next). A piece through
   a joint is joined there; one that ends on another cuts it in two. Rub out,
   undo, two fingers to look closer. What you build is kept.
 - **The physics** (`engine.js`) are a pin-jointed truss: every piece a very
@@ -1138,12 +1140,17 @@ chapters.
   gets three, with something in hand (kept in `test/huff-puff.test.mjs`).
 - **Read out loud** (`voice.js`), for those too little to read: the level's
   name and tip, hints, what a material is good at, why it won't build there,
-  the wolf's huffing (in a deep voice), and the card at the end. A speaker
+  and the card at the end. A speaker
   button says the tip or the card again, and "Read to me" on the list of
   levels turns the rest off. It's the phone's own voice, not recordings like
   Benji's Town's: there are ten minutes or more of words here (some 2.5 MB of
   clips), and some have numbers in them. What's drawn on the screen is what's
   said; `spoken` puts words to the signs (→← and ✕).
+- **The characters** are recorded, not read by the phone (`SAYS`, made by
+  `tools/huff-puff-voice.py`): the wolf's huffing and puffing, gloating,
+  stomping and giving up, in a big deep voice; the pigs' "Oh no!", "Wheee!"
+  and "Hooray!". They act, so they get voices of their own; they speak even
+  with "Read to me" off, and the reading waits for them to finish.
 - **Nobody's hurt:** a pig who comes down lands on her feet, and the wolf is
   more silly than scary: he loses his hat and goes dizzy.
 

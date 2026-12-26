@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { level, stars, COUNT, LEVELS, CHAPTERS, MATS, parse, place, refuse, total, unready, squeezeLimit, costOf, joints, key, dist } from '../games/huff-puff/model.js';
 import { Sim, trial } from '../games/huff-puff/engine.js';
-import { spoken, sentences } from '../games/huff-puff/voice.js';
+import { spoken, sentences, SAYS, clipFor } from '../games/huff-puff/voice.js';
+import { readdirSync, existsSync } from 'node:fs';
 
 // Built piece by piece, as a player would: each from a joint that's there.
 function build(L, plan) {
@@ -179,4 +180,9 @@ test('read out loud: words for the signs, no capitals, nothing left a voice woul
       for (const s of sentences(d[k])) assert.ok(s.length < 180, s);
     }
   }
+});
+
+test('everything a character says is recorded, and nothing else is', () => {
+  for (const name of Object.keys(SAYS)) assert.ok(existsSync(new URL(clipFor(name))), `${name}.mp3`);
+  assert.equal(readdirSync(new URL('../games/huff-puff/sounds', import.meta.url)).length, Object.keys(SAYS).length);
 });
