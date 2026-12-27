@@ -6,6 +6,11 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.160.0
+- Huff & Puff: free play! Build whatever you like, with everything there is
+  to build with and no coins to count. It's always open, above the levels,
+  and the wolf only comes if you call him.
+
 ## 1.159.2
 - Huff & Puff: the wolf huffs, puffs, stomps and gives up in the same
   growly voice as his laugh.
