@@ -12,7 +12,7 @@ const SETTLE = 1; // seconds for the weight to come on, gently
 const LOST = 1; // a pig (or a roof) this far from where it was has come down
 const AFTER = 2.6; // how long to watch it fall
 const REST = 1; // between one test and the next
-export const BOAST = 1.35; // before he breathes in: "I'll... huff!" takes him a while
+export const BOAST = 0.5; // before he breathes in: time for "I'll... huff!"
 export const WHEELS = 0.9; // between a cart's wheels
 const SPEED = { pigs: 1.5, pumpkins: 1.3, wolf: 1.1 };
 

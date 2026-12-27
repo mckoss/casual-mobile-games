@@ -14,12 +14,10 @@ games/huff-puff/voice.js.
 
     python3 -m venv .venv && .venv/bin/pip install edge-tts
     .venv/bin/python tools/huff-puff-voice.py            # everyone
-    .venv/bin/python tools/huff-puff-voice.py huff puff  # just these
-    .venv/bin/python tools/huff-puff-voice.py huff --wolf onyx --out /tmp/onyx
+    .venv/bin/python tools/huff-puff-voice.py soup whee  # just these
+    .venv/bin/python tools/huff-puff-voice.py soup --wolf onyx --out /tmp/onyx
 
-Every take is different: listen before keeping one. The wolf's "I'll huff!"
-has to be said before he blows (BOAST in engine.js, and the 0.9 s he breathes
-in: 2.2 s or so). Then run npm run build. (Microsoft publishes no grant to
+Every take is different: listen before keeping one. Then run npm run build. (Microsoft publishes no grant to
 redistribute the pigs: see the note in README.md's credits.)
 """
 
@@ -39,19 +37,16 @@ WOLF = "ash"
 ANA = "en-US-AnaNeural"
 MAISIE = "en-GB-MaisieNeural"
 
-# The wolf: who he is, then each line and how he says it. (Not ha.mp3: his
-# laugh is a performance the project owner supplied.)
+# The wolf: who he is, then each line and how he says it. (Just this one: the
+# rest -- huff, puff, ha, phew, stomp, wolf-whoops -- are performances the
+# project owner made with OpenAI's sound model, in ChatGPT, trimmed and evened
+# out here.)
 WOLF_IS = (
     "Character: the Big Bad Wolf in a cartoon fairy tale for small children. Voice: very deep, gravelly, "
     "booming and theatrical, a pantomime villain who relishes every word; funny rather than frightening. "
 )
 WOLF_SAYS = {
-    "huff": ("I'll huff!", "A slow, ominous growl of a boast, drawing out 'huff' with lots of breath, building up. Leave it hanging: more is to come."),
-    "puff": ("And I'll puff!", "Louder and bigger than the line before, bursting with breath on a long 'puff'."),
-    "phew": ("Phew! You win!", "Completely out of breath and worn out, a huge wheezing sigh, then a grudging, good-natured surrender."),
-    "stomp": ("No puff left. I'll stomp!", "First wheezy and disappointed, then a sudden wicked idea, 'stomp' heavy and gleeful."),
     "soup": ("Soup? For me?", "Surprised and touched: a big softy after all. Gentle, hopeful, melting."),
-    "wolf-whoops": ("Whoops!", "A startled comic yelp as he falls, his dignity gone."),
 }
 # One or more pigs, together: [(text, voice, pitch, rate)].
 PIGS_SAY = {
