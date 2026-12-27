@@ -1151,6 +1151,11 @@ chapters.
   stomping and giving up, in a big deep voice; the pigs' "Oh no!", "Wheee!"
   and "Hooray!". They act, so they get voices of their own; they speak even
   with "Read to me" off, and the reading waits for them to finish.
+- **Free play** is always open, from a button above the list of levels (with
+  a picture of what you've built there): an empty plot, all four materials,
+  no coins, no stars. Pieces can start from any dot, even in the air. The
+  wolf only comes if he's called; he blows gently, once from each side, and it
+  stands unless half of its joints come down. Then it's all back as it was.
 - **Nobody's hurt:** a pig who comes down lands on her feet, and the wolf is
   more silly than scary: he loses his hat and goes dizzy.
 

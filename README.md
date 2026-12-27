@@ -33,7 +33,8 @@ the whole arcade.
 - **Huff & Puff** -- the three little pigs are engineers: join straw, sticks,
   bricks and rope into houses the wolf can't blow down, bridges that carry a
   cart and towers that stand up to the wind; test it, see what broke first,
-  and build it better. Twenty-four levels.
+  and build it better. Twenty-four levels, and free play: build whatever you
+  like.
 - **Carnival Shoot-Out** -- a slingshot shooting gallery in 3D: pull back,
   aim and let fly with a ball buddy at the figures riding the conveyors --
   past pop-up boards, lurching belts and a sliding window in later rounds;

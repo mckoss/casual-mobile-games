@@ -2,7 +2,7 @@
 // then the other; rub pieces out; pinch to look closer), then the test --
 // the wolf's huffing, the cart, the snow, the stomping -- with every piece
 // coloured by how hard it's working, and the wreck, if that's how it goes.
-import { MATS, dist, key, joints, place, refuse, total, unready, buried, costOf } from './model.js';
+import { MATS, dist, key, joints, place, refuse, total, unready, grid, costOf } from './model.js';
 import { BOAST, Sim } from './engine.js';
 import * as D from './draw.js';
 import { SAYS } from './voice.js';
@@ -154,11 +154,12 @@ export class Play {
     this.last.clear();
   }
 
-  // The joint nearest a point on the screen, if there's one near enough.
+  // The joint nearest a point on the screen, if there's one near enough (in
+  // free play, any dot will do).
   jointAt(px, py) {
     let best = null;
     let d = Math.max(FINGER, this.v.s * 0.55);
-    for (const p of joints(this.L, this.pieces)) {
+    for (const p of this.L.free ? grid(this.L) : joints(this.L, this.pieces)) {
       const e = Math.hypot(this.v.sx(p[0]) - px, this.v.sy(p[1]) - py);
       if (e < d) {
         d = e;
@@ -597,7 +598,7 @@ export class Play {
     });
     if (!testing) {
       this.dots();
-      this.ruler();
+      if (!L.free) this.ruler();
     }
     this.structure(mood);
     this.people(mood, testing, wind);
@@ -793,18 +794,15 @@ export class Play {
   // The grid: where joints can go; brighter, those in reach of the one picked.
   dots() {
     const { g, v, L } = this;
-    const [x0, y0, x1, y1] = L.box;
     const from = this.from;
     const reach = from && MATS[this.mat].max;
-    for (let x = x0; x <= x1; x++) {
-      for (let y = y0; y <= y1; y++) {
-        if (buried(L, [x, y])) continue;
-        const near = from && dist(from, [x, y]) <= reach + 1e-6;
-        g.fillStyle = near ? 'rgba(255,255,255,0.95)' : 'rgba(40,50,90,0.26)';
-        g.beginPath();
-        g.arc(v.sx(x), v.sy(y), near ? Math.max(3, v.s * 0.085) : Math.max(1.8, v.s * 0.045), 0, Math.PI * 2);
-        g.fill();
-      }
+    for (const [x, y] of grid(L)) {
+      const near = from && dist(from, [x, y]) <= reach + 1e-6;
+      // (Easier to see where they're all there is to go by.)
+      g.fillStyle = near ? 'rgba(255,255,255,0.95)' : L.free ? 'rgba(40,50,90,0.4)' : 'rgba(40,50,90,0.26)';
+      g.beginPath();
+      g.arc(v.sx(x), v.sy(y), near ? Math.max(3, v.s * 0.085) : Math.max(L.free ? 2.6 : 1.8, v.s * 0.045), 0, Math.PI * 2);
+      g.fill();
     }
   }
 
@@ -848,6 +846,8 @@ export class Play {
     if (from) this.ring(from, Math.max(16, v.s * 0.3) + Math.sin(this.time * 6) * 2, '#ffffff', 3.5);
     if (from && to) {
       this.ring(to.p, Math.max(22, v.s * 0.42), to.no ? '#e22626' : '#ffffff', 4);
+    }
+    if (from && to && !L.free) {
       const cost = costOf(this.mat, dist(from, to.p));
       const X = v.sx(to.p[0]);
       const Y = Math.max(76, Math.min(v.sy(to.p[1]), (this.finger?.y ?? 1e9)) - 62);

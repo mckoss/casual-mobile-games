@@ -2,7 +2,7 @@
 // houses the wolf can't blow down, bridges that hold a cart, and towers that
 // stand up to the wind, out of straw, sticks, bricks and rope -- each good at
 // one thing and bad at another -- and see which piece gives first.
-import { level, stars, COUNT, CHAPTERS, LEVELS, MATS, costOf } from './model.js';
+import { level, freePlay, adrift, stars, COUNT, CHAPTERS, LEVELS, MATS, costOf } from './model.js';
 import { Play } from './play.js';
 import { swatch } from './draw.js';
 import { picture } from './thumb.js';
@@ -32,7 +32,8 @@ const NO = {
 };
 
 // What went wrong, in words.
-function reason(L, res) {
+function reason(L, res, pieces) {
+  if (!res.first && L.free && adrift(L, pieces).length) return 'Some of it wasn’t **joined to the ground**, so there was nothing to hold it up.';
   const m = res.first;
   if (!m) {
     if (res.why === 'cart') return 'Nothing broke, but the road **sagged** too far. Hold it up in more places.';
@@ -105,6 +106,21 @@ export function mount(root, ctx, sub) {
     }
     // (Who's who, the first time.)
     if (progress.data.unlocked === 1) read(INTRO);
+    // Free play, always there, whatever's been done: with what you've built.
+    const free = document.createElement('button');
+    free.className = 'hp-free';
+    free.dataset.act = 'free';
+    free.innerHTML = '<canvas width="224" height="148"></canvas><span><b>Free play</b><small>Build whatever you like!</small></span>';
+    free.onclick = () => {
+      ctx.sfx('tap');
+      ctx.navigate('#/huff-puff/free');
+    };
+    const F = freePlay();
+    const mine = keptFor(F);
+    const fg = free.querySelector('canvas').getContext('2d');
+    fg.scale(2, 2);
+    picture(fg, 112, 74, mine.length ? { ...F, plan: mine } : F, { built: true, box: mine.length ? undefined : [-0.2, -0.6, 8.2, 4.8] });
+    root.querySelector('.levels-scroll').before(free);
     const tiles = [...root.querySelectorAll('.lvl')];
     // The next one to do is the one lit up.
     const next = Math.min(COUNT, [...Array(COUNT).keys()].findIndex((k) => !progress.data.stars[k + 1]) + 1 || COUNT);
@@ -139,22 +155,25 @@ export function mount(root, ctx, sub) {
     cleanup.push(() => (live = false));
   }
 
+  // What was built there last time, if it still goes.
+  const keptFor = (L) => (ctx.load('builds', {})[L.n] || []).filter(([m]) => L.mats.includes(m)).map(([mat, a, b]) => ({ mat, a, b }));
+
   function showPlay(n) {
     teardown();
-    const L = level(n);
-    const builds = ctx.load('builds', {});
+    const L = n === 'free' ? freePlay() : level(n);
+    const { free } = L;
     ctx.track('level_start', { level: n });
     root.innerHTML = `
       <div class="screen play-screen hp-screen">
         <header class="bar">
           <button class="icon-btn" data-act="levels" aria-label="Levels">${ICON.back}</button>
-          <h2>${n}. ${L.name}</h2>
-          <button class="icon-btn" data-act="hint" aria-label="Hint">${ICON.hint}</button>
+          <h2>${free ? '' : `${n}. `}${L.name}</h2>
+          ${free ? '' : `<button class="icon-btn" data-act="hint" aria-label="Hint">${ICON.hint}</button>`}
           <button class="icon-btn" data-act="restart" aria-label="Clear and start again">${ICON.restart}</button>
         </header>
         <div class="hp-body">
           <div class="stage"><canvas class="board"></canvas>
-            <div class="hp-coins" role="status"><span class="hp-coin">${COIN}</span><b data-left></b><span class="hp-goal" data-goal></span></div>
+            ${free ? '' : `<div class="hp-coins" role="status"><span class="hp-coin">${COIN}</span><b data-left></b><span class="hp-goal" data-goal></span></div>`}
             <button class="hp-say" data-act="say" aria-label="Read it to me">${SPEAKER}</button>
             <div class="hp-tip" hidden></div>
             <div class="hp-note" role="status" hidden></div>
@@ -162,11 +181,11 @@ export function mount(root, ctx, sub) {
           <footer class="hp-tools">
             <div class="hp-build">
               <div class="hp-mats">
-                ${L.mats.map((m) => `<button class="hp-mat" data-mat="${m}" aria-pressed="false"><canvas></canvas><b>${MATS[m].name}</b><small aria-label="${coins(costOf(m, 1))} per meter"><span class="hp-price">${COIN.repeat(costOf(m, 1))}</span> per meter</small></button>`).join('')}
+                ${L.mats.map((m) => `<button class="hp-mat" data-mat="${m}" aria-pressed="false"><canvas></canvas><b>${MATS[m].name}</b>${free ? '' : `<small aria-label="${coins(costOf(m, 1))} per meter"><span class="hp-price">${COIN.repeat(costOf(m, 1))}</span> per meter</small>`}</button>`).join('')}
                 <button class="hp-mat hp-side" data-act="rub" aria-pressed="false">${RUB}<b>Rub out</b></button>
                 <button class="hp-mat hp-side" data-act="undo">${ICON.undo}<b>Undo</b></button>
               </div>
-              <button class="btn primary hp-go" data-act="go">${GO[L.tests[0].t]}</button>
+              <button class="btn ${free ? '' : 'primary'} hp-go" data-act="go">${free ? 'Call the wolf!' : GO[L.tests[0].t]}</button>
             </div>
             <div class="hp-testing" hidden>
               <div class="hp-meter"><span>Hardest-working piece</span><i><em></em></i></div>
@@ -197,11 +216,14 @@ export function mount(root, ctx, sub) {
       tip.hidden = false;
     };
     const paint = () => {
-      const spent = play.spent();
-      const now = stars(L, spent);
-      $('[data-left]').textContent = `${spent} of ${L.coins}`;
-      const line = now === 3 ? L.stars[0] : now === 2 ? L.stars[1] : L.coins;
-      $('[data-goal]').innerHTML = `${[1, 2, 3].map((k) => `<i class="${k <= now ? 'on' : ''}">${STAR}</i>`).join('')}<small>up to ${line}</small>`;
+      if (free) $('[data-act=go]').disabled = !play.pieces.length;
+      else {
+        const spent = play.spent();
+        const now = stars(L, spent);
+        $('[data-left]').textContent = `${spent} of ${L.coins}`;
+        const line = now === 3 ? L.stars[0] : now === 2 ? L.stars[1] : L.coins;
+        $('[data-goal]').innerHTML = `${[1, 2, 3].map((k) => `<i class="${k <= now ? 'on' : ''}">${STAR}</i>`).join('')}<small>up to ${line}</small>`;
+      }
       root.querySelectorAll('[data-mat]').forEach((b) => {
         const on = !play.erasing && b.dataset.mat === play.mat;
         b.classList.toggle('on', on);
@@ -222,8 +244,6 @@ export function mount(root, ctx, sub) {
       all[n] = play.pieces.map((p) => [p.mat, p.a, p.b]);
       ctx.save('builds', all);
     };
-    // (Yours from last time, if they still go.)
-    const kept = (builds[n] || []).filter(([m]) => L.mats.includes(m)).map(([mat, a, b]) => ({ mat, a, b }));
     play = new Play($('canvas.board'), L, {
       sfx: ctx.sfx,
       haptic: ctx.haptic,
@@ -254,7 +274,7 @@ export function mount(root, ctx, sub) {
         const id = setTimeout(() => me === play && ended(n, L, res), res.won ? 1500 : 200);
         cleanup.push(() => clearTimeout(id));
       },
-    }, { pieces: kept });
+    }, { pieces: keptFor(L) });
     voice.prepare();
     // Handle for the tests.
     window.__huffPuff = play;
@@ -275,7 +295,7 @@ export function mount(root, ctx, sub) {
       b.onclick = () => {
         play.pick(b.dataset.mat);
         ctx.sfx('tap');
-        say(`**${MATS[b.dataset.mat].name}**: ${MATS[b.dataset.mat].about}. ${coins(costOf(b.dataset.mat, 1))} per meter.`);
+        say(`**${MATS[b.dataset.mat].name}**: ${MATS[b.dataset.mat].about}.${free ? '' : ` ${coins(costOf(b.dataset.mat, 1))} per meter.`}`);
         paint();
       };
     });
@@ -309,11 +329,6 @@ export function mount(root, ctx, sub) {
       showTip(L.tip);
       read(L.tip, { cut: true });
     };
-    $('[data-act=hint]').onclick = () => {
-      ctx.sfx('tap');
-      play.back();
-      hint();
-    };
     const hint = () => {
       showTip(L.hint, `<button class="btn" data-act="plan">${play.plan ? 'Hide the blueprint' : 'Show me a blueprint'}</button>`);
       read(L.hint, { cut: true });
@@ -322,6 +337,13 @@ export function mount(root, ctx, sub) {
         blueprint(!play.plan);
       };
     };
+    if (!free) {
+      $('[data-act=hint]').onclick = () => {
+        ctx.sfx('tap');
+        play.back();
+        hint();
+      };
+    }
     const blueprint = (on) => {
       play.plan = on;
       if (on) {
@@ -370,6 +392,14 @@ export function mount(root, ctx, sub) {
       b.onclick = () => aloud(words);
       dlg.querySelector('.dialog-card').append(b);
     };
+    // (Free play: nothing to win or lose, just what happened.)
+    if (L.free) {
+      const words = !res.won ? reason(L, res, play.pieces) : res.fell ? 'He huffed and he puffed, and **most** of it is still standing!' : 'He huffed and he puffed, and it’s **still standing**!';
+      ctx.sfx(res.won ? 'win' : 'lose');
+      const title = res.won ? 'It stands!' : 'Down it came!';
+      card({ title, text: bold(words), buttons: [{ label: 'Keep building', act: 'fix', primary: true, run: again }] }, `${title} ${words}`);
+      return;
+    }
     if (!res.won) {
       fails[n] = (fails[n] || 0) + 1;
       ctx.save('fails', fails);
@@ -415,6 +445,7 @@ export function mount(root, ctx, sub) {
   }
 
   function route(s) {
+    if (s === 'free') return void showPlay('free');
     const n = parseInt(s, 10);
     if (n >= 1 && n <= Math.min(COUNT, progress.data.unlocked)) showPlay(n);
     else showLevels();
