@@ -442,6 +442,65 @@ test('huff & puff: a square folds, a brace holds it, the next level opens; the t
   }
 });
 
+test('huff & puff, free play: there from the start, any dot to any dot, the wolf only when called, and it’s all kept', { skip: !chromium, timeout: 90000 }, async () => {
+  const server = await serve();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://localhost:${server.address().port}/#/huff-puff`);
+    await page.locator('.hp-free').click();
+    await page.waitForFunction(() => window.__huffPuff?.L.free);
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('[data-mat]').count(), 4);
+    assert.equal(await page.locator('.hp-coins').count(), 0);
+    assert.ok(await page.locator('[data-act=go]').isDisabled(), 'nothing for him to blow at yet');
+    const drag = async (a, b) => {
+      const [p, q] = await page.evaluate((ps) => {
+        const P = window.__huffPuff;
+        const r = P.canvas.getBoundingClientRect();
+        return ps.map(([x, y]) => [r.left + P.v.sx(x), r.top + P.v.sy(y)]);
+      }, [a, b]);
+      await page.mouse.move(...p);
+      await page.mouse.down();
+      await page.mouse.move((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, { steps: 4 });
+      await page.mouse.move(...q, { steps: 4 });
+      await page.mouse.up();
+    };
+    // From up in the air, down to the ground.
+    await drag([3, 2], [5, 2]);
+    await drag([3, 2], [3, 0]);
+    await drag([5, 2], [5, 0]);
+    await drag([3, 0], [5, 2]);
+    assert.equal(await page.evaluate(() => window.__huffPuff.pieces.length), 4);
+    for (const [width, height] of [[844, 390], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(300);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.hp-screen .bar button, .hp-build button')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.width < 40 || r.height < 40;
+      }).map((b) => b.textContent.trim()));
+      assert.deepEqual(bad, [], `${width}x${height}`);
+    }
+    await page.locator('[data-act=go]').click();
+    await page.locator('.dialog:not([hidden])').waitFor({ timeout: 45000 });
+    assert.match(await page.locator('.dialog').textContent(), /still standing/);
+    assert.equal(await page.locator('.dialog .stars').count(), 0);
+    await page.locator('.dialog [data-act=fix]').click();
+    assert.equal(await page.evaluate(() => window.__huffPuff.pieces.length), 4);
+    // Out and back in: still there, and no level any further on for it.
+    await page.locator('[data-act=levels]').click();
+    assert.equal(await page.locator('.lvl:not(.locked)').count(), 1);
+    await page.locator('.hp-free').click();
+    await page.waitForFunction(() => window.__huffPuff?.L.free && window.__huffPuff.pieces.length === 4);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('huff & puff reads itself out: the tip, what went wrong; again when asked; not when turned off', { skip: !chromium, timeout: 90000 }, async () => {
   const server = await serve();
   const browser = await chromium.launch();

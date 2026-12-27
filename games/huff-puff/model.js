@@ -285,8 +285,20 @@ export const LEVELS = [
 ];
 export const COUNT = LEVELS.length;
 
-export function level(n) {
-  const d = LEVELS[n - 1];
+// Free play: a plot, everything to build with, and nothing to pay or to
+// pass. Pieces can start from any dot, and the wolf only comes if he's called.
+// (Its plan is just the picture on its button, till there's something built.)
+const FREE = {
+  name: 'Free play', free: true, box: [0, 0, 8, 8], anchors: spread(0, 8), stands: '', inside: '1,0 4,0 7,0',
+  mats: ['straw', 'stick', 'brick', 'rope'], coins: Infinity, stars: [Infinity, Infinity], tests: [puff(4), puff(4, -1)],
+  tip: 'Build **whatever you like**! Drag from dot to dot. The wolf only comes if you call him.',
+  plan: 'b 2,0 2,2; b 6,0 6,2; s 2,2 4,2; s 4,2 6,2; s 4,0 2,2; s 4,0 6,2; s 2,2 3,3; s 3,3 4,4; s 4,4 5,3; s 5,3 6,2; w 3,3 4,2; w 5,3 4,2; w 4,2 4,4',
+};
+
+export const freePlay = () => ready('free', FREE);
+export const level = (n) => ready(n, LEVELS[n - 1]);
+
+function ready(n, d) {
   const stands = parse(d.stands, true);
   const pigs = points(d.pigs || '');
   const tank = points(d.tank || '');
@@ -394,6 +406,26 @@ export function place(L, pieces, mat, a, b) {
     for (let k = 1; k < pts.length; k++) out.push({ mat: p.mat, a: pts[k - 1], b: pts[k] });
   }
   return [...out, ...parts];
+}
+
+// Every dot on the grid that a joint can go on.
+export function grid(L) {
+  const [x0, y0, x1, y1] = L.box;
+  const out = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (!buried(L, [x, y])) out.push([x, y]);
+  return out;
+}
+
+// The pieces with no way down to the ground, through others or not.
+export function adrift(L, pieces) {
+  const held = new Set(L.anchors.map(key));
+  let left = [...L.stands, ...pieces];
+  for (;;) {
+    const on = left.filter((p) => held.has(key(p.a)) || held.has(key(p.b)));
+    if (!on.length) return left;
+    for (const p of on) held.add(key(p.a)).add(key(p.b));
+    left = left.filter((p) => !on.includes(p));
+  }
 }
 
 // Anything missing before it's worth a test? (A pig with nothing under her.)

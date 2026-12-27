@@ -1447,6 +1447,15 @@ body:has(.update-bar) .hub { padding-bottom: calc(110px + var(--safe-b)); }
   .hp-screen .bar { padding-top: 4px; padding-bottom: 4px; }
   .hp-tip { max-width: 380px; font-size: 14px; }
 }
+.hp-go:disabled { opacity: .4; }
+/* Free play: above the list, so it's there however far down that is. */
+.hp-free {
+  display: flex; align-items: center; gap: 14px; flex: none; margin: 4px auto 8px; width: min(calc(100% - 28px), 420px); padding: 6px;
+  border: 0; border-radius: 18px; background: #ffd166; color: #3d3200; text-align: left; cursor: pointer; box-shadow: 0 4px 0 #c79a2e;
+}
+.hp-free canvas { width: 100px; height: 66px; border-radius: 13px; flex: none; }
+.hp-free b { display: block; font-size: 21px; line-height: 1.2; }
+.hp-free small { font-size: 15px; font-weight: 600; }
 .hp-levels .lvl-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 .hp-levels .lvl { aspect-ratio: auto; min-height: 126px; padding: 5px 5px 9px; justify-content: flex-start; }
 .hp-levels .lvl.locked { justify-content: center; }

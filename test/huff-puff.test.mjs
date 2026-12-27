@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { level, stars, COUNT, LEVELS, CHAPTERS, MATS, parse, place, refuse, total, unready, squeezeLimit, costOf, joints, key, dist } from '../games/huff-puff/model.js';
+import { level, freePlay, grid, adrift, stars, COUNT, LEVELS, CHAPTERS, MATS, parse, place, refuse, total, unready, squeezeLimit, costOf, joints, key, dist } from '../games/huff-puff/model.js';
 import { Sim, trial } from '../games/huff-puff/engine.js';
 import { spoken, sentences, SAYS, clipFor } from '../games/huff-puff/voice.js';
 import { readdirSync, existsSync } from 'node:fs';
@@ -185,4 +185,30 @@ test('read out loud: words for the signs, no capitals, nothing left a voice woul
 test('everything a character says is recorded, and nothing else is', () => {
   for (const name of Object.keys(SAYS)) assert.ok(existsSync(new URL(clipFor(name))), `${name}.mp3`);
   assert.equal(readdirSync(new URL('../games/huff-puff/sounds', import.meta.url)).length, Object.keys(SAYS).length);
+});
+
+test('free play: any dot will do, nothing costs too much, and the wolf judges fairly', () => {
+  const L = freePlay();
+  assert.equal(grid(L).length, 81);
+  // (Up in the air, joined to nothing: it's allowed, and it comes down.)
+  assert.equal(refuse(L, [], 'brick', [3, 5], [5, 5]), '');
+  const air = parse('b 3,5 5,5');
+  assert.equal(adrift(L, air).length, 1);
+  assert.equal(trial(L, air).won, false);
+  // Everything everywhere: never "not enough coins".
+  let ps = [];
+  for (const [x, y] of grid(L)) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) if (!refuse(L, ps, 'brick', [x, y], [x + dx, y + dy])) ps = place(L, ps, 'brick', [x, y], [x + dx, y + dy]);
+  assert.ok(total(ps) > 500);
+  assert.equal(adrift(L, ps).length, 0);
+  // The house on its button stands; an open square folds; a brace holds it.
+  assert.equal(trial(L, L.plan).won, true);
+  const square = 's 3,0 3,2; s 5,0 5,2; s 3,2 5,2';
+  assert.equal(trial(L, parse(square)).won, false);
+  assert.equal(trial(L, parse(`${square}; s 3,0 5,2`)).won, true);
+  // A rope left dangling isn't something fallen down; one loose stick on a
+  // good house doesn't bring it all down.
+  assert.equal(trial(L, parse(`${square}; s 3,0 5,2; r 5,2 7,2`)).fell, 0);
+  const most = trial(L, [...L.plan, ...parse('s 8,0 8,2')]);
+  assert.equal(most.won, true);
+  assert.equal(most.fell, 1);
 });

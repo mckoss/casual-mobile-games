@@ -46,6 +46,9 @@ export class Sim {
       m.damp = mass > 1e8 ? 0 : 0.16 * 2 * Math.sqrt(m.k * mass) * 0.5;
     }
     this.watch = [...L.pigs, ...L.keep, ...L.tank].filter((p) => this.at.has(key(p))).map((p) => this.at.get(key(p)));
+    // (Free play: every joint, but for the loose ends of ropes.)
+    if (L.free) this.watch = [...new Set(this.members.filter((m) => m.mat !== 'rope').flatMap((m) => [m.a, m.b]))].filter((i) => !this.nodes[i].fixed);
+    this.fell = 0; // (how many of those have come down)
     // The road, in order, for the cart.
     this.road = this.members.filter((m) => m.mat === 'road').sort((p, q) => p.piece.a[0] - q.piece.a[0]);
     this.wind = 0; // (now: signed)
@@ -100,6 +103,7 @@ export class Sim {
       peak: Math.max(0, ...this.members.filter((m) => !m.stub).map((m) => m.peak)),
       time: this.time,
       stage: this.stage,
+      fell: this.fell,
     };
   }
 
@@ -361,7 +365,11 @@ export class Sim {
         n.vx *= Math.max(0, 1 - 14 * dt);
       }
     }
-    if (!this.lostAt) {
+    if (!this.lostAt && this.L.free) {
+      // It's lost when half of it is down, once he's blown.
+      this.fell = this.watch.filter((i) => Math.hypot(nodes[i].x - nodes[i].x0, nodes[i].y - nodes[i].y0) > LOST).length;
+      if ((this.stage > 0 || (!this.stage && this.t > 0.9)) && this.fell * 2 >= this.watch.length && this.fell) this.lose('fell');
+    } else if (!this.lostAt) {
       for (const i of this.watch) {
         const n = nodes[i];
         if (Math.hypot(n.x - n.x0, n.y - n.y0) > LOST) {
