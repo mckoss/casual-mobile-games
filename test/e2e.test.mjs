@@ -3101,7 +3101,8 @@ test('about box: the version history, newest first', { skip: !chromium, timeout:
     await page.locator('[data-span="7"]').click();
     assert.ok(await atEnd(), 'and stays there');
     await strip.evaluate((e) => { e.scrollLeft = 0; });
-    await page.locator('.hist-area text', { hasText: 'Oct 15' }).waitFor({ state: 'attached' });
+    // (Every other day has its date, back from the last: so the first, or the next.)
+    await page.locator('.hist-area text', { hasText: /Oct 1[56]/ }).first().waitFor({ state: 'attached' });
     await strip.click({ position: { x: 3, y: 80 } });
     assert.match(await page.locator('.hist-now').innerText(), /on October 15, in 6 games/);
     // One game: what it's made of.

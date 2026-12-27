@@ -435,7 +435,7 @@ export class Play {
       w.to = this.wolfHome(side);
     } else if (t.t === 'stomp') {
       w.to = this.wolfHome(-1);
-      if (!k) this.act('stomp', 2.5);
+      if (!k) this.act('stomp', 3.4);
     }
   }
 
