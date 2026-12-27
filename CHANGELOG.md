@@ -6,6 +6,10 @@ The version shows at the bottom of the home screen. Entries describe what
 players can see: new games and features, changes to how things play, and
 anything taken away (not internal fixes or renames along the way).
 
+## 1.159.2
+- Huff & Puff: the wolf huffs, puffs, stomps and gives up in the same
+  growly voice as his laugh.
+
 ## 1.159.1
 - Huff & Puff: the wolf's lines are acted, big and deep, and he finishes
   "I'll... huff!" before he blows.
